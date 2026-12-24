@@ -1,11 +1,14 @@
-import { pick } from '../../shared/rng.js';
-import { COMMON, EVERYDAY, RARE } from './lexicon.js';
+import { pick, shuffle } from '../../shared/rng.js';
+import { EVERYDAY, RARE } from './lexicon.js';
+import { touch } from './score.js';
 
-const SHORTEST = 3;
-const LONGEST = 7;
-const VOWELS = [0.28, 0.5];
-const WORDS_WANTED = { 3: 20, 4: 55, 5: 100 };
-const SAME_LETTER = { 3: 2, 4: 3, 5: 4 };
+const SIZE = 6;
+const SHORTEST = 4;
+const LONGEST = 6;
+const CUTS = [[4, 4, 4, 4, 5, 5, 5, 5], [4, 4, 4, 4, 4, 5, 5, 6], [4, 4, 4, 4, 4, 4, 6, 6]];
+const VOWELS = [11, 16];
+const SAME_LETTER = 5;
+const WORDS_WANTED = 120;
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const tiles = (word) => word.match(/qu|[a-z]/g);
@@ -18,78 +21,44 @@ export function neighbours(size) {
   )));
 }
 
-export function makeQuilt(size, letters) {
-  return { size, letters, near: neighbours(size), codes: letters.map((l) => [...l.toLowerCase()].map((c) => c.charCodeAt(0) - 97)) };
+export function makeQuilt(size, letters, near = neighbours(size)) {
+  return { size, letters, near, codes: letters.map((l) => [...l.toLowerCase()].map((c) => c.charCodeAt(0) - 97)) };
 }
 
 const spell = (quilt, lexicon, path) => path.reduce((node, at) => lexicon.follow(node, quilt.codes[at]), 0);
-export const isWord = (quilt, lexicon, path) => lexicon.levels[spell(quilt, lexicon, path)] >= RARE;
+const lengthOf = (quilt, path) => path.reduce((sum, at) => sum + quilt.codes[at].length, 0);
+export const isWord = (quilt, lexicon, path) => lengthOf(quilt, path) >= SHORTEST && lexicon.levels[spell(quilt, lexicon, path)] >= RARE;
 
-// Calls visit(path, node) for every word, at least this familiar, that goes on from the given path.
-// Stops as soon as visit returns true, and says whether it did.
-export function search(quilt, lexicon, level, from, visit) {
+// Calls visit(path, node) for every word of four letters or more, at least this familiar, that goes on from the given
+// path without using a patch that is gone. Stops as soon as visit returns true, and says whether it did.
+export function search(quilt, lexicon, level, from, visit, gone = []) {
   const path = [...from];
-  const used = quilt.letters.map((_, at) => from.includes(at));
-  const grow = (node, options) => options.some((at) => {
+  const used = quilt.letters.map((_, at) => from.includes(at) || gone.includes(at));
+  const grow = (node, length, options) => options.some((at) => {
     if (used[at]) return false;
     const next = lexicon.follow(node, quilt.codes[at]);
     if (!next || lexicon.reach[next] < level) return false;
+    const longer = length + quilt.codes[at].length;
     used[at] = true;
     path.push(at);
-    const stop = (lexicon.levels[next] >= level && visit(path, next) === true) || grow(next, quilt.near[at]);
+    const stop = (longer >= SHORTEST && lexicon.levels[next] >= level && visit(path, next) === true) || grow(next, longer, quilt.near[at]);
     path.pop();
     used[at] = false;
     return stop;
   });
-  return grow(spell(quilt, lexicon, from), from.length ? quilt.near[from.at(-1)] : range(quilt.letters.length));
+  return grow(spell(quilt, lexicon, from), lengthOf(quilt, from), from.length ? quilt.near[from.at(-1)] : range(quilt.letters.length));
 }
 
-const fresh = (path, stitched) => count(path, (at) => !stitched[at]);
-const lengthOf = (quilt, path) => path.reduce((sum, at) => sum + quilt.letters[at].length, 0);
-
-// The best word to aim for from here: it covers many bare patches, is familiar, and is short.
-function bestWord(quilt, lexicon, level, longest, from, stitched) {
-  let best = null;
-  let bestScore = -Infinity;
-  search(quilt, lexicon, level, from, (path, node) => {
-    if (lengthOf(quilt, path) > longest) return;
-    const score = 100 * fresh(path, stitched) + 10 * lexicon.levels[node] - path.length;
-    if (score > bestScore) {
-      best = [...path];
-      bestScore = score;
-    }
-  });
-  return best;
-}
-
-// What the lamp shows: a patch to add, or 'finish'.
-export function nextStep(quilt, lexicon, path, stitched) {
-  const best = bestWord(quilt, lexicon, COMMON, LONGEST, path, stitched);
-  if (isWord(quilt, lexicon, path) && fresh(best ?? path, stitched) <= fresh(path, stitched)) return 'finish';
-  return (best ?? bestWord(quilt, lexicon, RARE, Infinity, path, stitched))[path.length];
-}
-
-// How many words it takes when each one covers as many bare patches as it can.
-export function parFor(quilt, lexicon) {
-  const stitched = quilt.letters.map(() => false);
-  let words = 0;
-  while (stitched.includes(false)) {
-    bestWord(quilt, lexicon, COMMON, LONGEST, [], stitched).forEach((at) => { stitched[at] = true; });
-    words++;
-  }
-  return words;
-}
-
-// Everyday words to sew boards from, sorted by how many patches they take.
+// Everyday words of four to six letters to sew boards from, sorted by how many patches they take.
 export function stockOf(lexicon) {
   const stock = range(LONGEST + 1).map(() => []);
-  for (const word of lexicon.list(EVERYDAY)) if (word.length <= LONGEST) stock[tiles(word).length].push(tiles(word).map(label));
+  for (const word of lexicon.list(EVERYDAY)) if (word.length >= SHORTEST && word.length <= LONGEST) stock[tiles(word).length].push(tiles(word).map(label));
   return stock;
 }
 
 // A walk that visits every patch once, or null if it ran into a corner.
-function wander(size, near, rng) {
-  const left = new Set(range(size * size));
+function wander(near, rng) {
+  const left = new Set(range(near.length));
   const open = (at) => count(near[at], (to) => left.has(to));
   const walk = [];
   let at = pick([...left], rng);
@@ -103,44 +72,36 @@ function wander(size, near, rng) {
   }
 }
 
-function cutUp(total, rng) {
-  const lengths = [];
-  let left = total;
-  while (left > LONGEST) {
-    const length = pick([4, 5, 6].filter((n) => left - n >= SHORTEST), rng);
-    lengths.push(length);
-    left -= length;
-  }
-  return [...lengths, left];
-}
+// Whether the words can be put in pairs that touch, so that every cloth can count double.
+const pairsUp = ([one, ...rest]) => !one || rest.some((other, i) => touch(SIZE, one, other) && pairsUp(rest.toSpliced(i, 1)));
 
 function isInviting(quilt, { lexicon, rude }) {
-  const { size, letters } = quilt;
-  const vowels = count(letters, (l) => 'AEIOU'.includes(l)) / letters.length;
+  const { letters } = quilt;
+  const vowels = count(letters, (l) => 'AEIOU'.includes(l));
   if (vowels < VOWELS[0] || vowels > VOWELS[1]) return false;
-  if (letters.some((l) => count(letters, (other) => other === l) > SAME_LETTER[size])) return false;
+  if (letters.some((l) => count(letters, (other) => other === l) > SAME_LETTER)) return false;
   if (search(quilt, rude, RARE, [], () => true)) return false;
-  if (letters.some((_, at) => !search(quilt, lexicon, RARE, [at], () => true))) return false;
-  const words = letters.map(() => new Set());
+  const useful = letters.map(() => new Set());
   const all = new Set();
   search(quilt, lexicon, EVERYDAY, [], (path, node) => {
-    if (lengthOf(quilt, path) > LONGEST) return;
     all.add(node);
-    path.forEach((at) => words[at].add(node));
+    path.forEach((at) => useful[at].add(node));
   });
-  return all.size >= WORDS_WANTED[size] && words.every((w) => w.size >= 2);
+  return all.size >= WORDS_WANTED && useful.every((words) => words.size >= 2);
 }
 
-// A board is one long walk over every patch, cut up into everyday words, so it can always be finished.
-export function makeBoard(size, shelf, rng) {
-  const near = neighbours(size);
+// A board is one long walk over every patch, cut up into eight everyday words, so a perfect quilt always exists.
+export function makeBoard(shelf, rng) {
+  const near = neighbours(SIZE);
   while (true) {
-    const walk = wander(size, near, rng);
+    const walk = wander(near, rng);
     if (!walk) continue;
-    const sewn = cutUp(walk.length, rng).flatMap((length) => pick(shelf.stock[length], rng));
+    let done = 0;
+    const words = shuffle(pick(CUTS, rng), rng).map((length) => walk.slice(done, done += length));
+    if (!pairsUp(words)) continue;
     const letters = [];
-    walk.forEach((at, i) => { letters[at] = sewn[i]; });
-    const quilt = makeQuilt(size, letters);
-    if (isInviting(quilt, shelf)) return quilt;
+    for (const cells of words) pick(shelf.stock[cells.length], rng).forEach((letter, i) => { letters[cells[i]] = letter; });
+    const quilt = makeQuilt(SIZE, letters, near);
+    if (isInviting(quilt, shelf)) return { ...quilt, words };
   }
 }

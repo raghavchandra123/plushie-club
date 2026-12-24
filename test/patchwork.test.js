@@ -1,89 +1,115 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBoard, makeQuilt, nextStep, search, stockOf } from '../docs/games/patchwork/board.js';
+import { makeBoard, makeQuilt, neighbours, search, stockOf } from '../docs/games/patchwork/board.js';
 import { COMMON, EVERYDAY, Lexicon, pack, RARE } from '../docs/games/patchwork/lexicon.js';
-import { Game } from '../docs/games/patchwork/logic.js';
+import { Game, targetFor } from '../docs/games/patchwork/logic.js';
+import { joins, tally, touch } from '../docs/games/patchwork/score.js';
 import { RUDE, WORDS } from '../docs/games/patchwork/words.js';
 import { mulberry32 } from '../docs/shared/rng.js';
+import { playAs } from './patchwork.bots.js';
 
 const lexicon = new Lexicon(WORDS);
 const rude = new Lexicon(RUDE);
 const shelf = { lexicon, rude, stock: stockOf(lexicon) };
 const players = ['ann', 'bob'];
-const SIZES = [3, 4, 5];
 
-const start = ({ round = 0, first = 0, seed = 1 } = {}) => new Game({ players, round, first, rng: mulberry32(seed) });
+const start = ({ first = 0, seed = 1, keepsake = null } = {}) => new Game({ players, round: 0, first, rng: mulberry32(seed), keepsake });
 
-// C A T
-// S R E
-// O D N
-const CARDS = ['C', 'A', 'T', 'S', 'R', 'E', 'O', 'D', 'N'];
-const on = (letters, extra = {}) => Game.load({ ...start().save(), size: Math.sqrt(letters.length), letters, stitched: letters.map(() => false), ...extra });
+// C A R D
+// S L O T
+// E N I P
+// M A T S
+const CARDS = [...'CARDSLOTENIPMATS'];
+const CARD = [0, 1, 2, 3];
+const SLOT = [4, 5, 6, 7];
+const PINE = [11, 10, 9, 8];
+const MATS = [12, 13, 14, 15];
+
+const on = (letters, extra = {}) => Game.load({ ...start().save(), size: Math.sqrt(letters.length), letters, target: 20, ...extra });
 const wait = (game) => { game.tick(1000); game.tick(20_000); };
 const say = (game, who, what, rest = {}) => game.act(who, { do: what, n: game.publicState().moves, ...rest });
-const tap = (game, who, at) => say(game, who, 'add', { at });
-const letters = (game) => { const { path, letters: all } = game.publicState(); return path.map((p) => all[p.at]).join(''); };
-const tapAll = (game, cells) => cells.forEach((at) => tap(game, game.publicState().turn, at));
+const now = (game) => game.publicState();
+const turn = (game) => now(game).turn;
+const add = (game, who, at) => say(game, who, 'add', { at });
+const word = (game) => now(game).path.map((p) => now(game).letters[p.at]).join('');
+const addAll = (game, cells) => cells.forEach((at) => add(game, turn(game), at));
+const cut = (game) => { say(game, turn(game), 'cut'); wait(game); };
+function sew(game, cells, cloth) {
+  addAll(game, cells);
+  say(game, turn(game), 'sew', { cloth });
+  wait(game);
+}
+const copyOf = (game) => Game.load(JSON.parse(JSON.stringify(game.save())));
 
 // ---- words ----
 
 test('the packed list reads back exactly', () => {
   const words = [['car', 2], ['card', 1], ['cards', 0], ['care', 2], ['dot', 0], ['queen', 1]];
   const small = new Lexicon(pack(words));
-  for (const [word, level] of words) assert.equal(small.level(word), level, word);
-  for (const word of ['ca', 'cared', 'do', 'x', 'dots']) assert.equal(small.level(word), -1, word);
+  for (const [text, level] of words) assert.equal(small.level(text), level, text);
+  for (const text of ['ca', 'cared', 'do', 'x', 'dots']) assert.equal(small.level(text), -1, text);
   assert.equal(small.list(COMMON).join(' '), 'car card care queen');
 });
 
 test('British and American spellings are both words, and only British ones are familiar', () => {
-  for (const word of ['colour', 'grey', 'apologise', 'jumper', 'cat', 'house']) assert.ok(lexicon.level(word) >= COMMON, word);
-  for (const word of ['color', 'gray', 'apologize', 'aalii']) assert.ok(lexicon.level(word) >= RARE, word);
+  for (const text of ['colour', 'grey', 'apologise', 'jumper', 'cat', 'house']) assert.ok(lexicon.level(text) >= COMMON, text);
+  for (const text of ['color', 'gray', 'apologize', 'aalii']) assert.ok(lexicon.level(text) >= RARE, text);
   assert.equal(lexicon.level('color'), RARE);
-  for (const word of ['at', 'xzq', 'london', 'ok']) assert.equal(lexicon.level(word), -1, word);
+  for (const text of ['at', 'xzq', 'london', 'ok']) assert.equal(lexicon.level(text), -1, text);
 });
 
 test('no familiar word is rude, or contains one that is', () => {
   const bad = rude.list(RARE);
   assert.ok(bad.length > 50);
-  assert.equal(lexicon.list(COMMON).filter((word) => bad.some((b) => word.includes(b))).length, 0);
+  assert.equal(lexicon.list(COMMON).filter((text) => bad.some((b) => text.includes(b))).length, 0);
 });
 
 // ---- boards ----
 
-test('every board can be finished with familiar words, and nothing on it is a dead end', () => {
-  for (const size of SIZES) {
-    for (let seed = 0; seed < 300; seed++) {
-      const quilt = makeBoard(size, shelf, mulberry32(seed));
-      const words = quilt.letters.map(() => new Set());
-      const starts = new Set();
-      search(quilt, lexicon, COMMON, [], (path, node) => {
-        const length = path.map((at) => quilt.letters[at]).join('').length;
-        if (length >= 3 && length <= 7) path.forEach((at) => words[at].add(node));
-      });
-      search(quilt, lexicon, RARE, [], (path) => { starts.add(path[0]); });
-      assert.ok(words.every((w) => w.size >= 2), `size ${size} seed ${seed}: a patch in fewer than two familiar words`);
-      assert.equal(starts.size, size * size, `size ${size} seed ${seed}: a patch no word starts from`);
-      assert.equal(search(quilt, rude, RARE, [], () => true), false, `size ${size} seed ${seed}: a rude word`);
-      const vowels = quilt.letters.filter((l) => 'AEIOU'.includes(l)).length / quilt.letters.length;
-      assert.ok(vowels >= 0.25 && vowels <= 0.5, `size ${size} seed ${seed}: ${vowels} vowels`);
+const pairings = (left) => (left.length ? left.slice(1).flatMap((one, i) => pairings(left.slice(1).toSpliced(i, 1)).map((rest) => [[left[0], one], ...rest])) : [[]]);
+
+test('every board can be cut up into eight everyday words, and sewn for the full 81', () => {
+  const near = neighbours(6);
+  for (let seed = 0; seed < 300; seed++) {
+    const { size, letters, words } = makeBoard(shelf, mulberry32(seed));
+    assert.equal(size, 6);
+    assert.equal(words.length, 8);
+    assert.deepEqual(words.flat().sort((a, b) => a - b), letters.map((_, at) => at), `seed ${seed}: every patch once`);
+    for (const cells of words) {
+      const text = cells.map((at) => letters[at]).join('').toLowerCase();
+      assert.ok(text.length >= 4 && text.length <= 6 && lexicon.level(text) === EVERYDAY, `seed ${seed}: ${text}`);
+      assert.ok(cells.every((at, i) => !i || near[cells[i - 1]].includes(at)), `seed ${seed}: ${text} hangs together`);
     }
+    const best = Math.max(...pairings(words).map((pairs) => tally({ size, needles: 3, pieces: pairs.flatMap((pair, cloth) => pair.map((cells) => ({ cloth, cells }))) }).total));
+    assert.equal(best, 81, `seed ${seed}`);
+  }
+});
+
+test('no board has a rude word anywhere, and every patch is useful', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const quilt = makeBoard(shelf, mulberry32(seed));
+    assert.equal(search(quilt, rude, RARE, [], () => true), false, `seed ${seed}: a rude word`);
+    const useful = quilt.letters.map(() => new Set());
+    search(quilt, lexicon, EVERYDAY, [], (path, node) => path.forEach((at) => useful[at].add(node)));
+    assert.ok(useful.every((words) => words.size >= 2), `seed ${seed}: a patch in fewer than two everyday words`);
+    assert.ok(new Set(useful.flatMap((words) => [...words])).size >= 120, `seed ${seed}: too few words`);
+    const vowels = quilt.letters.filter((l) => 'AEIOU'.includes(l)).length;
+    assert.ok(vowels >= 11 && vowels <= 16, `seed ${seed}: ${vowels} vowels`);
   }
 });
 
 test('boards are quick to make', () => {
-  for (const size of SIZES) {
-    const times = Array.from({ length: 100 }, (_, seed) => {
-      const from = performance.now();
-      makeBoard(size, shelf, mulberry32(9000 + seed));
-      return performance.now() - from;
-    }).sort((a, b) => a - b);
-    assert.ok(times[95] < 100, `size ${size}: ${times[95].toFixed(1)} ms`);
-  }
+  const times = Array.from({ length: 200 }, (_, seed) => {
+    const from = performance.now();
+    makeBoard(shelf, mulberry32(9000 + seed));
+    return performance.now() - from;
+  }).sort((a, b) => a - b);
+  assert.ok(times[190] < 150, `${times[190].toFixed(1)} ms`);
 });
 
 test('boards differ, even when the dice are stuck', () => {
-  assert.notEqual(start({ seed: 1 }).letters.join(''), start({ seed: 2 }).letters.join(''));
-  assert.equal(new Game({ players, round: 4, first: 0, rng: () => 0.5 }).letters.length, 16);
+  assert.notEqual(now(start({ seed: 1 })).letters.join(''), now(start({ seed: 2 })).letters.join(''));
+  assert.equal(now(new Game({ players, round: 4, first: 0, rng: () => 0.5, keepsake: null })).letters.length, 36);
 });
 
 test('Qu is one patch and two letters', () => {
@@ -91,268 +117,392 @@ test('Qu is one patch and two letters', () => {
   const found = new Set();
   search(quilt, lexicon, EVERYDAY, [0], (path) => { found.add(path.map((at) => quilt.letters[at]).join('').toLowerCase()); });
   assert.ok(found.has('quit'));
-  assert.ok(found.has('quiet') === false, 'the letters are not joined up for that');
+  assert.ok(!found.has('quiet'), 'its letters are not in a row');
 });
 
-test('the lamp follows one familiar word to its end, wherever it is picked up', () => {
-  const quilt = makeQuilt(3, CARDS);
-  const path = [];
-  const stitched = CARDS.map(() => false);
-  for (let step = nextStep(quilt, lexicon, path, stitched); step !== 'finish'; step = nextStep(quilt, lexicon, path, stitched)) path.push(step);
-  assert.ok(lexicon.level(path.map((at) => CARDS[at]).join('').toLowerCase()) >= COMMON);
-  assert.ok(path.length >= 5, 'it covers many patches');
+test('a search finds words of four letters or more, and Qu counts as two of them', () => {
+  const quilt = makeQuilt(3, ['Qu', 'I', 'T', 'E', 'N', 'S', 'A', 'R', 'D']);
+  search(quilt, lexicon, RARE, [], (path) => { assert.ok(path.map((at) => quilt.letters[at]).join('').length >= 4); });
 });
 
-// ---- the rules ----
+// ---- the score ----
 
-test('the first quilt is 3 by 3, then 4 by 4 twice, then 5 by 5 and 4 by 4 in turn', () => {
-  assert.equal([0, 1, 2, 3, 4, 5, 6].map((round) => start({ round }).publicState().size).join(''), '3445454');
+const piece = (cloth, ...cells) => ({ cloth, cells });
+const score = (pieces, needles = 0) => tally({ size: 4, pieces, needles });
+
+test('pieces touch along an edge, not at a corner, and not round the side of the board', () => {
+  assert.equal(touch(4, CARD, SLOT), true);
+  assert.equal(touch(4, CARD, PINE), false);
+  assert.equal(touch(4, [0, 5], [1]), true);
+  assert.equal(touch(4, [0], [5]), false, 'a corner');
+  assert.equal(touch(4, [3], [4]), false, 'the end of one row and the start of the next');
+  assert.equal(touch(4, [7], [3]), true);
+});
+
+test('a patch is a point, and a needle three', () => {
+  assert.equal(score([]).total, 0);
+  assert.equal(score([], 3).total, 9);
+  assert.equal(score([piece(0, ...CARD)], 2).total, 4 + 6);
+  assert.equal(score([piece(0, ...CARD), piece(1, ...SLOT)]).total, 8, 'two cloths side by side');
+});
+
+test('two pieces of one cloth count double when they touch', () => {
+  const side = score([piece(2, ...CARD), piece(2, ...SLOT)], 1);
+  assert.equal(side.total, 16 + 3);
+  assert.deepEqual(side.cloths[2], { pieces: [4, 4], joined: true, points: 16 });
+  assert.deepEqual(side.cloths[0], { pieces: [], joined: false, points: 0 });
+  const apart = score([piece(2, ...CARD), piece(2, ...PINE)]);
+  assert.equal(apart.total, 8);
+  assert.deepEqual(apart.cloths[2], { pieces: [4, 4], joined: false, points: 8 });
+  assert.equal(score([piece(2, 0, 1), piece(2, 6, 7)]).total, 4, 'only a corner');
+});
+
+test('a whole board by hand: one pair joined, one apart', () => {
+  const { cloths, total } = score([piece(0, ...CARD), piece(0, ...SLOT), piece(3, ...PINE), piece(1, ...MATS)], 2);
+  assert.deepEqual(cloths.map((c) => c.points), [16, 4, 0, 4]);
+  assert.equal(total, 16 + 4 + 4 + 6);
+});
+
+test('it is known beforehand whether a word would join its cloth', () => {
+  const pieces = [piece(0, ...CARD), piece(1, ...MATS)];
+  assert.equal(joins(4, pieces, 0, SLOT), true);
+  assert.equal(joins(4, pieces, 1, SLOT), false);
+  assert.equal(joins(4, pieces, 2, SLOT), false, 'nothing to join yet');
+});
+
+// ---- adding letters ----
+
+test('the first quilt is already 6 by 6, with three needles and nothing sewn', () => {
+  const state = now(start());
+  assert.equal(state.size, 6);
+  assert.equal(state.letters.length, 36);
+  assert.equal(state.needles, 3);
+  assert.deepEqual(state.pieces, []);
+  assert.equal(state.target, targetFor(0));
 });
 
 test('players add one letter each, in turn', () => {
   const game = on(CARDS);
-  assert.equal(game.publicState().turn, 'ann');
-  tap(game, 'bob', 0);
-  assert.equal(letters(game), '', 'not his turn');
-  tap(game, 'ann', 0);
-  assert.equal(letters(game), 'C');
-  assert.equal(game.publicState().turn, 'bob');
-  tap(game, 'ann', 1);
-  assert.equal(letters(game), 'C', 'no second letter');
-  tap(game, 'bob', 1);
-  assert.equal(letters(game), 'CA');
-  assert.equal(game.publicState().path.map((p) => p.by).join(), 'ann,bob');
+  assert.equal(turn(game), 'ann');
+  add(game, 'bob', 0);
+  assert.equal(word(game), '', 'not his turn');
+  add(game, 'ann', 0);
+  assert.equal(word(game), 'C');
+  assert.equal(turn(game), 'bob');
+  add(game, 'ann', 1);
+  assert.equal(word(game), 'C', 'no second letter');
+  add(game, 'bob', 1);
+  assert.equal(word(game), 'CA');
+  assert.equal(now(game).path.map((p) => p.by).join(), 'ann,bob');
 });
 
 test('the second player can be the one to start', () => {
-  assert.equal(on(CARDS, { turn: 1 }).publicState().turn, 'bob');
-  assert.equal(start({ first: 1 }).publicState().turn, 'bob');
+  assert.equal(turn(on(CARDS, { turn: 1 })), 'bob');
+  assert.equal(turn(start({ first: 1 })), 'bob');
 });
 
 test('only an unused neighbour can be added', () => {
   const game = on(CARDS);
-  tapAll(game, [0, 1]);
-  for (const at of [0, 1, 6, 8, -1, 9, 1.5, '4', null, undefined, NaN, {}]) tap(game, 'ann', at);
-  assert.equal(letters(game), 'CA');
-  tap(game, 'ann', 4);
-  assert.equal(letters(game), 'CAR');
+  addAll(game, [0, 1]);
+  for (const at of [0, 1, 3, 12, -1, 16, 1.5, '2', null, undefined, NaN, {}]) add(game, 'ann', at);
+  assert.equal(word(game), 'CA');
+  add(game, 'ann', 2);
+  assert.equal(word(game), 'CAR');
 });
 
 test('nonsense and late messages are ignored', () => {
   const game = on(CARDS);
-  for (const msg of [undefined, null, {}, 7, { do: 'add' }, { do: 'add', at: 0 }, { do: 'add', at: 0, n: 5 }, { do: 'dance', n: 0 }, { do: 'finish', n: 0 }, { do: 'cut', n: 0 }]) game.act('ann', msg);
+  for (const msg of [undefined, null, {}, 7, { do: 'add' }, { do: 'add', at: 0 }, { do: 'add', at: 0, n: 5 }, { do: 'dance', n: 0 }, { do: 'sew', cloth: 0, n: 0 }, { do: 'cut', n: 0 }]) game.act('ann', msg);
   game.act('nobody', { do: 'add', at: 0, n: 0 });
-  assert.equal(letters(game), '');
-  assert.equal(game.publicState().threads.length, 0);
-  tap(game, 'ann', 0);
+  assert.equal(word(game), '');
+  assert.equal(now(game).needles, 3);
+  add(game, 'ann', 0);
   game.act('bob', { do: 'add', at: 1, n: 0 });
-  assert.equal(letters(game), 'C', 'meant for an earlier moment');
+  assert.equal(word(game), 'C', 'meant for an earlier moment');
 });
 
-test('a word can be finished instead of adding a letter, and that uses the turn', () => {
+// ---- sewing ----
+
+test('choosing a cloth finishes the word, and uses the turn', () => {
   const game = on(CARDS);
-  tapAll(game, [0, 1]);
-  assert.equal(game.publicState().finishable, false);
-  say(game, 'ann', 'finish');
-  assert.equal(game.publicState().phase, 'play', 'CA is not a word');
-  tap(game, 'ann', 4);
-  assert.equal(game.publicState().finishable, true);
-  say(game, 'ann', 'finish');
-  assert.equal(game.publicState().phase, 'play', 'not her turn');
-  say(game, 'bob', 'finish');
-  assert.equal(game.publicState().phase, 'sewn');
-  assert.equal(game.publicState().stitched.map(Number).join(''), '110010000');
-  assert.equal(letters(game), 'CAR', 'the word stays up for a moment');
-  tap(game, 'ann', 8);
-  assert.equal(letters(game), 'CAR');
+  addAll(game, [0, 1, 2]);
+  assert.equal(now(game).finishable, false, 'CAR is a word, but too short');
+  say(game, 'bob', 'sew', { cloth: 0 });
+  assert.equal(now(game).phase, 'play');
+  add(game, 'bob', 3);
+  assert.equal(now(game).finishable, true);
+  say(game, 'bob', 'sew', { cloth: 0 });
+  assert.equal(now(game).phase, 'play', 'not his turn');
+  for (const cloth of [-1, 4, 1.5, '0', null, undefined, {}]) say(game, 'ann', 'sew', { cloth });
+  assert.equal(now(game).phase, 'play', 'no such cloth');
+  say(game, 'ann', 'sew', { cloth: 2 });
+  assert.equal(now(game).phase, 'sewn');
+  assert.deepEqual(now(game).pieces, [{ cloth: 2, cells: CARD }]);
+  assert.equal(word(game), 'CARD', 'the word stays up for a moment');
+  add(game, 'bob', 8);
+  assert.equal(word(game), 'CARD');
   wait(game);
-  assert.equal(letters(game), '');
-  assert.equal(game.publicState().turn, 'ann');
-  assert.equal(game.publicState().threads.map((t) => `${t.kind} ${t.letters.join('')} ${t.first}`).join(), 'sewn CAR ann');
+  assert.equal(word(game), '');
+  assert.equal(now(game).phase, 'play');
+  assert.equal(turn(game), 'bob');
 });
 
-test('a word that nothing can extend finishes by itself', () => {
+test('a word can go on instead of being finished', () => {
+  const game = on([...'CARDXXXSXXXXXXXX']);
+  addAll(game, CARD);
+  assert.equal(now(game).finishable, true);
+  add(game, 'ann', 7);
+  assert.equal(word(game), 'CARDS');
+  say(game, 'bob', 'sew', { cloth: 0 });
+  assert.deepEqual(now(game).pieces[0].cells, [0, 1, 2, 3, 7]);
+});
+
+test('a word that nothing can extend waits to be sewn, and spoiling it snaps the thread', () => {
+  const game = on([...'CARDXXXXXXXXXXXX']);
+  addAll(game, CARD);
+  assert.equal(now(game).phase, 'play');
+  assert.equal(now(game).finishable, true);
+  add(game, 'ann', 7);
+  assert.equal(now(game).phase, 'snapped');
+});
+
+test('a sewn patch can never be used again', () => {
   const game = on(CARDS);
-  tapAll(game, [0, 1, 4, 7]);
-  assert.equal(game.publicState().phase, 'play', 'CARD could still be CARDS');
-  tap(game, 'ann', 3);
-  assert.equal(game.publicState().phase, 'sewn');
+  sew(game, CARD, 0);
+  for (const at of CARD) add(game, turn(game), at);
+  assert.equal(word(game), '');
+  addAll(game, [5]);
+  add(game, turn(game), 1);
+  assert.equal(word(game), 'L');
+});
+
+test('sewn patches no longer count when asking whether a word can still be made', () => {
+  const game = on([...'CARDXXXXXXXXXXXX'], { pieces: [{ cloth: 0, cells: [3] }] });
+  addAll(game, [0, 1]);
+  assert.equal(now(game).phase, 'snapped', 'CARD can no longer be made');
+});
+
+test('each cloth has room for two words', () => {
+  const game = on(CARDS);
+  sew(game, CARD, 1);
+  sew(game, SLOT, 1);
+  addAll(game, PINE);
+  say(game, turn(game), 'sew', { cloth: 1 });
+  assert.equal(now(game).phase, 'play');
+  say(game, turn(game), 'sew', { cloth: 0 });
+  assert.equal(now(game).phase, 'sewn');
+});
+
+test('the screens hear when two pieces join, and only then', () => {
+  const game = on(CARDS);
+  const last = () => game.events.at(-1);
+  sew(game, CARD, 1);
+  assert.deepEqual(last(), { type: 'sewn', by: 'ann', cloth: 1, count: 4, joined: false });
+  sew(game, MATS, 1);
+  assert.equal(last().joined, false);
+  sew(game, SLOT, 0);
+  sew(game, PINE, 0);
+  assert.equal(last().joined, true);
+});
+
+// ---- needles ----
+
+test('letters that cannot become a word snap the thread, and break a needle', () => {
+  const game = on(CARDS);
+  addAll(game, [0, 4]);
+  assert.equal(now(game).phase, 'snapped');
+  assert.equal(word(game), 'CS', 'it stays up for a moment');
+  assert.equal(now(game).needles, 2);
+  assert.equal(turn(game), 'ann');
+  assert.equal(game.events.at(-1).type, 'snapped');
   wait(game);
-  assert.equal(game.publicState().turn, 'bob');
+  assert.equal(word(game), '');
+  assert.equal(now(game).phase, 'play');
+  add(game, 'ann', 0);
+  assert.equal(word(game), 'C', 'its letters are free again');
 });
 
-test('letters that cannot become a word tangle at once', () => {
+test('three letters that only make a short word snap too', () => {
+  const game = on([...'CATXXXXXXXXXXXXX']);
+  addAll(game, [0, 1]);
+  assert.equal(now(game).phase, 'snapped', 'CAT is not enough');
+});
+
+test('it only snaps when no path is left, not when the word is merely hard to see', () => {
+  const game = on([...'CARLXXXXXXXXXXXX']);
+  addAll(game, [0, 1, 2]);
+  assert.equal(now(game).phase, 'play', 'CARL is a word, just not one that people know');
+});
+
+test('cutting the thread frees the letters, breaks a needle and passes the turn', () => {
   const game = on(CARDS);
-  tapAll(game, [0, 3]);
-  assert.equal(game.publicState().phase, 'tangled');
-  assert.equal(letters(game), 'CS');
-  assert.equal(game.publicState().stitched.some(Boolean), false);
-  assert.equal(game.publicState().turn, 'ann');
-  assert.equal(game.events.at(-1).type, 'tangled');
-  wait(game);
-  assert.equal(letters(game), '');
-  assert.equal(game.publicState().threads[0].kind, 'tangled');
-});
-
-test('it only tangles when no path is left, not when the word is merely hard to see', () => {
-  const game = on(['C', 'A', 'T', 'X', 'X', 'X', 'X', 'X', 'X']);
-  tapAll(game, [0, 1]);
-  assert.equal(game.publicState().phase, 'play');
-  tap(game, 'ann', 2);
-  assert.equal(game.publicState().phase, 'sewn', 'CAT, and nothing follows');
-});
-
-test('scissors drop the word, use a thread and pass the turn', () => {
-  const game = on(CARDS);
-  tapAll(game, [0, 1]);
+  addAll(game, [0, 1]);
   say(game, 'ann', 'cut');
-  assert.equal(game.publicState().phase, 'cut');
+  assert.equal(now(game).phase, 'cut');
+  assert.equal(now(game).needles, 2);
   wait(game);
-  assert.equal(letters(game), '');
-  assert.equal(game.publicState().turn, 'bob');
-  assert.equal(game.publicState().threads[0].kind, 'cut');
+  assert.equal(word(game), '');
+  assert.equal(turn(game), 'bob');
 });
 
-test('stitched patches can be used again', () => {
+test('there is nothing to cut before the first letter', () => {
   const game = on(CARDS);
-  tapAll(game, [0, 1, 4]);
-  say(game, 'bob', 'finish');
-  wait(game);
-  tapAll(game, [0, 1, 2]);
-  assert.equal(letters(game), 'CAT');
+  say(game, 'ann', 'cut');
+  assert.equal(now(game).phase, 'play');
+  assert.equal(now(game).needles, 3);
 });
 
-test('the lamp lights a patch for the person who asked, and nobody else', () => {
+// ---- the end ----
+
+test('the game ends with the third needle', () => {
   const game = on(CARDS);
-  say(game, 'bob', 'hint');
-  assert.equal(game.privateState('bob').hint, null, 'not his turn');
-  say(game, 'ann', 'hint');
-  const { hint } = game.privateState('ann');
-  assert.ok(Number.isInteger(hint));
-  assert.equal(game.privateState('bob').hint, null);
-  assert.equal(JSON.stringify(game.publicState()).includes('hint'), false);
-  assert.equal(game.publicState().threads.length, 0, 'it is free');
-  assert.equal(game.publicState().turn, 'ann');
-  tap(game, 'ann', hint);
-  assert.equal(game.privateState('ann').hint, null, 'it goes out after a move');
-  assert.equal(game.privateState('bob').hint, null);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(game.over, false);
+    addAll(game, [0]);
+    cut(game);
+  }
+  assert.equal(game.over, true);
+  assert.equal(now(game).phase, 'done');
+  assert.deepEqual(game.result, { winners: [], title: 'Frayed', note: '0, and you needed 20' });
 });
 
-test('the lamp points at the tick when the word is as good as it gets', () => {
-  const game = on(['C', 'A', 'T', 'X', 'X', 'S', 'X', 'X', 'X'], { stitched: [false, false, false, true, true, true, true, true, true] });
-  tapAll(game, [0, 1, 2]);
-  assert.equal(game.publicState().phase, 'play', 'CATS is still possible');
-  say(game, 'bob', 'hint');
-  assert.equal(game.privateState('bob').hint, 'finish');
-});
-
-test('the lamp never leaves a good word for a strange one', () => {
-  const game = on(['C', 'A', 'X', 'X', 'R', 'X', 'X', 'L', 'X']);
-  tapAll(game, [0, 1, 4]);
-  assert.equal(game.publicState().phase, 'play', 'CARL is a word, just not one that people know');
-  say(game, 'bob', 'hint');
-  assert.equal(game.privateState('bob').hint, 'finish');
-});
-
-test('the quilt is done when every patch is stitched', () => {
-  const game = on(['C', 'A', 'T', 'X', 'X', 'X', 'X', 'X', 'X'], { stitched: [false, false, false, true, true, true, true, true, true] });
-  tapAll(game, [0, 1, 2]);
-  assert.equal(game.over, false, 'the last word is shown first');
+test('the third needle is shown breaking before the end', () => {
+  const game = on(CARDS, { needles: 1 });
+  addAll(game, [0]);
+  say(game, turn(game), 'cut');
+  assert.equal(now(game).phase, 'cut');
+  assert.equal(game.over, false);
   wait(game);
   assert.equal(game.over, true);
-  assert.equal(game.stars, 3);
-  assert.equal(game.publicState().phase, 'done');
-  assert.equal(game.keepsake.letters.join(''), 'CATXXXXXX');
-  assert.equal(game.keepsake.size, 3);
 });
 
-test('stars fall as threads are used', () => {
-  const stars = (used) => {
-    const thread = { kind: 'cut', letters: ['C'], first: 'ann' };
-    const game = on(['C', 'A', 'T', 'X', 'X', 'X', 'X', 'X', 'X'], { limits: [3, 5], threads: Array(used - 1).fill(thread), stitched: [false, false, false, true, true, true, true, true, true] });
-    tapAll(game, [0, 1, 2]);
-    wait(game);
-    return game.stars;
+test('the game ends when no familiar word is left, though rare ones may be', () => {
+  const game = on([...'CARDSLOTXXXXCARL']);
+  sew(game, CARD, 0);
+  assert.equal(game.over, false);
+  sew(game, SLOT, 0);
+  assert.equal(game.over, true, 'only CARL is left');
+  assert.deepEqual(game.result, { winners: players, title: 'Sewn up', note: '25, and you needed 20' });
+});
+
+test('the game ends with the eighth word, even if there is more to find', () => {
+  const pieces = [0, 0, 1, 1, 2, 2, 3].map((cloth) => ({ cloth, cells: [] }));
+  const game = on(CARDS, { pieces });
+  sew(game, CARD, 3);
+  assert.equal(game.over, true);
+});
+
+test('the target decides, to the point', () => {
+  const end = (target) => {
+    const game = on(CARDS, { target });
+    [CARD, SLOT, PINE, MATS].forEach((cells, i) => sew(game, cells, i));
+    return game;
   };
-  assert.equal([1, 3, 4, 5, 6, 20].map(stars).join(''), '332211');
+  assert.equal(end(25).result.title, 'Sewn up');
+  assert.equal(end(25).result.winners.length, 2);
+  assert.equal(end(26).result.title, 'Frayed');
+  assert.equal(end(26).result.winners.length, 0);
 });
 
-test('a saved game carries on from the same place, even in the middle of a word', () => {
-  const game = start({ round: 3, seed: 5 });
-  say(game, 'ann', 'hint');
-  tap(game, 'ann', game.privateState('ann').hint);
-  say(game, 'bob', 'hint');
-  const copy = Game.load(JSON.parse(JSON.stringify(game.save())));
-  assert.equal(JSON.stringify(copy.publicState()), JSON.stringify(game.publicState()));
-  assert.equal(copy.privateState('bob').hint, game.privateState('bob').hint);
-  tap(copy, 'bob', copy.privateState('bob').hint);
-  assert.equal(copy.publicState().path.length, 2);
+test('nothing happens after the end', () => {
+  const game = on(CARDS, { needles: 1 });
+  addAll(game, [0]);
+  cut(game);
+  const before = JSON.stringify(game.save());
+  add(game, turn(game), 0);
+  wait(game);
+  assert.equal(JSON.stringify(game.save()), before);
 });
 
-test('a save made while a word is being shown moves on after loading', () => {
-  const game = on(CARDS);
-  tapAll(game, [0, 3]);
-  game.tick(5000);
-  const copy = Game.load(JSON.parse(JSON.stringify(game.save())));
-  wait(copy);
-  assert.equal(copy.publicState().phase, 'play');
+// ---- what is kept ----
+
+const finish = (extra) => {
+  const game = on(CARDS, extra);
+  [CARD, SLOT, PINE].forEach((cells, i) => sew(game, cells, Math.floor(i / 2)));
+  sew(game, MATS, 2);
+  return game;
+};
+
+test('the quilt is kept, with its best score and the next level', () => {
+  const won = finish({ target: 20, level: 2, best: 30 });
+  assert.equal(tally(now(won)).total, 16 + 4 + 4 + 9);
+  assert.deepEqual(won.keepsake, { size: 4, letters: CARDS, cloths: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2], best: 33, level: 3 });
+  assert.equal(won.result.note, 'New best: 33');
+  const lost = finish({ target: 40, level: 2, best: 50 });
+  assert.equal(lost.keepsake.best, 50);
+  assert.equal(lost.keepsake.level, 2, 'the target stays');
+  assert.equal(lost.result.note, '33, and you needed 40');
+});
+
+test('patches left bare are kept as bare', () => {
+  const game = on(CARDS, { needles: 1 });
+  sew(game, CARD, 3);
+  addAll(game, [5]);
+  assert.equal(game.keepsake, null, 'not before the end');
+  cut(game);
+  assert.deepEqual(game.keepsake.cloths, [3, 3, 3, 3, ...Array(12).fill(null)]);
+});
+
+test('the next game starts from what was kept', () => {
+  const game = start({ keepsake: { size: 6, letters: [], cloths: [], best: 61, level: 2 } });
+  assert.equal(now(game).target, targetFor(2));
+  assert.ok(targetFor(2) > targetFor(1));
+});
+
+test('targets rise by two to four points, and stop at one that can be reached', () => {
+  const targets = Array.from({ length: 40 }, (_, level) => targetFor(level));
+  const steps = targets.slice(1).map((target, i) => target - targets[i]);
+  const top = steps.indexOf(0);
+  assert.ok(top > 0);
+  assert.ok(steps.slice(0, top).every((step) => step >= 2 && step <= 4));
+  assert.ok(steps.slice(top).every((step) => step === 0));
+  assert.ok(targets.at(-1) < 81);
+});
+
+test('a saved game carries on from the same place in every phase', () => {
+  const moments = {
+    empty: () => on(CARDS),
+    word: () => { const game = on(CARDS); addAll(game, [0, 1]); return game; },
+    finishable: () => { const game = on(CARDS); addAll(game, CARD); return game; },
+    sewn: () => { const game = on(CARDS); addAll(game, CARD); say(game, 'ann', 'sew', { cloth: 1 }); return game; },
+    snapped: () => { const game = on(CARDS); addAll(game, [0, 4]); return game; },
+    cut: () => { const game = on(CARDS); addAll(game, [0]); say(game, 'bob', 'cut'); return game; },
+    done: () => finish({}),
+  };
+  for (const [name, make] of Object.entries(moments)) {
+    const game = make();
+    game.tick(1000);
+    const copy = copyOf(game);
+    assert.deepEqual(now(copy), now(game), name);
+    assert.equal(copy.over, game.over, name);
+    assert.deepEqual(copy.result, game.result, name);
+    assert.deepEqual(copy.keepsake, game.keepsake, name);
+    wait(copy);
+    assert.equal(now(copy).phase, name === 'done' ? 'done' : 'play', name);
+  }
+  const copy = copyOf(moments.word());
+  add(copy, 'ann', 2);
+  assert.equal(word(copy), 'CAR');
+});
+
+test('nothing on the screens gives the way to a perfect quilt away', () => {
+  const game = start();
+  assert.deepEqual(Object.keys(now(game)).sort(), ['finishable', 'letters', 'moves', 'needles', 'path', 'phase', 'pieces', 'size', 'target', 'turn']);
+  assert.deepEqual(game.privateState('ann'), {});
+  assert.equal('words' in game.save(), false);
 });
 
 // ---- whole games ----
 
-test('two people who only follow the lamp always finish, with three stars', () => {
-  for (const round of [0, 1, 3]) {
-    for (let seed = 0; seed < 60; seed++) {
-      const game = start({ round, seed });
-      for (let i = 0; i < 400 && !game.over; i++) {
-        const { turn, phase } = game.publicState();
-        if (phase !== 'play') { wait(game); continue; }
-        say(game, turn, 'hint');
-        const { hint } = game.privateState(turn);
-        if (hint === 'finish') say(game, turn, 'finish');
-        else tap(game, turn, hint);
-      }
-      assert.ok(game.over, `round ${round} seed ${seed} never ended`);
-      assert.equal(game.stars, 3, `round ${round} seed ${seed}`);
-      assert.ok(game.publicState().threads.every((t) => t.kind === 'sewn'));
-    }
-  }
-});
-
-// A pair who know most familiar words, only notice some of them, aim for bare patches, and cannot talk.
-function playAsPeople(round, seed) {
-  const rng = mulberry32(seed + 5000);
-  const game = start({ round, seed });
-  const knows = (who, node) => mulberry32(node * 104729 + (who === 'ann' ? 1 : 2))() < (lexicon.levels[node] === EVERYDAY ? 0.97 : 0.7);
-  for (let i = 0; i < 3000 && !game.over; i++) {
-    const { phase, turn, letters: all, stitched, path, finishable, size } = game.publicState();
-    if (phase !== 'play') { wait(game); continue; }
-    const from = path.map((p) => p.at);
-    const bare = (cells) => cells.filter((at) => !stitched[at]).length;
-    const seen = [];
-    search(makeQuilt(size, all), lexicon, COMMON, from, (cells, node) => {
-      const hard = Math.max(0, cells.length - 2 - from.length * 0.7);
-      if (cells.length <= 7 && knows(turn, node) && rng() < 0.65 ** hard) seen.push({ at: cells[from.length], weight: (bare(cells) + 0.15) ** 2, bare: bare(cells) });
-    });
-    if (finishable && (rng() < 0.35 || !seen.some((word) => word.bare > bare(from)))) say(game, turn, 'finish');
-    else if (seen.length) {
-      let roll = rng() * seen.reduce((sum, word) => sum + word.weight, 0);
-      tap(game, turn, seen.find((word) => (roll -= word.weight) <= 0).at);
-    } else if (from.length && rng() < 0.6) say(game, turn, 'cut');
-    else {
-      say(game, turn, 'hint');
-      tap(game, turn, game.privateState(turn).hint);
-    }
-  }
-  assert.ok(game.over, `round ${round} seed ${seed} never ended`);
-  return game.stars;
-}
-
-test('a plausible pair usually earns two stars, and has to work for three', () => {
-  for (const round of [0, 1, 3]) {
-    const stars = Array.from({ length: 200 }, (_, seed) => playAsPeople(round, seed));
-    const share = (n) => stars.filter((s) => s >= n).length / stars.length;
-    assert.ok(share(2) > 0.7, `round ${round}: two stars ${share(2)}`);
-    assert.ok(share(3) > 0.1 && share(3) < 0.5, `round ${round}: three stars ${share(3)}`);
-  }
+test('a pair who plan their cloths win a little over half their first games, and a careless pair seldom', () => {
+  const share = (kind, target) => {
+    const points = Array.from({ length: 400 }, (_, seed) => playAs(kind, seed).points);
+    return points.filter((p) => p >= target).length / points.length;
+  };
+  const planning = share('planning', targetFor(0));
+  assert.ok(planning > 0.5 && planning < 0.65, `planning ${planning}`);
+  const careless = share('careless', targetFor(0));
+  assert.ok(careless < 0.25, `careless ${careless}`);
+  const last = share('planning', targetFor(99));
+  assert.ok(last > 0 && last < 0.1, `the last target ${last}`);
 });
