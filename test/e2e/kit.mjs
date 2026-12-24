@@ -91,7 +91,7 @@ export async function start({ width = 1280, height = 720 } = {}) {
   async function open(phones, gameId) {
     const n = ['patchwork', 'oneword', 'seesaw', 'afterhours'].indexOf(gameId);
     await (await phones[0].$$('.game-card'))[n].tap();
-    for (const page of [tv, ...phones]) await page.waitForSelector(`.game-${gameId}`, { timeout: 8000 });
+    for (const page of [tv, ...phones]) await page.waitForSelector(`.game-${gameId} > *`, { timeout: 15_000 });
   }
 
   const done = async () => {

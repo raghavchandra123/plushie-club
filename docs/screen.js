@@ -1,7 +1,7 @@
 import { PLUSHIES, plushie, plushieHead, warm } from './art/plushies.js';
 import { boast } from './games/boasts.js';
 import { cover } from './games/covers.js';
-import { GAMES, screenOf } from './games/index.js';
+import { GAMES, fetchAhead, screenOf } from './games/index.js';
 import { framedQuilt } from './games/patchwork/frame.js';
 import { hostClub } from './host.js';
 import { createAudio } from './shared/audio.js';
@@ -131,6 +131,7 @@ function renderLounge() {
     ui.hanging.replaceChildren(hanging === 'menu' ? gameCards() : joinCard());
     ui.left.replaceChildren(hanging === 'menu' ? scanFrame() : portrait('henry'));
     ui.scene.classList.toggle('with-menu', hanging === 'menu');
+    if (hanging === 'menu') fetchAhead('logic', 'screen');
   }
   for (const [id, toy] of ui.toys) {
     const player = state.players.find((p) => p.plushie === id);

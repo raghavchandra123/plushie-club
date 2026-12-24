@@ -1,7 +1,7 @@
 import { MOODS, PLUSHIES, plushie, plushieHead, warm } from './art/plushies.js';
 import { boast } from './games/boasts.js';
 import { cover } from './games/covers.js';
-import { GAMES, phoneOf } from './games/index.js';
+import { GAMES, fetchAhead, phoneOf } from './games/index.js';
 import { joinRoom } from './net/link.js';
 import { cleanCode } from './net/room.js';
 import { ICONS } from './shared/icons.js';
@@ -109,6 +109,7 @@ const renderWatch = (mine) => renderIdle('watch', mine, 'You’re in the next on
 
 function renderMenu(mine) {
   show('menu', () => {
+    fetchAhead('phone');
     app.append(
       h('div', { class: 'cards' }, GAMES.map((g) => h('button', { class: 'card game-card', type: 'button', onclick: () => net.send('open', { game: g.id }) },
         cover(g.id), h('span', { class: 'about' }, h('b', {}, g.name), h('small', {}, boast(g.id, state.keepsakes[g.id], state.players.map((p) => p.plushie))))))),
