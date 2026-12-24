@@ -96,6 +96,8 @@ async function match() {
   const theirs = await henry.evaluate(() => document.querySelector('.game-seesaw').outerHTML);
   check('nor are they on the other phone', game.hands[1].every((t) => !theirs.includes(`data-id="${t.id}"`)));
   check('everyone sees whose turn it is', await text(henry, '.ss-say') === 'Your move' && await text(peter, '.ss-say') === 'Mr. Henry is thinking' && await text(tv, '.ss-cue') === 'Mr. Henry to move');
+  const bubble = (seat) => tv.$eval(`.cast.seat${seat} .cast-bubble`, (n) => (n.hidden ? '' : n.textContent));
+  check('whoever starts says what it is about', await bubble(0) === 'Don’t tip it.' && await bubble(1) === '');
   await shots('1-start');
 
   await peter.tap('.ss-card');
@@ -118,8 +120,11 @@ async function match() {
   const weight = (await state()).sides[first.side][0].weight.replace(' ', '');
   check('then all three screens show its weight', await until(async () => await text(tv, '.ss-tag') === weight && await text(henry, '.ss-entry') === weight && await text(peter, '.ss-entry') === weight), weight);
 
+  check('and so does the other one', await until(async () => await bubble(1) === 'Don’t tip it.') && await bubble(0) === '');
+
   for (let i = 0; i < 3; i++) await putSafely(safest(await saved()));
   await sleep(600);
+  check('after that they keep quiet', await bubble(0) === '' && await bubble(1) === '');
   await shots('4-later');
   check('four cards are gone', await count(tv, '.ss-back:not(.ss-played)') === 6 && await count(tv, '.ss-load') === 4);
 

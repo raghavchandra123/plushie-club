@@ -104,6 +104,8 @@ export function mount(root, { players, cast, play }) {
     cue.textContent = cueFor(state);
     drawVerdict(crash);
     cast.turn(isOn ? players[turn].id : null);
+    const isNew = isOn && state.round === 0 && sides.flat().length < players.length;
+    players.forEach((p, seat) => cast.say(p.id, isNew && seat === turn ? 'Don’t tip it.' : null));
     faces();
   }
 
