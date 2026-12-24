@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { makeBoard, makeQuilt, neighbours, search, stockOf } from '../docs/games/patchwork/board.js';
 import { COMMON, EVERYDAY, Lexicon, pack, RARE } from '../docs/games/patchwork/lexicon.js';
 import { Game, targetFor } from '../docs/games/patchwork/logic.js';
+import { outline } from '../docs/games/patchwork/outline.js';
 import { joins, tally, touch } from '../docs/games/patchwork/score.js';
 import { RUDE, WORDS } from '../docs/games/patchwork/words.js';
 import { mulberry32 } from '../docs/shared/rng.js';
@@ -168,6 +169,33 @@ test('it is known beforehand whether a word would join its cloth', () => {
   assert.equal(joins(4, pieces, 0, SLOT), true);
   assert.equal(joins(4, pieces, 1, SLOT), false);
   assert.equal(joins(4, pieces, 2, SLOT), false, 'nothing to join yet');
+});
+
+// ---- the shape of a piece ----
+
+const loops = (words) => outline(4, words, 0.03).split('Z').length - 1;
+
+test('a word is one closed shape, however it turns', () => {
+  assert.equal(loops([CARD]), 1);
+  assert.equal(loops([[0, 5, 10, 15]]), 1, 'corner to corner');
+  assert.equal(loops([[0, 1, 5, 4]]), 1);
+  assert.equal(loops([[0, 1, 2, 6, 10, 9, 8, 4]]), 2, 'round in a ring, with a hole in the middle');
+});
+
+test('patches that meet at a corner hang together only where the word goes', () => {
+  assert.equal(loops([[0], [5]]), 2);
+  assert.equal(loops([[0, 1, 5, 6]]), 1);
+  assert.equal(loops([[0, 5, 1, 4]]), 1);
+});
+
+test('two pieces that touch make one bigger shape', () => {
+  assert.equal(loops([CARD, SLOT]), 1);
+  assert.equal(loops([CARD, PINE]), 2);
+});
+
+test('a shape stays inside its patches, but for a narrow neck at the corners', () => {
+  const numbers = outline(4, [[0, 5]], 0.03).match(/-?[\d.]+/g).map(Number);
+  assert.ok(numbers.every((n) => n >= 0 && n <= 2));
 });
 
 // ---- adding letters ----
