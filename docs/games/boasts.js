@@ -6,7 +6,7 @@ const BOASTS = {
   patchwork: ({ best }) => (best ? `Best ${best}` : ''),
   oneword: ({ level }) => (level ? `Level ${level + 1}` : ''),
   // Two people see how they stand against each other, and a larger company who has won the most.
-  seesaw({ wins }, plushies) {
+  figures({ wins }, plushies) {
     const [first, second, ...rest] = plushies.map((id) => ({ id, won: wins[id] ?? 0 })).sort((a, b) => b.won - a.won);
     if (!first?.won) return '';
     if (first.won === second?.won) return rest.length ? `${first.won} each` : `${first.won} all`;

@@ -1,5 +1,5 @@
 // Three to eight people play a whole game by tapping, and then another one.
-// Usage: node tools/guard.mjs node test/e2e/party.mjs <patchwork|oneword|seesaw> <how many> [leaver]
+// Usage: node tools/guard.mjs node test/e2e/party.mjs <patchwork|oneword|figures> <how many> [leaver]
 // With "leaver", one of them goes home for good in the middle of the game, and somebody else comes in for the next.
 import { COMMON, Lexicon } from '../../docs/games/patchwork/lexicon.js';
 import { makeQuilt, search } from '../../docs/games/patchwork/board.js';
@@ -84,33 +84,49 @@ const MOVES = {
     return seat;
   },
 
-  // Once most have had a turn, whoever has the fewest chips plays as badly as they can, so that a match does not take all night.
-  async seesaw() {
-    await must(() => inClub(({ club }) => club.game.over || (club.game.state.phase !== 'fall' && !(club.game.state.phase === 'crash' && club.game.isDecided))), 'the beam never came to rest');
+  // Whoever has not got anywhere yet makes one sum, or the very number if they are the third to try. Then all have had enough.
+  async figures() {
+    await must(() => inClub(({ club }) => club.game.over || club.game.state.phase !== 'deal'), 'the tiles were never dealt');
     if (await isOver()) return null;
-    const { at, phase, turn, hands, sides, limit, chips } = await inClub(({ club }) => club.game.save());
-    const moved = () => inClub(({ club }, before) => club.game.over || club.game.state.at > before, at);
-    if (phase !== 'move') {
-      const [page] = present();
-      await page.waitForSelector('.ss-next', { timeout: 9000 });
-      await page.tap('.ss-next');
-      await must(moved, 'the next round never started');
+    const { tiles, way, phase, round, seats } = await inClub(({ club }) => club.game.save());
+    const { chooser, isLast } = await inClub(({ club }) => club.game.publicState());
+    const movedOn = () => inClub(({ club }, was, at) => club.game.over || club.game.state.phase !== was || club.game.state.round !== at, phase, round);
+    if (phase === 'pick') {
+      if (isHere(chooser)) {
+        await phones[chooser].waitForSelector('.fg-choice', { timeout: 8000 });
+        await phones[chooser].tap(`.fg-choice[data-large="${round % 5}"]`);
+      }
+      await must(movedOn, 'nobody chose', 16_000);
+      return isHere(chooser) ? chooser : null;
+    }
+    if (phase === 'show') {
+      if (!isLast) {
+        const [page] = present();
+        await page.waitForSelector('.fg-next', { timeout: 9000 });
+        await page.tap('.fg-next');
+      }
+      await must(movedOn, 'it never went on after the answers', 20_000);
       return null;
     }
-    if (!isHere(turn)) {
-      await must(moved, 'the turn of the one who left never passed');
+    const seat = seats.findIndex(({ best, done: hasEnough }, one) => isHere(one) && !best && !hasEnough);
+    if (seat < 0) {
+      for (const page of present()) if (!seats[seatOf(page)].done) await page.tap('.fg-done').catch(() => {});
+      await must(movedOn, 'the clock ran on though all had enough', 8000);
       return null;
     }
-    const page = phones[turn];
-    const lean = sides[1].reduce((sum, t) => sum + t.kg, 0) - sides[0].reduce((sum, t) => sum + t.kg, 0);
-    const options = hands[turn].flatMap((t) => [0, 1].map((side) => ({ id: t.id, side, off: Math.abs(lean + (side ? t.kg : -t.kg)) / limit }))).sort((a, b) => a.off - b.off);
-    const { id, side } = options.at(sides.flat().length > count / 2 && chips[turn] === Math.min(...chips) ? -1 : 0);
-    await must(() => page.$eval('.ss-say', (n) => n.textContent === 'Your move'), `seat ${turn} never heard that it is their turn`);
-    await page.tap(`.ss-card[data-id="${id}"]`);
-    await page.waitForSelector(`.ss-side:nth-child(${side + 1}):not(:disabled)`, { timeout: 5000 });
-    await page.tap(`.ss-side:nth-child(${side + 1})`);
-    await must(moved, `the tap of seat ${turn} never reached the TV`);
-    return turn;
+    const page = phones[seat];
+    await page.waitForSelector('.fg-pad:not(.shut):not([hidden])', { timeout: 8000 });
+    const places = tiles.map((_, i) => i);
+    for (const [step, [one, two, sign]] of (seat === round % count ? way : [[0, 1, '+']]).entries()) {
+      const slotOf = (place) => `.fg-tile:nth-child(${places.indexOf(place) + 1})`;
+      if (!await page.$(`${slotOf(one)}.held`)) await page.tap(slotOf(one));
+      await page.tap(`.fg-sign[data-sign="${sign}"]`);
+      await page.tap(slotOf(two));
+      places[places.indexOf(one)] = null;
+      places[places.indexOf(two)] = tiles.length + step;
+    }
+    await must(() => inClub(({ club }, who) => Boolean(club.game.state.seats[who].best) || club.game.state.phase !== 'count', seat), `the sum of seat ${seat} never reached the TV`);
+    return seat;
   },
 };
 
@@ -171,7 +187,7 @@ await endsForAll();
 await sleep(900);
 await shots('over');
 
-const starter = () => inClub(({ club: { game, lineup } }) => (game.state ? game.state.turn : lineup.indexOf(game.giver)));
+const starter = () => inClub(({ club: { game, lineup } }) => game.chooser ?? (game.state ? game.state.turn : lineup.indexOf(game.giver)));
 await present()[0].waitForSelector('.ending-buttons', { timeout: 8000 });
 await present()[0].tap('.ending-buttons .chip');
 const isNew = await until(() => inClub(({ club }) => club.game && !club.game.over), 8000);

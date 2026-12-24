@@ -1,7 +1,7 @@
 export const GAMES = [
   { id: 'patchwork', name: 'Patchwork' },
   { id: 'oneword', name: 'Say One Word' },
-  { id: 'seesaw', name: 'Seesaw' },
+  { id: 'figures', name: 'Six Figures' },
   { id: 'afterhours', name: 'After Hours' },
   { id: 'nibbles', name: 'Nibbles' },
   { id: 'rowdy', name: 'Rowdy Sudoku' },

@@ -104,11 +104,12 @@ svg { display: block; }
 .cover-oneword span { transform: translate(-.2em, .1em) rotate(-3deg); }
 .cover-oneword .trap { transform: translate(-1.5em, -2.5em) rotate(-9deg); background: #17151a; color: #e7dcc2; }
 .cover-oneword .ours { transform: translate(1.4em, 2.6em) rotate(6deg); background: var(--metal); }
-.cover-seesaw { background: linear-gradient(#2a3f63, #17243f 72%, var(--walnut) 72%, var(--walnut-deep)); }
-.cover-beam { position: absolute; left: 7%; right: 7%; bottom: 3.7em; height: .42em; border-radius: .2em; background: var(--metal); transform: rotate(-9deg); }
-.cover-beam .picture { position: absolute; bottom: .35em; left: 0; width: 3.7em; height: 3.7em; }
-.cover-beam .picture + .picture { left: auto; right: 0; width: 2.9em; height: 2.9em; }
-.cover-post { position: absolute; left: 50%; bottom: 1.6em; margin-left: -1.3em; border: 1.3em solid transparent; border-top: 0; border-bottom: 2.1em solid var(--brass-deep); }
+.cover-figures { background: radial-gradient(circle at 50% 36%, #8a3345, #45111f 85%); }
+.cover-dial { position: absolute; left: 50%; top: 37%; width: 3.1em; height: 3.1em; margin: -1.55em; display: grid; place-items: center; border-radius: 50%; font-size: 1.72em; color: var(--brass-light); background: radial-gradient(circle at 50% 38%, #2b2830, #131116 68%); box-shadow: 0 0 0 .14em var(--brass), 0 0 0 .2em var(--brass-deep), 0 .3em .6em #0009; font-variant-numeric: lining-nums; }
+.cover-figures .fg-tile { position: absolute; bottom: 8%; width: 1.35em; height: 1.35em; font-size: 2.35em; }
+.cover-figures .fg-tile b { font-size: .72em; }
+.cover-figures .fg-tile.large { left: calc(50% - 1.5em); transform: rotate(-7deg); }
+.cover-figures .fg-tile:not(.large) { left: calc(50% + .12em); transform: rotate(6deg); }
 .cover-afterhours { display: flex; align-items: center; justify-content: center; gap: .4em; background: radial-gradient(ellipse at 50% 45%, #33295a, #120e20 80%); box-shadow: inset 0 0 0 .3em #1d6049, inset 0 0 0 .45em var(--brass-deep); }
 .cover-afterhours span { width: 3.1em; }
 .cover-afterhours i { width: .42em; height: .42em; border-radius: 50%; background: #ffe9b8; }

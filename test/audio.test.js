@@ -32,6 +32,18 @@ test('the kitchen tune goes on without a hole for three minutes, whatever the he
   assert.ok(longestGap(notes) < 0.4, `${longestGap(notes)}`);
 });
 
+test('the tune of the clock ticks twice a second to the very end, and gets fuller', () => {
+  const notes = listen(45, { 0: (a) => a.tune('figures', 1), 35: (a) => a.tune('figures', 2) });
+  assert.ok(notes.at(-1) > 44.5 && longestGap(notes) < 0.51, `${longestGap(notes)}`);
+  const heardIn = (from, to) => notes.filter((at) => at >= from && at < to).length / (to - from);
+  assert.ok(heardIn(0, 8) < heardIn(9, 16) && heardIn(9, 16) < heardIn(20, 32) && heardIn(20, 32) < heardIn(36, 44));
+});
+
+test('the band in the lounge goes on where it was after a race', () => {
+  const heard = (moves) => listen(30, moves).filter((at) => at > 20).length;
+  assert.notEqual(heard({ 0: (a) => a.tune('lounge'), 9: (a) => a.tune('figures', 1), 20: (a) => a.tune('lounge') }), heard({ 0: (a) => a.tune('figures', 1), 20: (a) => a.tune('lounge') }));
+});
+
 test('every sound can be played, however long the word was', () => {
   const ctx = deafContext();
   const { sounds } = createAudio(ctx);

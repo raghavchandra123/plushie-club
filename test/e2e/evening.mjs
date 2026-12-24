@@ -1,6 +1,6 @@
 import { check, sleep, start, until } from './kit.mjs';
 
-// One evening with all five games in a row. The turns are played on the TV itself, by the real rules, to save time:
+// One evening with all the games in a row. The turns are played on the TV itself, by the real rules, to save time:
 // every game has a test of its own that taps its way through on the phones.
 const { tv, inClub, pair, open, done } = await start();
 const phones = await pair();
@@ -79,26 +79,31 @@ await inMenu();
 check('its best score is in the book', /^Best \d+ \|  \|  \|  \|  \| $/.test(await boasts()), await boasts());
 check('and what was sewn hangs on the wall', await tv.$$eval('.framed-quilt i', (all) => all.filter((n) => n.style.background).length) >= 4);
 
-// Seesaw: two matches, each cut short at one chip all.
-async function match(loser) {
-  await until(() => inClub(({ club }) => club.game.state.phase === 'move'), 8000);
+// Six Figures: two matches, and only one of them ever makes a number.
+async function match(best) {
+  await until(() => inClub(({ club }) => club.game && !club.game.over), 8000);
   return inClub(({ club }, seat) => {
     const { game } = club;
     const { state } = game;
-    state.chips = [1, 1];
-    state.turn = seat;
-    const heavy = state.hands[seat].find((t) => t.kg > state.limit);
-    club.act(state.players[seat], { do: 'place', card: heavy.id, side: 0, at: state.at });
-  }, loser);
+    for (let i = 0; i < 99 && !(game.isLast && state.phase === 'show'); i++) {
+      const { round } = state;
+      if (state.phase === 'pick') club.act(state.players[game.chooser], { do: 'large', n: 2, round });
+      else if (state.phase === 'show') club.act(state.players[0], { do: 'next', round });
+      else {
+        if (state.phase === 'count') club.act(state.players[seat], { do: 'work', way: state.way, n: 1, round });
+        game.next();
+      }
+    }
+  }, best);
 }
-await open(phones, 'seesaw');
-await match(0);
-check('Peter wins at Seesaw', await over() && await until(async () => (await ending().catch(() => '')).includes('Peter wins'), 8000));
+await open(phones, 'figures');
+await match(1);
+check('Peter wins at Six Figures', await over() && await until(async () => (await ending().catch(() => '')).includes('Peter wins'), 12_000));
 await go('again');
 await until(() => inClub(({ club }) => club.game && !club.game.over), 8000);
-check('playing again deals a new match', await inClub(({ club }) => club.game.state.chips.join()) === '3,3');
-await match(1);
-check('and Mr. Henry wins the next', await over() && await until(async () => (await ending().catch(() => '')).includes('Mr. Henry wins'), 8000));
+check('playing again starts from nothing, and the other one chooses first', await inClub(({ club }) => `${club.game.state.scores.join()} ${club.game.chooser}`) === '0,0 1');
+await match(0);
+check('and Mr. Henry wins the next', await over() && await until(async () => (await ending().catch(() => '')).includes('Mr. Henry wins'), 12_000));
 await go('home');
 await inMenu();
 check('the book says one all', (await boasts()).endsWith('| 1 all |  |  | '), await boasts());
@@ -157,7 +162,7 @@ check('and that time is in the book', /\| Quick 0:0\d$/.test(await boasts()), aw
 
 // Leaving in the middle of a game, and a TV that is switched off and on.
 const before = await boasts();
-await open(phones, 'seesaw');
+await open(phones, 'figures');
 await phones[1].tap('.playing .corner-button');
 await phones[1].waitForSelector('.leave:not([hidden]) .chip:not(.quiet)');
 await phones[1].tap('.leave .chip:not(.quiet)');

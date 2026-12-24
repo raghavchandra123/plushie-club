@@ -53,6 +53,11 @@ const pace = (heat) => 60 / (heat === LAST_SECONDS ? 194 : 168);
 const lift = (heat) => (heat === LAST_SECONDS ? 2 : 0);
 const LEAP = 0.6;
 
+// The clock's own tune: two ticks a second, and a step higher every eight seconds. [root, the chord above it] by bar.
+const CLOCKWORK = [[45, [69, 72, 76, 81]], [41, [69, 72, 77, 81]], [38, [69, 74, 77, 81]], [40, [68, 74, 76, 80]]];
+const CLIMB = [0, 2, 1, 3, 2, 1, 2, 0];
+const HALF_BEAT = 0.25;
+
 export function createAudio(ctx = new AudioContext()) {
   const master = ctx.createGain();
   master.gain.value = 0.7;
@@ -121,6 +126,7 @@ export function createAudio(ctx = new AudioContext()) {
   let tuned = null;
   let warmth = 0;
   let step = 0;
+  let loungeAt = 0;
   let nextAt = 0;
 
   // Both tunes have two steps to a beat, and the second one comes late, which is what makes them swing.
@@ -171,18 +177,36 @@ export function createAudio(ctx = new AudioContext()) {
     }
     return eighth;
   }
-  const TUNES = { lounge, nibbles: kitchen };
+  function clockwork(s, at) {
+    const i = s % 8;
+    const bar = Math.floor(s / 8);
+    const lift = Math.min(6, Math.floor(bar / 4));
+    const [root, chord] = CLOCKWORK[bar % 4];
+    const isLate = warmth > 1;
+    if (i % 2 === 0) {
+      tone({ freq: i % 4 ? 980 : 1310, at, long: 0.045, type: 'triangle', gain: 0.34, out: music });
+      hiss({ at, long: 0.02, gain: 0.12, freq: 4200, out: music });
+    } else if (isLate) hiss({ at, long: 0.04, gain: 0.09, freq: 7000, out: music });
+    if (isLate || i % 4 === 0 || (bar > 3 && i % 4 === 2)) bass(root + lift + (i % 4 === 2 ? 7 : 0), at);
+    const isHeard = isLate || bar > 7 || (bar > 3 ? i % 4 !== 3 : i % 4 === 2);
+    if (isHeard) vibes(chord[CLIMB[i]] + lift, at, isLate ? 0.13 : 0.1, music, 0.55);
+    if (isLate && i % 2 === 0) chop(chord.slice(0, 3).map((n) => n + lift - 12), at, 0.045);
+    return HALF_BEAT;
+  }
+  const TUNES = { lounge, nibbles: kitchen, figures: clockwork };
 
   // Another tune starts on a gain of its own, so that what was already lined up of the old one fades with the old gain.
   function tune(name, heat = 0) {
     warmth = heat;
     if (name === tuned) return;
+    if (tuned === 'lounge') loungeAt = step;
     tuned = name;
     music?.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     music = ctx.createGain();
     music.gain.value = 0.42;
     music.connect(master);
-    step = 0;
+    // The band in the lounge goes on where it was, and a race always starts from the top.
+    step = name === 'lounge' ? loungeAt : 0;
     nextAt = 0;
   }
   tune('lounge');
@@ -226,6 +250,7 @@ export function createAudio(ctx = new AudioContext()) {
     land: (count = 1) => {
       for (let i = 0; i < count; i++) clink(ctx.currentTime + 0.1 + ((i + Math.random() * 0.6) * 0.15) / count, 0.36 / Math.sqrt(count) + 0.1);
     },
+    gong: () => { [57, 64, 69, 76].forEach((n, i) => tone({ freq: midi(n), long: 2.4 - i * 0.4, gain: 0.3 - i * 0.05, attack: 0.008 })); tone({ freq: midi(81) * 1.37, long: 0.5, gain: 0.1 }); hiss({ long: 0.16, gain: 0.2, freq: 2400 }); },
     wake: (i = 0) => run([SCALE[4 + i], SCALE[7 + i]], 0.1, 0.28),
   };
 

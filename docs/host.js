@@ -8,7 +8,7 @@ const BEAT_MS = 2000;
 const GONE_MS = 7000;
 const STALE_MS = 12 * 60 * 60_000;
 // Goes up whenever a game in progress is saved in a new shape, because an older one could not go on then.
-const SHAPE = 4;
+const SHAPE = 5;
 
 export const club = new Club({ plushies: PLUSHIES.map((p) => p.id) });
 export const phones = new Map();
