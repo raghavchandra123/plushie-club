@@ -1,195 +1,154 @@
-import { plushie } from '../../art/plushies.js';
-import { ICONS } from '../../shared/icons.js';
-import { h, replay, wait } from '../../shared/ui.js';
-import { MOST_PIECES, cues } from './cues.js';
-import { SEAT, heap, tiltFor } from './physics.js';
-import { looseButton } from './scenery.js';
-import { SIGNS } from './signs.js';
-import { across, createStage } from './stage.js';
+import { nameOf } from '../../art/plushies.js';
+import { h, replay } from '../../shared/ui.js';
+import { TO_WIN } from './cues.js';
+import { arrange } from './layout.js';
+import { createStage } from './stage.js';
 import { sticker } from './sticker.js';
+import { iron, weightOf } from './tag.js';
 
-const BIG = { wide: 13.4, tall: 12.4 };
-const SMALL = { wide: 7.4, tall: 7.4 };
-const way = (side) => (side ? 1 : -1);
-const cutOut = ({ src }) => h('span', {}, h('img', { src, alt: '', draggable: 'false' }));
-
-function fit({ wide, tall }, room) {
-  const scale = Math.min(room.wide / wide, room.tall / tall);
-  return { wide: wide * scale, tall: tall * scale };
-}
+const leanOf = (sides) => sides[1].reduce((sum, t) => sum + t.share, 0) - sides[0].reduce((sum, t) => sum + t.share, 0);
 
 export function mount(root, { players, cast, play }) {
-  const stage = createStage(root, play);
-  const { sign, jar, front, sound, at } = stage;
+  const names = players.map((p) => nameOf(p.plushie));
+  const stage = createStage(root, { players, play, onSlam: slammed });
+  const cuts = new Map();
   let state = null;
-  let shown = null;
-  let cuts = null;
-  let telling = false;
-  let bubbles = [null, null];
-  let placed = [];
+  let shown = { round: null, count: [0, 0], wins: null };
+  let loser = null;
 
-  function say(seat, key, content) {
-    if (bubbles[seat]?.key === key) return;
-    bubbles[seat] = { key, content };
-    cast.say(players[seat].id, content);
+  const cue = h('p', { class: 'ss-cue' });
+  const seats = players.map(({ seat }) => {
+    const backs = h('div', { class: 'ss-backs' });
+    const chips = Array.from({ length: TO_WIN }, () => h('i', { class: 'ss-won' }));
+    return { backs, chips, node: h('div', { class: `ss-seat ss-seat${seat} seat${seat}` }, backs, h('div', { class: 'ss-score' }, chips)) };
+  });
+  const verdict = h('div', { class: 'card ss-verdict', hidden: true });
+  stage.front.append(...seats.map((seat) => seat.node), cue, verdict);
+
+  function slammed() {
+    loser = state.turn;
+    cast.shake(players[loser].id);
+    faces();
   }
 
-  async function ask() {
-    const { at: number, of, things, pile, points } = state;
-    shown = number;
-    cuts = null;
-    const loaded = await Promise.all(things.map((t) => sticker(t.picture)));
-    if (shown !== number) return;
-    cuts = loaded;
-    telling = false;
+  function faces() {
+    const { phase, turn } = state;
+    const calm = (seat) => (phase === 'fall' ? 'shh' : phase === 'move' && seat === turn ? 'think' : 'happy');
+    players.forEach((p, seat) => cast.mood(p.id, loser === null ? calm(seat) : seat === loser ? 'oops' : 'joy'));
+  }
+
+  const pictures = () => state.sides.flat().map((t) => t.picture);
+  const load = async (name) => { cuts.set(name, await sticker(name)); };
+
+  // A thing is only drawn once its picture has been cut out, and then always as things are by then.
+  function update(next) {
+    state = next;
+    const missing = pictures().filter((name) => !cuts.has(name));
+    if (!missing.length) draw();
+    else Promise.all(missing.map(load)).then(() => { if (pictures().every((name) => cuts.has(name))) draw(); });
+  }
+
+  function draw() {
+    if (shown.round !== state.round) lay();
+    place();
+    if (state.phase !== 'fall' && stage.isBusy) stage.finish();
+    tell();
+  }
+
+  function lay() {
+    const isNew = !state.sides.flat().length;
+    shown = { ...shown, round: state.round, count: [0, 0] };
+    loser = null;
     stage.clear();
-    jar.fill(points);
-    sign.replaceChildren(
-      h('b', {}, pile === undefined ? 'Which is heavier?' : `How many ${things[pile].many}?`),
-      h('span', { class: 'ss-steps' }, Array.from({ length: of }, (_, i) => h('i', { class: i < number ? 'done' : i === number ? 'now' : '' }))),
-    );
-    replay(sign, 'ss-swing');
-    things.forEach((thing, side) => {
-      stage.label(side, thing.name);
-      const box = fit(loaded[side], side === pile ? SMALL : BIG);
-      at(0.3 + side * 0.3, () => { placed[side] = stage.drop(cutOut(loaded[side]), { x: way(side) * SEAT }, box, () => sound('thump')); });
-    });
-    react();
+    stage.limit.replaceChildren(...weightOf(state.limit));
+    if (isNew) replay(stage.plate, 'ss-announce');
+    seats.forEach(({ backs }) => backs.replaceChildren());
   }
 
-  function react() {
-    if (state.truth && !telling) return tell();
-    if (state.truth) return;
-    players.forEach(({ id }, seat) => {
-      const locked = state.locked[seat];
-      cast.mood(id, locked ? 'happy' : 'think');
-      say(seat, locked ? 'locked' : 'thinking', locked ? h('span', { class: 'ss-tick', html: ICONS.tick }) : null);
-    });
+  // Puts on what is not there yet. Only the last thing can still be in the air.
+  function place() {
+    const spots = arrange(state.sides.map((side) => side.map((t) => ({ share: t.share, ...cuts.get(t.picture) }))));
+    const settled = !['fall', 'crash', 'over'].includes(state.phase);
+    const late = shown.count[0] + shown.count[1] === 0;
+    const fresh = state.sides.flatMap((side, s) => side.slice(shown.count[s]).map((t, i) => ({ t, s, aim: spots[s][shown.count[s] + i] })));
+    shown.count = state.sides.map((side) => side.length);
+    stage.shelves.forEach((shelf, s) => shelf.classList.toggle('up', spots[s].some((spot) => spot.h > 0)));
+    [0, 1].forEach((s) => stage.move(s, spots[s]));
+    if (!fresh.length) return;
+    const last = settled ? null : fresh.find(({ t }) => t.isLast);
+    for (const item of fresh) if (item !== last) stage.stand(cuts.get(item.t.picture), item.s, item.aim);
+    if (late) stage.rest(leanOf(state.sides) - (last ? (last.s ? 1 : -1) * last.t.share : 0));
+    if (last) stage.place(cuts.get(last.t.picture), last.s, last.aim, state.lean);
+    if (last && state.phase !== 'fall') stage.finish();
   }
-
-  // ---- the answer ----
 
   function tell() {
-    const { truth, phase, points, pile } = state;
-    const art = cuts;
-    const t = cues(state.ask, truth.average);
-    telling = true;
-    stage.restart();
-    at(t.show, () => {
-      sound('pop');
-      players.forEach(({ id }, seat) => {
-        const answer = truth.answers[seat];
-        cast.mood(id, 'happy');
-        say(seat, 'answer', h('span', { class: 'ss-answer' }, pile === undefined ? cutOut(art[answer]) : h('b', {}, answer)));
-      });
-    });
-    at(t.pin, () => stage.release(truth.big));
-    at(t.weights, () => {
-      sound('pluck', 5);
-      truth.weights.forEach((weight, side) => front.append(h('div', { class: 'ss-tag felt', style: across(way(side) * SEAT) }, weight)));
-    });
-    if (pile === undefined) at(t.verdict, () => judge(truth));
-    else rain(t, truth, pile, art[pile]);
-    at(t.verdict + 0.4, () => collect(truth, points, pile));
-    if (phase === 'told') stage.skip(t.told + 3);
-  }
-
-  function judge({ right }) {
-    players.forEach(({ id }, seat) => {
-      cast.mood(id, right[seat] ? 'joy' : 'oops');
-      if (right[seat]) cast.hop(id);
-      else cast.shake(id);
-      bubbles[seat].content.append(h('i', { class: right[seat] ? 'ss-right' : 'ss-wrong', html: right[seat] ? ICONS.tick : ICONS.cross }));
-    });
-    sound(right.includes(true) ? 'yes' : 'no');
-  }
-
-  function rain(t, { answers, average, count, gained, big }, pile, art) {
-    const { box, spots } = heap(Math.min(average, MOST_PIECES), art);
-    const side = way(pile);
-    const number = h('b', {}, average);
-    const ours = h('div', { class: 'ss-ours ss-hidden' }, number);
-    front.append(ours);
-    let landed = 0;
-
-    function another() {
-      landed++;
-      const now = landed === spots.length ? average : Math.max(1, Math.round((average * landed) / spots.length));
-      number.textContent = now;
-      stage.tip(side * tiltFor(now / count));
-      if (landed > 1) sound('pluck', Math.floor((landed / spots.length) * 12));
-    }
-
-    at(t.fly, () => {
-      if (stage.isQuiet()) return;
-      sound('whoosh');
-      answers.forEach((n, seat) => stage.fly(h('div', { class: `ss-chip seat${seat}` }, n), bubbles[seat].content, ours, { ms: (t.merge - t.fly) * 1000 }));
-    });
-    at(t.merge, () => {
-      ours.classList.remove('ss-hidden');
-      sound('stitch', 7);
-    });
-    at(t.rain, () => {
-      if (average > 1) Object.assign(placed[pile].aim, box, { x: side * SEAT + spots[0].x });
-      another();
-    });
-    spots.slice(1).forEach((spot, i) => at(t.rain + (i + 1) * t.gap, () => {
-      const piece = cutOut(art);
-      piece.style.setProperty('--turn', `${((i * 53) % 37) - 18}deg`);
-      stage.drop(piece, { x: side * SEAT + spot.x, h: spot.h }, box, another);
+    const { phase, turn, sides, backs, wins, crash } = state;
+    root.dataset.phase = phase;
+    const isOn = phase === 'move';
+    sides.forEach((side, s) => stage.tagsOf(s).forEach((tag, i) => {
+      const { weight, isLast } = side[i];
+      tag.classList.toggle('ss-newest', isLast);
+      if (weight && !tag.firstChild) tag.append(...weightOf(weight));
     }));
-    at(t.verdict, () => {
-      front.append(h('div', { class: 'ss-sum' }, h('i', { html: big ? SIGNS.times : SIGNS.about }), h('b', {}, count), h('i', { html: big ? SIGNS.about : SIGNS.times })));
-      players.forEach(({ id }) => {
-        cast.mood(id, ['oops', 'happy', 'joy', 'joy'][gained]);
-        if (gained > 1) cast.hop(id);
-        if (!gained) cast.shake(id);
+    seats.forEach(({ node, backs: row, chips }, seat) => {
+      node.classList.toggle('on', isOn && turn === seat);
+      drawBacks(row, backs[seat]);
+      chips.forEach((chip, i) => {
+        chip.classList.toggle('in', i < wins[seat]);
+        if (shown.wins && i === shown.wins[seat] && i < wins[seat]) replay(chip, 'ss-drop');
       });
-      sound(gained ? 'yes' : 'no');
-      if (gained === 3) stage.cheer();
     });
+    shown.wins = wins;
+    cue.className = `ss-cue seat${isOn ? turn : crash ? 1 - turn : 'x'}`;
+    cue.textContent = cueFor(state);
+    drawVerdict(crash);
+    cast.turn(isOn ? players[turn].id : null);
+    faces();
   }
 
-  // The points hop into the jar as buttons.
-  async function collect({ right, gained }, points, pile) {
-    if (stage.isQuiet()) return jar.fill(points + gained);
-    const from = pile === undefined ? right.flatMap((ok, seat) => (ok ? [bubbles[seat].content] : [])) : Array(gained).fill(front.querySelector('.ss-sum'));
-    for (const [i, el] of from.entries()) {
-      stage.fly(h('div', { class: 'ss-loose', html: looseButton(points + i) }), el, jar.node, { ms: 750, arc: 5, end: 0.7 }).then(() => {
-        jar.fill(points + i + 1);
-        sound('stitch', 4 + i * 2);
-      });
-      await wait(230);
+  function cueFor({ phase, turn, sides }) {
+    if (phase === 'move') return `${names[turn]} to move`;
+    if (phase === 'fall') return sides.flat().find((t) => t.isLast).name;
+    if (phase === 'draw') return 'All on. Nobody scores.';
+    return `${names[1 - turn]} takes the round`;
+  }
+
+  // Cards leave from the row they came from: those with a weight on the back are things over the limit.
+  function drawBacks(row, heavy) {
+    const cards = [...row.children].filter((card) => !card.classList.contains('ss-played'));
+    if (!cards.length && heavy.length) row.replaceChildren(...heavy.map((isHeavy) => h('i', { class: `ss-back${isHeavy ? ' heavy' : ''}` }, isHeavy && iron())));
+    for (let extra = cards.length - heavy.length; extra > 0; extra--) {
+      const isHeavy = cards.filter((card) => card.classList.contains('heavy')).length > heavy.filter(Boolean).length;
+      const gone = cards.splice(cards.findLastIndex((card) => card.classList.contains('heavy') === isHeavy), 1)[0];
+      gone.classList.add('ss-played');
+      setTimeout(() => gone.remove(), 500);
     }
+    [...row.children].filter((card) => !card.classList.contains('ss-played')).forEach((card, i) => card.style.setProperty('--i', i));
+    row.style.setProperty('--n', heavy.length);
   }
 
-  function finale() {
-    shown = 'over';
-    stage.clear();
-    root.classList.add('ss-finale');
-    players.forEach((p, seat) => {
-      say(seat, 'over', null);
-      const rider = h('div', { class: 'ss-rider', html: plushie(p.plushie, 'joy') });
-      at(0.5 + seat * 0.3, () => stage.drop(rider, { x: way(seat) * 14.5 }, { wide: 13, tall: 14.3 }, () => sound('thump')));
-    });
-    jar.fill(state.points);
-    at(1.2, () => stage.drop(jar.node, { x: 0 }, { wide: 9.3, tall: 11 }, () => sound('stitch', 9)));
-    at(2, () => stage.rock());
+  function drawVerdict(crash) {
+    verdict.hidden = !crash;
+    if (!crash || verdict.dataset.round === String(state.round)) return;
+    verdict.dataset.round = state.round;
+    verdict.classList.toggle('right', crash.side === 1);
+    verdict.replaceChildren(
+      h('img', { src: cuts.get(crash.picture).src, alt: '' }),
+      h('span', {}, crash.name),
+      h('b', {}, ...weightOf(crash.weight)),
+      h('em', {}, `${crash.over} over`),
+    );
   }
 
   return {
-    update(next) {
-      state = next;
-      if (state.phase === 'over') {
-        if (shown !== 'over') finale();
-      } else if (state.at !== shown) ask();
-      else if (cuts) react();
-    },
+    update,
     event(e) {
-      if (e.type !== 'locked') return;
-      cast.hop(e.by);
-      sound('pluck', 3);
+      if (e.type === 'deal') play('card');
+      else if (e.type === 'safe') play('pluck', 4);
+      else if (e.type === 'draw') play('yes');
+      else if (e.type === 'crash') play('chip');
     },
-    close: stage.close,
+    close: () => stage.close(),
   };
 }

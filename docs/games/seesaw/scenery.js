@@ -1,77 +1,67 @@
+import { PLUSHIES, plushieHead } from '../../art/plushies.js';
 import { h } from '../../shared/ui.js';
+import { ARM, SHELF } from './layout.js';
+import { tiltFor } from './physics.js';
 
-const WOOD = `<linearGradient id="ss-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eab377"/><stop offset=".55" stop-color="#d08c4e"/><stop offset="1" stop-color="#a8652f"/></linearGradient>
-  <linearGradient id="ss-leg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c17d43"/><stop offset=".5" stop-color="#a9672f"/><stop offset="1" stop-color="#84491f"/></linearGradient>`;
+// The balance stands on a walnut table under a lamp. Everything here is measured in rem on an 80 by 45 picture.
+export const PIVOT = { x: 40, y: 30.4 };
+export const TOUCH = 36.6; // where the end of the beam meets the table
+export const BEAM = 0.55; // from the middle of the beam to its top
 
-const holes = (r) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => `<circle cx="${x * r}" cy="${y * r}" r="${r * 0.55}" fill="#00000059"/>`).join('');
-const coatButton = (r, color, stitched = '') => `<circle r="${r}" cy="${r * 0.12}" fill="#00000040"/><circle r="${r}" fill="${color}"/><circle r="${r * 0.74}" fill="none" stroke="#00000026" stroke-width="${r * 0.14}"/><path d="M${-r * 0.62} ${-r * 0.55}A${r * 0.83} ${r * 0.83} 0 0 1 ${r * 0.2} ${-r * 0.8}" fill="none" stroke="#ffffff8c" stroke-width="${r * 0.12}" stroke-linecap="round"/>${holes(r * 0.27)}${stitched}`;
-
-const grain = ['M16 7Q90 11 170 7T330 8.5T448 6', 'M28 13.5Q120 10 200 14.5T452 12.5', 'M12 18Q80 15 150 18.5T300 17T444 18.5'].map((d) => `<path d="${d}" fill="none" stroke="#8b5122" stroke-width=".9" opacity=".5"/>`).join('');
-const lashing = (x) => Array.from({ length: 6 }, (_, i) => `<path d="M${x + i * 3.1} -1.4Q${x + i * 3.1 + 1.9} 12 ${x + i * 3.1} 26.6" fill="none" stroke="${i % 2 ? '#f3e3c7' : '#dcc49c'}" stroke-width="3" stroke-linecap="round"/>`).join('');
-
-const PLANK = `<svg viewBox="-4 -12 472 50"><defs>${WOOD}</defs>
-  <rect x="0" y="0" width="464" height="25.4" rx="11" fill="#7c4a22"/><rect x="0" y="0" width="464" height="22" rx="10" fill="url(#ss-wood)"/>
-  <path d="M10 2.8H454" stroke="#ffe0b0" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>${grain}${lashing(195)}${lashing(253.5)}
-  <g transform="translate(232 12.5)">${coatButton(15, '#ff6b8f', '<path d="M-4-4 4 4M4-4-4 4" stroke="#fff6e4" stroke-width="2.4" stroke-linecap="round"/>')}</g></svg>`;
-
-const TRESTLE = `<svg viewBox="-75 -6 150 96"><defs>${WOOD}</defs>
-  <path d="M12 -4-12 -4 34 80 60 80Z" fill="#8f5527"/><path d="M12 -4-12 -4 34 80 60 80Z" fill="url(#ss-leg)" opacity=".7"/>
-  <path d="M-12 -4 12 -4-34 80-60 80Z" fill="url(#ss-leg)"/>
-  <rect x="-43" y="43" width="86" height="11" rx="5.5" fill="#7c4a22"/><rect x="-43" y="43" width="86" height="9.4" rx="4.7" fill="url(#ss-wood)"/>
-  <circle cx="-31" cy="47.8" r="2.4" fill="#6e3f1b"/><circle cx="31" cy="47.8" r="2.4" fill="#6e3f1b"/>
-  ${[-69, 25].map((x) => `<rect x="${x}" y="75" width="44" height="12" rx="6" fill="#7c4a22"/><rect x="${x}" y="75" width="44" height="10" rx="5" fill="url(#ss-wood)"/>`).join('')}</svg>`;
-
-const PIN = `<svg viewBox="-14 -14 28 84"><defs><radialGradient id="ss-pearl" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff2cf"/><stop offset=".35" stop-color="#ffc85c"/><stop offset="1" stop-color="#d77f08"/></radialGradient></defs>
-  <path d="M-1.8 8H1.8L.5 69H-.5Z" fill="#dfe6f2"/><path d="M.4 8H1.8L.5 69Z" fill="#8f9bb5"/><circle r="12" fill="url(#ss-pearl)"/><circle cx="-4" cy="-5" r="2.6" fill="#fffdf4"/></svg>`;
-
-const BUTTON_COLORS = ['#ffb42e', '#ff6b8f', '#7dbb63', '#5aa9cf', '#f3e3c7', '#a883c9', '#e0603f'];
-export const looseButton = (i) => `<svg viewBox="-11 -11 22 22">${coatButton(9.4, BUTTON_COLORS[i % BUTTON_COLORS.length])}</svg>`;
-
-const ROWS = [4, 3, 4, 3, 3];
-const SPOTS = ROWS.flatMap((n, row) => Array.from({ length: n }, (_, i) => [50 + (i - (n - 1) / 2) * 19, 102.5 - row * 16.6]));
-
-function createJar() {
-  const node = h('div', { class: 'ss-jar', html: `<svg viewBox="0 0 100 118">
-    <path d="M22 12H78V22Q92 27 92 42V102Q92 115 79 115H21Q8 115 8 102V42Q8 27 22 22Z" fill="#dcecff" opacity=".2"/>
-    <g class="ss-buttons"></g>
-    <path d="M22 12H78V22Q92 27 92 42V102Q92 115 79 115H21Q8 115 8 102V42Q8 27 22 22Z" fill="none" stroke="#eaf3ff" stroke-width="3" stroke-linejoin="round" opacity=".85"/>
-    <path d="M17 44V96" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity=".5"/>
-    <rect x="17" y="6" width="66" height="10" rx="5" fill="#eaf3ff" opacity=".9"/></svg>` });
-  const inside = node.querySelector('.ss-buttons');
-  return {
-    node,
-    fill(count) {
-      while (inside.childElementCount < count) {
-        const i = inside.childElementCount;
-        const [x, y] = SPOTS[i];
-        const button = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        button.innerHTML = `<g class="ss-drop"><g transform="translate(${x} ${y}) rotate(${(i * 67) % 90})">${coatButton(9.4, BUTTON_COLORS[i % BUTTON_COLORS.length])}</g></g>`;
-        inside.append(button);
-      }
-    },
-  };
+// The dial under the needle: a piece of a ring around the pivot. With a side, only the part past the limit.
+const degrees = (angle) => (angle * 180) / Math.PI;
+function sector(wide, inner, outer, side = 0) {
+  const [from, to] = side ? [degrees(tiltFor(1)) * side, wide / 2 * side] : [-wide / 2, wide / 2];
+  const at = (r, turn) => `${(r * Math.sin((turn * Math.PI) / 180)).toFixed(2)} ${(r * Math.cos((turn * Math.PI) / 180)).toFixed(2)}`;
+  const [a, b] = [Math.min(from, to), Math.max(from, to)];
+  return `M${at(inner, a)}A${inner} ${inner} 0 0 0 ${at(inner, b)}L${at(outer, b)}A${outer} ${outer} 0 0 1 ${at(outer, a)}Z`;
 }
 
-const star = (x, y, size, turn) => `<path transform="translate(${x} ${y}) rotate(${turn}) scale(${size})" d="M0-10 2.9-3.6 9.7-3 4.5 1.6 6 8.4 0 4.8-6 8.4-4.5 1.6-9.7-3-2.9-3.6Z" fill="#ffd98a" stroke="#ffd98a" stroke-width="2.4" stroke-linejoin="round"/>`;
-const SKY = `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMax slice">
-  <g opacity=".8">${star(236, 92, 0.62, 12)}${star(566, 120, 0.75, -14)}${star(684, 206, 0.5, 20)}${star(196, 148, 0.5, -8)}${star(258, 44, 0.4, 30)}${star(548, 48, 0.42, 8)}</g>
-  <g transform="translate(664 90)"><circle r="33" fill="#1d2a4d55" cy="4"/><circle r="33" fill="#fbe7bd"/><circle r="28.5" fill="none" stroke="#dcbd83" stroke-width="1.6" stroke-dasharray="5 4"/><circle cx="-10" cy="-8" r="6" fill="#efd6a2"/><circle cx="11" cy="7" r="8" fill="#efd6a2"/><circle cx="-7" cy="14" r="4" fill="#efd6a2"/></g></svg>`;
-const hill = (name, d) => `<svg class="${name}" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="${d}V20H0Z"/><path class="ss-seam" d="${d}" transform="translate(0 .9)"/></svg>`;
+const LAMP = `<svg viewBox="0 0 240 78"><defs>
+    <linearGradient id="ss-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c5a44"/><stop offset=".6" stop-color="#0f3a2b"/><stop offset="1" stop-color="#2f7d5f"/></linearGradient>
+    <linearGradient id="ss-brass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b6424"/><stop offset=".35" stop-color="#f6dfa3"/><stop offset=".6" stop-color="#d9ae55"/><stop offset="1" stop-color="#7a561d"/></linearGradient></defs>
+  <rect x="117.5" width="5" height="22" fill="url(#ss-brass)"/><rect x="102" y="20" width="36" height="9" rx="3" fill="url(#ss-brass)"/>
+  <path d="M82 28H158L228 66H12Z" fill="url(#ss-glass)"/><path d="M90 31H124L112 62H34Z" fill="#fff" opacity=".07"/>
+  <rect x="8" y="64" width="224" height="6" rx="3" fill="url(#ss-brass)"/><path d="M40 70H200L186 77H54Z" fill="#fff3cf"/></svg>`;
 
-export function createScene(root) {
-  const plank = h('div', { class: 'ss-plank', html: PLANK });
-  const pin = h('div', { class: 'ss-pin', html: PIN });
+const POST = `<svg viewBox="-80 -16 160 100"><defs>
+    <linearGradient id="ss-post" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f4d18"/><stop offset=".3" stop-color="#f6dfa3"/><stop offset=".55" stop-color="#d9ae55"/><stop offset="1" stop-color="#6f4d18"/></linearGradient>
+    <linearGradient id="ss-foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d452d"/><stop offset="1" stop-color="#2c1910"/></linearGradient></defs>
+  <path d="M-52 62Q-52 45-30 43H30Q52 45 52 62Z" fill="url(#ss-foot)"/><path d="M-50 60Q-49 47-30 45H30Q49 47 50 60" fill="none" stroke="#fff" stroke-width=".8" opacity=".18"/>
+  <path d="${sector(34, 40, 61)}" fill="#f5eedc" stroke="#8b6424" stroke-width="1.6"/><path d="${sector(33, 41, 60, 1)}${sector(33, 41, 60, -1)}" fill="#8f3245"/>
+  ${[0, 0.5, -0.5].map((lean) => `<path d="M0 ${lean ? 46 : 43}V${lean ? 52 : 56}" transform="rotate(${-degrees(tiltFor(lean))})" stroke="#1d1b20" stroke-width="1.1"/>`).join('')}
+  <path d="M-4 0H4L5 36H-5Z" fill="url(#ss-post)"/><rect x="-9" y="34" width="18" height="5" rx="2.5" fill="url(#ss-post)"/>
+  <rect x="-74" y="61" width="148" height="20" rx="3" fill="url(#ss-foot)"/><path d="M-72 62H72" stroke="#fff" stroke-width="1" opacity=".2"/></svg>`;
+
+const hung = (side, id) => h('div', { class: `frame frame-${side}` }, h('div', { class: 'canvas', html: plushieHead(id, 'think') }));
+const across = (x) => `left:calc(50% + ${x}rem)`;
+
+function createArm(side) {
+  const way = side ? 1 : -1;
+  const shelf = h('div', { class: 'ss-shelf', style: `${across((way * (ARM.from + ARM.to)) / 2)};width:${ARM.to - ARM.from + 0.6}rem;height:${SHELF}rem` });
+  return { shelf, nodes: [shelf, h('i', { class: 'ss-end', style: across(way * (ARM.to + 0.3)) })] };
+}
+
+// Two members who are not playing look on from the wall.
+export function createScene(root, players) {
+  const [left, right] = PLUSHIES.map((p) => p.id).filter((id) => players.every((p) => p.plushie !== id));
+  const arms = [createArm(0), createArm(1)];
+  const tags = h('div', { class: 'ss-tags' });
+  const plank = h('div', { class: 'ss-plank' }, arms.flatMap((arm) => arm.nodes), h('i', { class: 'ss-needle' }), h('i', { class: 'ss-hub' }), tags);
   const loads = h('div', { class: 'ss-loads' });
   const front = h('div', { class: 'ss-front' });
-  const sign = h('div', { class: 'ss-sign felt' });
-  const scene = h('div', { class: 'ss-scene' }, sign, h('div', { class: 'ss-trestle', html: TRESTLE }), pin, loads, plank, front);
-  const jar = createJar();
+  const limit = h('b', {});
+  const plate = h('div', { class: 'ss-plate' }, h('small', {}, 'Tips at'), limit);
+  const scene = h('div', { class: 'ss-scene' },
+    h('i', { class: 'ss-pad', style: across(-ARM.to - 0.3) }), h('i', { class: 'ss-pad', style: across(ARM.to + 0.3) }),
+    loads, h('div', { class: 'ss-post', html: POST }), plank, plate, front);
   root.append(
-    h('div', { class: 'ss-sky', html: SKY }),
-    h('div', { class: 'ss-hills', html: hill('ss-far', 'M0 9Q14 1 30 7T60 6T100 8') + hill('ss-near', 'M0 12Q18 15 38 10T74 9T100 13') }),
-    h('div', { class: 'ss-ground' }),
-    h('div', { class: 'ss-shelf' }, jar.node),
+    h('div', { class: 'ss-wall' }, h('i'), h('i'), h('i')),
+    h('div', { class: 'ss-hung' }, hung('left', left), hung('right', right)),
+    h('div', { class: 'ss-table' }),
+    h('div', { class: 'ss-glow' }),
+    h('div', { class: 'ss-lamp', html: LAMP }),
     scene,
   );
-  return { scene, plank, pin, loads, front, sign, jar };
+  return { scene, plank, tags, loads, front, plate, limit, shelves: arms.map((arm) => arm.shelf) };
 }

@@ -1,194 +1,156 @@
-import { plushie, plushieHead } from '../../art/plushies.js';
+import { nameOf } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
 import { h, replay } from '../../shared/ui.js';
-import { SIGNS } from './signs.js';
-import { MARKS, createTape } from './tape.js';
+import { TO_WIN } from './cues.js';
+import { MAX_TILT, tiltFor } from './physics.js';
+import { iron, weightOf } from './tag.js';
 
-const START = 10;
-const MOST = MARKS.at(-1);
-const AGAIN_MS = 2500;
+const GIVE_UP_MS = 5000;
+const ONE_ROW = 3;
+const ROOMY = 6;
+const clamp = (angle) => Math.max(-MAX_TILT, Math.min(MAX_TILT, angle));
 
 export function mount(root, { me, partner, send, buzz, picture }) {
+  const them = nameOf(partner.plushie);
   let state = null;
-  let answer = null;
-  let sentAt = 0;
-  let shown = '';
-  let view = null;
+  let hand = null;
+  let picked = null;
+  // What this phone has just done and the TV has not confirmed yet, so that a tap shows at once.
+  let sent = null;
+  let wasMyTurn = false;
 
-  function say(msg) {
-    sentAt = Date.now();
+  const cue = h('p', { class: 'ss-say' });
+  const chips = [0, 1].map((seat) => h('span', { class: `ss-chips seat${seat}` }, Array.from({ length: TO_WIN }, () => h('i'))));
+  const limit = h('b');
+  const beam = h('div', { class: 'ss-mini-beam' }, h('i'), h('i'));
+  const ledgers = [0, 1].map(() => h('div', { class: 'ss-ledger' }));
+  const sides = ['Left', 'Right'].map((word, side) => h('button', { class: 'plate ss-side', type: 'button', onclick: () => put(side) },
+    h('span', { html: side ? ICONS.right : ICONS.left }), word));
+  const cards = h('div', { class: 'ss-hand' });
+  const after = h('div', { class: 'ss-after' });
+  root.append(h('div', { class: 'ss-phone' },
+    cue,
+    h('div', { class: 'ss-panel' },
+      h('div', { class: 'ss-head' }, chips[0], h('p', { class: 'ss-limit' }, h('small', {}, 'Tips at'), limit), chips[1]),
+      h('div', { class: 'ss-mini' }, h('i', { class: 'ss-mini-post' }), beam),
+      h('div', { class: 'ss-ledgers' }, ledgers)),
+    h('div', { class: 'ss-sides' }, sides),
+    cards,
+    after));
+  root.addEventListener('touchstart', () => {}, { passive: true });
+
+  const isMyTurn = () => !sent && state.phase === 'move' && state.turn === me.seat;
+  const held = () => hand.filter((t) => t.id !== sent?.card?.id);
+
+  function act(msg, what) {
+    const timer = setTimeout(() => { sent = null; draw(); }, GIVE_UP_MS);
+    sent = { at: state.at, timer, ...what };
     send({ ...msg, at: state.at });
-  }
-  function choose(value) {
-    answer = value;
-    say({ do: 'answer', value });
-    view.draw();
+    draw();
   }
 
-  const thing = ({ name, picture: art }, weight) => [h('span', { class: 'ss-art' }, picture(art, name)), h('b', {}, name), weight && h('em', {}, weight)];
-  const head = (who, mood) => h('span', { class: `ss-head seat${who.seat}`, html: plushieHead(who.plushie, mood) });
-
-  // The other player, once there is something to say: still thinking, or in.
-  function createFriend() {
-    const node = h('div', { class: `ss-friend seat${partner.seat}` });
-    let is = '';
-    return {
-      node,
-      draw() {
-        const now = state.phase !== 'ask' ? '' : state.locked[partner.seat] ? 'in' : answer === null ? '' : 'thinking';
-        if (is === now) return;
-        is = now;
-        node.classList.toggle('on', now !== '');
-        if (!now) return;
-        node.replaceChildren(head(partner, now === 'in' ? 'happy' : 'think'), now === 'in' ? h('i', { class: 'ss-in', html: ICONS.tick }) : h('i', { class: 'ss-dots' }, h('u'), h('u'), h('u')));
-      },
-    };
+  function pick(card) {
+    picked = picked === card.id ? null : card.id;
+    buzz(10);
+    draw();
   }
 
-  function askWhich() {
-    const friend = createFriend();
-    const cards = state.things.map((t, side) => h('button', { class: 'felt ss-card', type: 'button', onclick: () => {
-      if (state.phase !== 'ask' || answer === side) return;
-      choose(side);
-      replay(cards[side], 'ss-press');
-      buzz(15);
-    } }, thing(t), h('i', { class: 'ss-badge', html: ICONS.tick })));
-    root.append(h('div', { class: 'ss-page ss-which' }, h('p', { class: 'ss-title' }, 'Which is heavier?'), friend.node, h('div', { class: 'ss-cards' }, cards)));
-    return {
-      draw() {
-        cards.forEach((card, side) => {
-          card.classList.toggle('up', answer === side);
-          card.classList.toggle('down', answer === 1 - side);
-        });
-        friend.draw();
-      },
-    };
+  function put(side) {
+    const card = hand.find((t) => t.id === picked);
+    if (!card || !isMyTurn()) return;
+    picked = null;
+    buzz(25);
+    act({ do: 'place', card: card.id, side }, { card, side });
   }
 
-  function askMany() {
-    const friend = createFriend();
-    const number = bigNumber(answer ?? START);
-    const change = (n) => {
-      number.write(n);
-      if (answer !== null) choose(null);
-      buzz(4);
-    };
-    const tape = createTape({ start: answer ?? START, onTurn: change });
-    const step = (by) => {
-      const n = Math.max(1, Math.min(MOST, tape.value + by));
-      if (n === tape.value) return;
-      tape.set(n);
-      change(n);
-    };
-    const lock = h('button', { class: 'sew-button ss-lock', type: 'button', 'aria-label': 'Lock in', html: ICONS.tick, onclick: () => {
-      if (state.phase !== 'ask') return;
-      tape.hold();
-      choose(answer === null ? tape.value : null);
-      buzz(20);
-    } });
-    const page = h('div', { class: 'ss-page ss-many' }, friend.node, equation(state, number), tape.node,
-      h('div', { class: 'ss-keys' }, stepper(SIGNS.minus, 'One fewer', () => step(-1)), lock, stepper(SIGNS.plus, 'One more', () => step(1))));
-    root.append(page);
-    return {
-      draw() {
-        lock.classList.toggle('down', answer !== null);
-        page.classList.toggle('locked', answer !== null);
-        page.classList.toggle('done', state.phase !== 'ask');
-        if (state.phase !== 'ask') {
-          if (tape.value !== answer) tape.set(answer);
-          number.write(answer);
-        }
-        friend.draw();
-      },
-      close: tape.close,
-    };
+  function cueFor({ phase, turn }) {
+    if (sent?.card || phase === 'fall') return 'Will it hold?';
+    if (phase === 'move') return turn === me.seat ? 'Your move' : `${them} is thinking`;
+    if (phase === 'draw') return 'All on. Nobody scores.';
+    return turn === me.seat ? `${them} takes the round` : 'You take the round';
   }
 
-  // Steps once, then keeps going faster and faster while it is held.
-  function stepper(sign, label, run) {
-    let timer = 0;
-    const stop = () => clearTimeout(timer);
-    const button = h('button', { class: 'sew-button quiet ss-step', type: 'button', 'aria-label': label, html: sign, onpointerdown: (e) => {
-      button.setPointerCapture(e.pointerId);
-      stop();
-      run();
-      let pause = 420;
-      const again = () => {
-        run();
-        pause = Math.max(40, Math.min(130, pause * 0.93));
-        timer = setTimeout(again, pause);
-      };
-      timer = setTimeout(again, pause);
-    }, onpointerup: stop, onpointercancel: stop, onlostpointercapture: stop, oncontextmenu: (e) => e.preventDefault() });
-    return button;
+  // Until a thing has settled, the beam stays as it was before: the TV tells first.
+  function leanNow() {
+    if (state.phase !== 'fall') return state.lean;
+    return state.sides.flatMap((side, s) => side.map((t) => (t.isLast ? 0 : (s ? 1 : -1) * t.share))).reduce((a, b) => a + b, 0);
   }
 
-  function bigNumber(start) {
-    const node = h('b', { class: 'ss-number' });
-    const write = (n) => {
-      node.textContent = n;
-      node.dataset.digits = String(n).length;
-    };
-    write(start);
-    return { node, write };
+  function drawSides() {
+    ledgers.forEach((ledger, s) => {
+      const things = [...state.sides[s], ...(sent?.card && sent.side === s ? [{ ...sent.card, weight: null, isLast: true }] : [])];
+      const print = things.map((t) => `${t.name} ${t.weight} ${t.isLast}`).join();
+      if (ledger.dataset.print === print) return;
+      ledger.dataset.print = print;
+      ledger.classList.toggle('many', things.length > ROOMY);
+      ledger.replaceChildren(...things.map((t) => h('span', { class: `ss-entry${t.isLast ? ' last' : ''}`, 'aria-label': t.name }, picture(t.picture), t.weight ? weightOf(t.weight) : h('b', {}, '?'))));
+    });
   }
 
-  // The big one = this many × the small one.
-  function equation({ things, pile, truth }, number) {
-    return h('div', { class: 'ss-equation' },
-      h('div', { class: 'felt ss-big' }, thing(things[1 - pile], truth?.weights[1 - pile])),
-      h('div', { class: 'ss-row' }, h('span', { class: 'ss-sym', html: truth ? SIGNS.about : SIGNS.equals }), number.node, h('span', { class: 'ss-sym', html: SIGNS.times }), h('div', { class: 'felt ss-small' }, thing(things[pile], truth?.weights[pile]))));
-  }
-
-  function told() {
-    const { truth, things, pile } = state;
-    const people = [me, partner].map((who) => ({ who, face: head(who, truth.right[who.seat] ? 'joy' : 'oops'), said: truth.answers[who.seat] }));
-    const next = h('button', { class: 'sew-button ss-next', type: 'button', 'aria-label': 'Go on', html: ICONS.tick, onclick: () => {
-      next.disabled = true;
-      say({ do: 'next' });
-      buzz(20);
-    } });
-    const page = h('div', { class: 'ss-page ss-told' });
-    if (pile === undefined) {
-      page.append(h('div', { class: 'ss-cards' }, things.map((t, side) => h('div', { class: `felt ss-card ${side === truth.big ? 'heavy' : 'light'}` }, thing(t, truth.weights[side]),
-        h('div', { class: 'ss-pickers' }, people.filter((p) => p.said === side).map((p) => p.face))))));
-    } else {
-      page.append(equation(state, bigNumber(truth.count)),
-        h('div', { class: 'ss-guesses' }, people.map(({ who, face, said }) => h('div', { class: `ss-guess seat${who.seat}` }, face, h('b', {}, said)))));
+  function drawHand() {
+    const things = held();
+    const print = [state.limit, ...things.map((t) => t.id)].join();
+    if (cards.dataset.print !== print) {
+      cards.dataset.print = print;
+      cards.classList.toggle('one-row', things.length <= ONE_ROW);
+      cards.replaceChildren(...things.map((t) => h('button', { class: `card ss-card${t.heavy ? ' heavy' : ''}`, type: 'button', 'data-id': t.id, onclick: () => pick(t) },
+        h('em', {}, t.heavy && [iron(), `Over ${state.limit}`]), picture(t.picture), h('span', {}, t.name))));
     }
-    page.append(next);
-    root.append(page);
-    return { draw() { if (Date.now() - sentAt > AGAIN_MS) next.disabled = false; } };
+    for (const card of cards.children) card.classList.toggle('picked', card.dataset.id === picked);
   }
 
-  function over() {
-    root.append(h('div', { class: 'ss-page ss-over', html: plushie(me.plushie, 'joy') }));
-    return { draw() {} };
+  function drawAfter({ phase, crash, wins, at }) {
+    const isDone = ['draw', 'crash', 'over'].includes(phase);
+    after.hidden = !isDone;
+    cards.hidden = isDone;
+    sides.forEach((button) => { button.parentNode.hidden = isDone; });
+    if (!isDone) after.replaceChildren();
+    else if (!after.firstChild || after.dataset.at !== String(at)) {
+      after.dataset.at = at;
+      after.replaceChildren(crash
+        ? h('div', { class: 'card ss-told' }, picture(crash.picture), h('span', {}, crash.name), h('b', {}, weightOf(crash.weight)), h('em', {}, `${crash.over} over`))
+        : h('div', { class: 'card ss-told' }, picture('balance-scale'), h('b', {}, 'A draw')));
+      if (!wins.includes(TO_WIN)) after.append(h('button', { class: 'plate ss-next', type: 'button', onclick: () => act({ do: 'next' }, {}) }, 'Next round'));
+    }
+    const next = after.querySelector('.ss-next');
+    if (next) next.disabled = Boolean(sent);
   }
 
-  function build(name, make) {
-    if (shown === name) return;
-    shown = name;
-    view?.close?.();
-    root.replaceChildren();
-    view = make();
+  function draw() {
+    const going = isMyTurn();
+    if (!held().some((t) => t.id === picked)) picked = null;
+    root.classList.toggle('ss-mine', going);
+    root.dataset.phase = state.phase;
+    cue.textContent = cueFor(state);
+    limit.replaceChildren(...weightOf(state.limit));
+    chips.forEach((row, seat) => [...row.children].forEach((chip, i) => chip.classList.toggle('in', i < state.wins[seat])));
+    beam.style.transform = `rotate(${clamp(tiltFor(leanNow()))}rad)`;
+    drawSides();
+    drawHand();
+    sides.forEach((button) => { button.disabled = !going || !picked; });
+    drawAfter(state);
+    if (going && !wasMyTurn) {
+      buzz(40);
+      replay(cue, 'ss-nudge');
+    }
+    wasMyTurn = going;
   }
 
   return {
     update(next, mine) {
-      if (mine.at !== next.at) return;
+      // The hand arrives a moment after the rest. Until then, what was just put down stays down.
+      hand = hand && mine.at < next.at ? held() : mine.hand;
       state = next;
-      const { at, phase, ask } = state;
-      if (shown !== `ask ${at}` || phase !== 'ask') answer = mine.answer;
-      if (phase === 'over') build('over', over);
-      else if (phase === 'told') build(`told ${at}`, told);
-      else build(`ask ${at}`, ask === 'which' ? askWhich : askMany);
-      view.draw();
-      if (phase === 'ask' && answer !== mine.answer && Date.now() - sentAt > AGAIN_MS) choose(answer);
+      if (sent && sent.at !== state.at) {
+        clearTimeout(sent.timer);
+        sent = null;
+      }
+      draw();
     },
     event(e) {
-      if (e.type === 'tip') buzz(30);
+      if (e.type === 'crash') buzz([80, 60, 160]);
+      else if (e.type === 'safe') buzz(20);
     },
-    close() { view?.close?.(); },
+    close() { clearTimeout(sent?.timer); },
   };
 }
