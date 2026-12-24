@@ -133,14 +133,18 @@ function again(d, rng) {
 }
 
 // Secret hands for a round, in the order of turns, and the places of the dangerous ones, which go to the first in line.
-// Nothing that was used comes again. Every limit gets two chances. Null when the things left over cannot make a deal
-// that is fair enough.
+// Nothing that was used comes again. Null when the things left over cannot make a deal that is fair enough.
 export function deal(table, { count = 2, line = [...Array(count).keys()], used = new Set(), rng }) {
-  for (const limit of shuffle([...table.limits, ...table.limits], rng)) {
+  // Every limit gets two chances. In the second, the first in line are those with the most turns: the longer a dangerous
+  // hand lasts, the fewer heavy things it takes.
+  const sizes = sizesFor(count);
+  const lasting = line.toSorted((a, b) => turnsFor(b, count, sizes) - turnsFor(a, count, sizes));
+  const chances = [line, lasting].flatMap((order) => shuffle(table.limits, rng).map((limit) => ({ limit, order })));
+  for (const { limit, order } of chances) {
     const things = DEALT.filter((t) => !used.has(t.id) && isClear(t.kg / limit));
     let field = [];
     for (let i = 0; i < TRIES && field.length < FIELD; i++) {
-      const laid = lay(table, things, { count, line, limit, rng });
+      const laid = lay(table, things, { count, line: order, limit, rng });
       if (laid) field.push(laid);
     }
     for (let i = 0; i < GENERATIONS; i++) {

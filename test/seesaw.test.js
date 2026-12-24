@@ -646,6 +646,19 @@ test('in a match for eight, with eight things weighed in each round, none of the
   }
 });
 
+test('the anatomy drawer can mostly still be laid for eight when two other tables came first, even with the limit that few things exceed', () => {
+  const drawer = TABLES.find((table) => table.id === 'anatomy');
+  const others = TABLES.filter((table) => table !== drawer);
+  const laid = Array.from({ length: 20 }, (_, seed) => {
+    const rng = mulberry32(seed);
+    const round = () => ({ count: 8, line: shuffle([0, 1, 2, 3, 4, 5, 6, 7], rng), rng });
+    const used = new Set();
+    for (const table of shuffle(others, rng).slice(0, 2)) for (const t of deal(table, { ...round(), used }).hands.flat().slice(0, 8)) used.add(t.id);
+    return deal({ ...drawer, limits: [3] }, { ...round(), used });
+  }).filter(Boolean);
+  assert.ok(laid.length >= 15, `${laid.length} of 20`);
+});
+
 test('dealing is quick enough to do while everybody is looking', () => {
   for (const count of [2, 3, 5, 8]) {
     const rng = mulberry32(8);
