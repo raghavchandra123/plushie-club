@@ -1,10 +1,9 @@
 import { nameOf } from '../../art/plushies.js';
-import { CUES } from './cues.js';
+import { FINISH, TO_WIN, cues } from './cues.js';
 import { TABLES, deal, route } from './deal.js';
 import { SLACK } from './trial.js';
 import { say, unitFor } from './weights.js';
 
-const TO_WIN = 3;
 const sum = (things) => things.reduce((total, t) => total + t.kg, 0);
 
 export class Game {
@@ -87,7 +86,7 @@ export class Game {
 
   tick(now) {
     const { state } = this;
-    const wait = state.phase === 'fall' ? CUES[this.hasTipped ? 'crash' : 'safe'] : state.phase === 'crash' && !this.canGoOn ? CUES.finish : null;
+    const wait = state.phase === 'fall' ? cues(this.lean).told : state.phase === 'crash' && !this.canGoOn ? FINISH : null;
     if (wait === null) return;
     state.until ??= now + wait * 1000;
     if (now < state.until) return;
@@ -117,7 +116,7 @@ export class Game {
 
   publicState() {
     const { at, phase, round, turn, limit, wins, sides, hands, crash, placed } = this.state;
-    const inAir = phase === 'fall' ? sides[placed].at(-1) : null;
+    const latest = sides[placed]?.at(-1);
     return {
       at,
       phase,
@@ -125,7 +124,7 @@ export class Game {
       turn,
       limit: say(limit, unitFor(limit)),
       lean: this.lean,
-      sides: sides.map((side) => side.map((t) => ({ name: t.name, picture: t.picture, by: t.by, share: t.kg / limit, weight: t === inAir ? null : say(t.kg, unitFor(limit)) }))),
+      sides: sides.map((side) => side.map((t) => ({ name: t.name, picture: t.picture, by: t.by, share: t.kg / limit, isLast: t === latest, weight: t === latest && phase === 'fall' ? null : say(t.kg, unitFor(limit)) }))),
       backs: hands.map((hand) => hand.map((t) => t.kg > limit).sort((a, b) => b - a)),
       wins,
       crash,
