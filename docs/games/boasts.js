@@ -4,11 +4,14 @@ import { nameOf } from '../art/plushies.js';
 const BOASTS = {
   patchwork: ({ best }) => (best ? `Best ${best}` : ''),
   oneword: ({ level }) => (level ? `Level ${level + 1}` : ''),
-  seesaw({ wins }, [a, b]) {
-    const [x, y] = [wins[a] ?? 0, wins[b] ?? 0];
-    if (x === y) return x ? `${x} all` : '';
-    return x > y ? `${nameOf(a)} ${x}–${y}` : `${nameOf(b)} ${y}–${x}`;
+  // Two people see how they stand against each other, and a larger company who has won the most.
+  seesaw({ wins }, plushies) {
+    const [first, second, ...rest] = plushies.map((id) => ({ id, won: wins[id] ?? 0 })).sort((a, b) => b.won - a.won);
+    if (!first?.won) return '';
+    if (first.won === second?.won) return rest.length ? `${first.won} each` : `${first.won} all`;
+    return rest.length ? `${nameOf(first.id)} ${first.won}` : `${nameOf(first.id)} ${first.won}–${second?.won ?? 0}`;
   },
+  afterhours: ({ best }) => (best ? `Best ${best.toLocaleString('en-GB')}` : ''),
 };
 
 export const boast = (gameId, keepsake, plushies) => (keepsake ? BOASTS[gameId](keepsake, plushies) : '');

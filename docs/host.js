@@ -96,7 +96,7 @@ export function hostClub({ onReady, onMessage, onOnline, onTakenOver }) {
     else if (msg.type === 'open' && club.scene !== 'game') open(msg.game);
     else if (msg.type === 'again' && club.game?.over) open(club.gameId);
     else if (msg.type === 'home') club.home();
-    else if (msg.type === 'leave' && club.scene !== 'game') {
+    else if (msg.type === 'leave' && !club.isPlaying(player.id)) {
       club.leave(player.id);
       phone.playerId = null;
       greet(cid, null);
@@ -146,5 +146,7 @@ export function hostClub({ onReady, onMessage, onOnline, onTakenOver }) {
     open,
     home() { club.home(); flush(); },
     again() { if (club.game?.over) open(club.gameId); },
+    // For a game that never stands still: brings it up to this very moment, and hands it over to be drawn.
+    live() { club.tick(Date.now()); return club.game; },
   };
 }

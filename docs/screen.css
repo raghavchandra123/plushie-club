@@ -27,6 +27,11 @@ html { font-size: min(1.25vw, 2.2222vh); }
 .frame::before { content: ''; position: absolute; left: 50%; top: -1.5rem; width: 5.4rem; height: .7rem; margin-left: -2.7rem; border-radius: .35rem; background: var(--metal); box-shadow: 0 .5rem 2.4rem .3rem #ffe3a466; }
 .frame-left { left: 5.6rem; }
 .frame-right { right: 5.6rem; }
+.with-menu .frame-left { left: 1.9rem; }
+.with-menu .frame-right { right: 1.9rem; }
+.canvas.scan { place-items: center; background: var(--ivory); color: var(--ink); }
+.scan .qr { width: 8.7rem; padding: 0; background: none; }
+.scan code { font: inherit; font-size: 1.15rem; font-weight: 700; letter-spacing: .16em; text-indent: .16em; margin-top: -.9rem; }
 .canvas { display: grid; place-items: end center; height: 12rem; overflow: hidden; background: radial-gradient(circle at 50% 40%, #6e4a34, #2a1812 80%); box-shadow: inset 0 0 1.4rem #000a; }
 .canvas img { width: 9.6rem; margin-bottom: -.6rem; filter: sepia(.32) saturate(.82) brightness(.95); }
 .framed-quilt { display: grid; grid-template-columns: repeat(var(--size), 1fr); width: 100%; aspect-ratio: 1; font-size: .8rem; background: #d9ceb2; }
@@ -41,13 +46,14 @@ html { font-size: min(1.25vw, 2.2222vh); }
 .join-how b { font-family: Yeseva, serif; font-size: 2.1rem; font-weight: 400; }
 .join-how code { font: inherit; font-size: 1.7rem; font-weight: 700; letter-spacing: .16em; text-indent: .16em; }
 
-.game-cards { display: flex; gap: 1.6rem; }
-.game-card { width: 13.4rem; padding: .85rem .85rem 1rem; display: grid; gap: .1rem; justify-items: center; font-size: 1rem; transition: transform .2s; animation: deal .5s cubic-bezier(.2, .9, .3, 1) backwards; }
+.game-cards { display: flex; gap: 1.1rem; }
+.game-card { width: 11.7rem; padding: .8rem .8rem .95rem; display: grid; gap: .1rem; justify-items: center; font-size: 1rem; transition: transform .2s; animation: deal .5s cubic-bezier(.2, .9, .3, 1) backwards; }
 .game-card:nth-child(2) { animation-delay: .1s; }
 .game-card:nth-child(3) { animation-delay: .2s; }
+.game-card:nth-child(4) { animation-delay: .3s; }
 .game-card:hover { transform: translateY(-.4rem); }
-.game-card .cover { width: 11.7rem; height: 9.6rem; border-radius: .35rem; margin-bottom: .6rem; }
-.game-card b { font-family: Yeseva, serif; font-size: 1.6rem; font-weight: 400; line-height: 1.1; }
+.game-card .cover { width: 10.1rem; height: 9.4rem; border-radius: .35rem; margin-bottom: .6rem; }
+.game-card b { font-family: Yeseva, serif; font-size: 1.42rem; font-weight: 400; line-height: 1.1; }
 .game-card small { font-size: 1rem; min-height: 1.25em; color: var(--leather); }
 
 .sofa { position: absolute; left: 50%; bottom: 1.2rem; width: 77rem; height: 15.6rem; transform: translateX(-50%); }
@@ -71,18 +77,29 @@ html { font-size: min(1.25vw, 2.2222vh); }
 .sitter.picked::after { content: ''; position: absolute; left: 50%; bottom: 33%; width: 2.7rem; height: 1.4rem; transform: translateX(-50%); background: linear-gradient(#ffffff40, transparent), var(--thread); clip-path: polygon(0 0, 42% 32%, 58% 32%, 100% 0, 100% 100%, 58% 68%, 42% 68%, 0 100%); }
 .sitter.woke img { animation: hop .55s ease-out; }
 
-/* A game: its own area fills the screen, and the two players sit on stools in the bottom corners. */
+/* A game: its own area fills the screen, and the players sit on stools in the bottom corners. A larger company
+   gets smaller stools, two rows of them if need be, so that the corners never grow past 15.5 by 18rem. */
 .game { position: absolute; inset: 0; }
-.cast { position: absolute; bottom: 0; width: 12rem; z-index: 5; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), opacity .3s, filter .3s; transform-origin: 50% 100%; }
-.cast-left { left: 1.6rem; }
-.cast-right { right: 1.6rem; }
-.cast-toy { position: relative; margin-bottom: -1.4rem; z-index: 1; }
-.cast-stool { height: 3rem; margin: 0 .5rem; border-radius: 1.3rem 1.3rem 0 0; background: linear-gradient(var(--thread) .3rem, transparent .3rem), linear-gradient(var(--leather-light), var(--leather) 45%, var(--leather-deep)); box-shadow: 0 -.2rem 1rem #04100c66; }
+.cast { position: absolute; bottom: var(--up, 0); width: 12em; z-index: 5; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), opacity .3s, filter .3s; transform-origin: 50% 100%; }
+.cast-left { left: var(--in, 1.6rem); }
+.cast-right { right: var(--in, 1.6rem); }
+.cast-few { font-size: .61rem; }
+.cast-crowd { font-size: .59rem; }
+.cast-few, .cast-crowd { --in: .5rem; }
+.cast-few.cast-spot1, .cast-crowd.cast-spot1, .cast-crowd.cast-spot3 { --in: 7.9rem; }
+.cast-crowd.cast-spot2, .cast-crowd.cast-spot3 { --up: 7.6rem; z-index: 4; }
+.cast-toy { position: relative; margin-bottom: -1.4em; z-index: 1; }
+.cast-stool { height: 3em; margin: 0 .5em; border-radius: 1.3em 1.3em 0 0; background: linear-gradient(var(--thread) .3em, transparent .3em), linear-gradient(var(--leather-light), var(--leather) 45%, var(--leather-deep)); box-shadow: 0 -.2rem 1rem #04100c66; }
 .cast.on { transform: scale(1.08); }
 .cast.off { transform: scale(.92); filter: brightness(.72); }
 .cast.on .cast-toy img { animation: breathe 1.8s ease-in-out infinite; transform-origin: 50% 100%; }
-.cast-bubble { position: absolute; bottom: calc(100% - .2rem); left: 50%; transform: translateX(-50%); min-width: 4rem; padding: .5rem .95rem; border-radius: .7rem; background: var(--ivory); color: var(--ink); font-size: 1.8rem; line-height: 1.15; text-align: center; white-space: nowrap; box-shadow: 0 .4rem 1rem #04100c80; animation: bubble-in .3s cubic-bezier(.3, 1.5, .5, 1); z-index: 2; }
+.cast-bubble { position: absolute; bottom: calc(100% - .2rem); left: 50%; transform: translateX(var(--shift, -50%)); min-width: 4rem; padding: .5rem .95rem; border-radius: .7rem; background: var(--ivory); color: var(--ink); font-size: 1.8rem; line-height: 1.15; text-align: center; white-space: nowrap; box-shadow: 0 .4rem 1rem #04100c80; animation: bubble-in .3s cubic-bezier(.3, 1.5, .5, 1); z-index: 2; }
 .cast-bubble::after { content: ''; position: absolute; top: 98%; left: 50%; margin-left: -.5rem; border: .5rem solid transparent; border-top-color: var(--ivory); border-bottom: 0; }
+/* The small seats are close to the edge, so their bubbles grow towards the middle of the screen. */
+.cast:not(.cast-pair) .cast-bubble { --shift: 0; font-size: 1.4rem; left: 0; }
+.cast:not(.cast-pair) .cast-bubble::after { left: 3.5rem; }
+.cast-right:not(.cast-pair) .cast-bubble { left: auto; right: 0; }
+.cast-right:not(.cast-pair) .cast-bubble::after { left: auto; right: 3rem; }
 
 /* How it ended, on a brass plaque. */
 .ending { position: absolute; top: 1.3rem; left: 0; right: 0; display: grid; place-items: center; z-index: 20; pointer-events: none; }
@@ -91,5 +108,5 @@ html { font-size: min(1.25vw, 2.2222vh); }
 .plaque p { font-size: 1.5rem; color: #e8dcc0; }
 
 @keyframes deal { from { transform: translate(6rem, 9rem) rotate(14deg); opacity: 0; } }
-@keyframes bubble-in { from { transform: translateX(-50%) scale(.3); } }
+@keyframes bubble-in { from { transform: translateX(var(--shift, -50%)) scale(.3); } }
 @keyframes plaque-in { from { transform: translateY(-9rem); } }

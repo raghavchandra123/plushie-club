@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Club } from '../docs/club.js';
 
-const plushies = ['henry', 'dino', 'pugly'];
+const plushies = ['henry', 'dino', 'pugly', 'brock'];
 
 class Tap {
   constructor({ players, plushies: toys, round, first, keepsake }) {
@@ -14,7 +14,7 @@ class Tap {
     this.events.push({ type: 'tapped', by: id });
     if (this.taps === 3) { this.over = true; this.result = { winners: [id], title: 'Tapped', note: '3 taps' }; this.keepsake = { taps: 3 }; }
   }
-  tick() {}
+  tick(now, here) { this.here = here; }
   publicState() { return { taps: this.taps }; }
   privateState(id) { return { secret: `for ${id}` }; }
   save() { return { players: this.players, round: this.round, first: this.first, taps: this.taps }; }
@@ -39,9 +39,13 @@ test('two people join, and the games appear once both are there', () => {
   assert.equal(club.scene, 'menu');
 });
 
-test('a plushie can only be picked once, and there is room for two', () => {
+test('a plushie can only be picked once, and there is room for as many people as plushies', () => {
   const { club } = pair();
-  assert.equal(club.join({ plushie: 'pugly' }).error, 'full');
+  assert.equal(club.join({ plushie: 'pugly' }).player.seat, 2);
+  assert.equal(club.scene, 'menu');
+  assert.equal(club.join({ plushie: 'henry' }).error, 'taken');
+  assert.equal(club.join({ plushie: 'brock' }).player.seat, 3);
+  assert.equal(club.join({ plushie: 'brock' }).error, 'taken');
   const other = make();
   other.join({ plushie: 'henry' });
   assert.equal(other.join({ plushie: 'henry' }).error, 'taken');
@@ -67,17 +71,77 @@ test('a different phone can take over from one that dropped out', () => {
   assert.equal(player.id, a.id);
   assert.notEqual(player.token, old);
   assert.equal(player.online, true);
-  assert.equal(club.join({ plushie: 'henry' }).error, 'full');
+  assert.equal(club.join({ plushie: 'henry' }).error, 'taken');
 });
 
 test('leaving frees the seat and goes back to the lobby', () => {
   const { club, a, b } = pair();
   club.leave(a.id);
   assert.equal(club.scene, 'lobby');
-  const { player } = club.join({ plushie: 'pugly' });
-  assert.equal(player.seat, 0);
-  assert.equal(club.publicState().players.find((p) => p.id === b.id).seat, 1);
+  assert.equal(club.join({ plushie: 'pugly' }).player.seat, 1);
+  assert.equal(club.publicState().players.find((p) => p.id === b.id).seat, 0);
   assert.equal(club.scene, 'menu');
+});
+
+test('with two or more left, the menu stays when someone leaves', () => {
+  const { club, a } = pair();
+  club.join({ plushie: 'pugly' });
+  club.leave(a.id);
+  assert.equal(club.scene, 'menu');
+  assert.deepEqual(club.players.map((p) => [p.plushie, p.seat]), [['dino', 0], ['pugly', 1]]);
+});
+
+test('everyone who is there plays, and nobody who is not', () => {
+  const { club, a, b } = pair();
+  const c = club.join({ plushie: 'pugly' }).player;
+  club.open('tap', Tap);
+  assert.deepEqual(club.game.players, [a.id, b.id, c.id]);
+  assert.deepEqual(club.publicState().lineup, [a.id, b.id, c.id]);
+  club.home();
+  club.disconnect(a.id);
+  club.open('tap', Tap);
+  assert.deepEqual(club.game.players, [b.id, c.id]);
+  assert.deepEqual(club.game.toys, ['dino', 'pugly']);
+  club.home();
+  club.disconnect(b.id);
+  club.open('tap', Tap);
+  assert.deepEqual(club.game.players, [a.id, b.id, c.id], 'one person is not a game, so the others are waited for');
+});
+
+test('whoever comes in during a game watches, and plays the next one', () => {
+  const { club, a, b } = pair();
+  club.open('tap', Tap);
+  const c = club.join({ plushie: 'pugly' }).player;
+  assert.equal(club.scene, 'game');
+  assert.equal(club.privateState(c.id), null);
+  club.act(c.id, { do: 'tap' });
+  assert.equal(club.game.taps, 0);
+  assert.deepEqual(club.publicState().lineup, [a.id, b.id]);
+  for (let i = 0; i < 3; i++) club.act(a.id, { do: 'tap' });
+  club.open('tap', Tap);
+  assert.deepEqual(club.publicState().lineup, [a.id, b.id, c.id]);
+});
+
+test('someone who only watches can leave without ending the game', () => {
+  const { club, a, b } = pair();
+  club.open('tap', Tap);
+  const c = club.join({ plushie: 'pugly' }).player;
+  assert.equal(club.isPlaying(c.id), false);
+  club.leave(c.id);
+  assert.equal(club.scene, 'game');
+  assert.equal(club.isPlaying(a.id) && club.isPlaying(b.id), true);
+});
+
+test('the turn to start goes round everyone', () => {
+  const { club, a } = pair();
+  club.join({ plushie: 'pugly' });
+  const firsts = [];
+  for (let round = 0; round < 4; round++) {
+    club.open('tap', Tap);
+    firsts.push(club.game.first);
+    for (let i = 0; i < 3; i++) club.act(a.id, { do: 'tap' });
+  }
+  assert.deepEqual(firsts, [0, 1, 2, 0]);
 });
 
 test('a game runs, ends, and is remembered', () => {
@@ -145,6 +209,7 @@ test('reloading the TV carries on where it was', () => {
   assert.equal(next.gameId, 'tap');
   assert.equal(next.publicState().game.taps, 1);
   assert.equal(next.publicState().players.every((p) => !p.online), true);
+  assert.deepEqual(next.publicState().lineup, [a.id, b.id]);
   assert.equal(next.reconnect(b.token).plushie, 'dino');
   next.act(b.id, { do: 'tap' });
   assert.equal(next.publicState().game.taps, 2);
@@ -169,6 +234,17 @@ test('after a long break, people pick again but keep what they made', () => {
   assert.equal(next.players.length, 0);
   assert.equal(next.publicState().keepsakes.tap.taps, 3);
   assert.equal(next.rounds.tap, 1);
+});
+
+test('a game is told who is still there', () => {
+  const { club, a, b } = pair();
+  club.open('tap', Tap);
+  club.join({ plushie: 'pugly' });
+  club.tick(1);
+  assert.deepEqual(club.game.here, [a.id, b.id]);
+  club.disconnect(a.id);
+  club.tick(2);
+  assert.deepEqual(club.game.here, [b.id]);
 });
 
 test('only people in the room can play', () => {

@@ -8,6 +8,7 @@ const COVERS = {
   oneword: () => h('div', { class: 'cover cover-oneword' }, h('span', { class: 'trap' }, 'Pitch'), h('span', {}, 'Cell'), h('span', { class: 'ours' }, 'Draft')),
   seesaw: () => h('div', { class: 'cover cover-seesaw' },
     h('div', { class: 'cover-beam' }, picture('musical-keyboard'), picture('swan')), h('div', { class: 'cover-post' })),
+  afterhours: () => h('div', { class: 'cover cover-afterhours' }, h('i'), h('i'), h('i'), h('b')),
 };
 export const COVER_PICTURES = ['musical-keyboard', 'swan'];
 export const cover = (id) => COVERS[id]();

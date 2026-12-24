@@ -25,6 +25,12 @@
 }
 .seat0 { --thread: #e9ae3f; --deep: #93631a; }
 .seat1 { --thread: #ec7f95; --deep: #9c3b52; }
+.seat2 { --thread: #6db9ee; --deep: #2a6796; }
+.seat3 { --thread: #86cf74; --deep: #3c7a30; }
+.seat4 { --thread: #b99bf5; --deep: #6245a3; }
+.seat5 { --thread: #f08a4b; --deep: #9a4a16; }
+.seat6 { --thread: #52cdbd; --deep: #1c7568; }
+.seat7 { --thread: #efe6d0; --deep: #8a7d5e; }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }

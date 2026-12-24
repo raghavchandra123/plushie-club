@@ -91,11 +91,13 @@ function buildLounge() {
   PLUSHIES.forEach((p) => warm(p.id, ['sleepy', 'happy']));
   ui.toys = new Map(PLUSHIES.map((p) => [p.id, h('div', { class: 'sitter', 'data-mood': '', 'aria-label': p.name })]));
   ui.hanging = h('div', { class: 'hanging' });
+  ui.scene = h('div', {});
+  ui.left = frame('left', portrait('henry'));
   const quilt = state.keepsakes.patchwork;
-  stage.append(
+  ui.scene.append(
     h('div', { class: 'lounge' }, h('div', { class: 'panels' }, h('i'), h('i'), h('i')), h('div', { class: 'floor' })),
     h('div', { class: 'sign' }, h('h1', { class: 'brass-text' }, 'Plushie Club'), h('p', {}, 'Members only')),
-    frame('left', portrait('henry')),
+    ui.left,
     frame('right', quilt ? framedQuilt(quilt) : portrait('jeffrey')),
     ui.hanging,
     h('div', { class: 'sofa' },
@@ -106,11 +108,15 @@ function buildLounge() {
       h('i', { class: 'sofa-foot', style: 'left:4rem' }), h('i', { class: 'sofa-foot', style: 'right:4rem' }),
       h('span', { class: 'sofa-arm' })),
   );
+  stage.append(ui.scene);
 }
 
 const joinCard = () => h('div', { class: 'card join-card' },
   h('div', { class: 'qr', html: join.svg }),
   h('div', { class: 'join-how' }, h('span', { html: ICONS.phone }), h('b', {}, 'Scan to join'), h('code', {}, join.code)));
+
+// Once the games hang on the wall, the code moves into a frame, for whoever comes later.
+const scanFrame = () => h('div', { class: 'canvas scan' }, h('div', { class: 'qr', html: join.svg }), h('code', {}, join.code));
 
 const gameCards = () => h('div', { class: 'game-cards' }, GAMES.map((g) => (
   h('button', { class: 'card game-card', type: 'button', onclick: () => net.open(g.id) },
@@ -123,6 +129,8 @@ function renderLounge() {
   if (ui.hanging.dataset.what !== hanging) {
     ui.hanging.dataset.what = hanging;
     ui.hanging.replaceChildren(hanging === 'menu' ? gameCards() : joinCard());
+    ui.left.replaceChildren(hanging === 'menu' ? scanFrame() : portrait('henry'));
+    ui.scene.classList.toggle('with-menu', hanging === 'menu');
   }
   for (const [id, toy] of ui.toys) {
     const player = state.players.find((p) => p.plushie === id);
@@ -136,8 +144,12 @@ function renderLounge() {
 
 // ---- a game ----
 
+// In a game, a player's seat is their place in its line-up. Whoever came in later only watches.
+const lineup = () => state.lineup.map((id, seat) => ({ ...state.players.find((p) => p.id === id), seat }));
+
 async function buildGame(key) {
-  const { players, gameId } = state;
+  const { gameId } = state;
+  const players = lineup();
   const cast = createCast(players);
   const root = h('div', { class: `game game-${gameId}` });
   stage.append(root, ...cast.nodes);
@@ -145,7 +157,7 @@ async function buildGame(key) {
   waiting = [];
   const mount = await screenOf(gameId);
   if (view !== key) return;
-  ui.game = mount(root, { players, cast, play, picture, other: (id) => players.find((p) => p.id !== id).id });
+  ui.game = mount(root, { players, cast, play, picture, live: net.live });
   ui.game.update(state.game);
   waiting.splice(0).forEach((e) => ui.game.event(e));
 }
@@ -155,7 +167,7 @@ async function finale(key, { winners, title, note }) {
   if (view !== key) return;
   stage.append(h('div', { class: 'ending' }, h('div', { class: 'plaque' }, h('h1', { class: 'brass-text' }, title), note && h('p', {}, note))));
   play(winners.length ? 'win' : 'lose');
-  for (const { id } of state.players) {
+  for (const id of state.lineup) {
     const won = winners.includes(id);
     ui.cast.turn(null);
     ui.cast.mood(id, won ? 'joy' : 'oops');

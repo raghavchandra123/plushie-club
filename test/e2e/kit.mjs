@@ -78,16 +78,18 @@ export async function start({ width = 1280, height = 720 } = {}) {
     return page;
   }
 
-  // Two phones, already in, on the menu. The first is seat 0 and the second is seat 1.
-  async function pair(a = 'henry', b = 'peter') {
-    const phones = [await phone(a), await phone(b)];
+  // As many phones as there are plushies named, already in, on the menu. The first is seat 0, the next seat 1, and so on.
+  async function party(...plushies) {
+    const phones = [];
+    for (const plushie of plushies) phones.push(await phone(plushie));
     for (const page of phones) await page.waitForSelector('.cards', { timeout: 8000 });
     return phones;
   }
+  const pair = (a = 'henry', b = 'peter') => party(a, b);
 
   // Opens a game from the first phone, and waits for all three pages to show it.
   async function open(phones, gameId) {
-    const n = ['patchwork', 'oneword', 'seesaw'].indexOf(gameId);
+    const n = ['patchwork', 'oneword', 'seesaw', 'afterhours'].indexOf(gameId);
     await (await phones[0].$$('.game-card'))[n].tap();
     for (const page of [tv, ...phones]) await page.waitForSelector(`.game-${gameId}`, { timeout: 8000 });
   }
@@ -98,5 +100,5 @@ export async function start({ width = 1280, height = 720 } = {}) {
     console.log(failed ? `${failed} FAILED` : 'ALL OK');
     process.exit(failed ? 1 : 0);
   };
-  return { site, code, browser, tv, inClub, phone, pair, open, done, errors };
+  return { site, code, browser, tv, inClub, phone, party, pair, open, done, errors };
 }

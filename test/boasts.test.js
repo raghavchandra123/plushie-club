@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { boast } from '../docs/games/boasts.js';
+
+test('nothing has been played yet', () => {
+  for (const id of ['patchwork', 'oneword', 'seesaw', 'afterhours']) assert.equal(boast(id, undefined, ['henry', 'peter']), '');
+});
+
+test('two people see how they stand at Seesaw', () => {
+  const say = (wins) => boast('seesaw', { wins }, ['henry', 'peter']);
+  assert.equal(say({ henry: 3, peter: 2 }), 'Mr. Henry 3–2');
+  assert.equal(say({ peter: 1 }), 'Peter 1–0');
+  assert.equal(say({ henry: 2, peter: 2 }), '2 all');
+  assert.equal(say({ kenny: 4 }), '');
+});
+
+test('a larger company sees who has won the most', () => {
+  const say = (wins) => boast('seesaw', { wins }, ['henry', 'peter', 'kenny']);
+  assert.equal(say({ henry: 1, peter: 3 }), 'Peter 3');
+  assert.equal(say({ henry: 2, peter: 2 }), '2 each');
+  assert.equal(say({}), '');
+});
+
+test('scores and levels', () => {
+  assert.equal(boast('patchwork', { best: 51 }, []), 'Best 51');
+  assert.equal(boast('oneword', { level: 1 }, []), 'Level 2');
+  assert.equal(boast('afterhours', { best: 12340 }, []), 'Best 12,340');
+});

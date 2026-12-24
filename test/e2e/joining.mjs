@@ -1,6 +1,6 @@
 import { check, sleep, start, until } from './kit.mjs';
 
-const { tv, phone, inClub, site, code, browser, done } = await start();
+const { tv, phone, open, inClub, site, code, browser, done } = await start();
 await sleep(500);
 await tv.shot('lobby-empty.png');
 
@@ -24,8 +24,27 @@ await a.shot('phone-menu.png');
 await tv.shot('menu.png');
 
 const third = await phone();
-check('there is no room for a third', await third.$$eval('.pick', (all) => all.every((n) => n.disabled)));
-await third.close();
+check('a third can still pick, but not a plushie that is taken', await third.$$eval('.pick', (all) => all.filter((n) => n.disabled).map((n) => n.dataset.id).join()) === 'henry,peter');
+await third.tap('.pick[data-id="kenny"]');
+check('and goes straight to the games', await until(async () => Boolean(await third.$('.cards'))));
+check('the code stays on the wall for whoever is next', Boolean(await tv.$('.frame .scan .qr svg')));
+await sleep(700);
+await tv.shot('menu-three.png');
+await open([a, b, third], 'patchwork');
+const late = await phone('dino');
+check('whoever comes in during a game waits for the next', await until(() => late.$eval('.waiting-for', (n) => n.textContent.includes('next')).catch(() => false)));
+await sleep(500);
+await late.shot('phone-watch.png');
+await tv.shot('cast-three.png');
+await a.tap('.playing .corner-button');
+await a.waitForSelector('.leave:not([hidden]) .chip:not(.quiet)');
+await a.tap('.leave .chip:not(.quiet)');
+check('and is in once it is over', await until(async () => Boolean(await late.$('.cards'))));
+for (const page of [late, third]) {
+  await page.tap('.small-button');
+  check('leaving keeps the games open for the others', await until(async () => await page.$('.pick') && await tv.$('.game-cards') && await a.$('.cards')));
+  await page.close();
+}
 
 await b.reload();
 check('a phone that reloads comes straight back', await until(async () => Boolean(await b.$('.cards')), 12_000));

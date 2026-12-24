@@ -1,4 +1,4 @@
-const SEATS = 2;
+const COMPANY = 2;
 const id = () => crypto.randomUUID();
 
 // Who is here, what they are playing, and what the club's book says about earlier games.
@@ -10,6 +10,7 @@ export class Club {
     this.scene = 'lobby';
     this.game = null;
     this.gameId = null;
+    this.lineup = [];
     this.rounds = {};
     this.keepsakes = {};
     this.events = [];
@@ -28,14 +29,11 @@ export class Club {
       Object.assign(owner, { token: id(), online: true });
       return { player: owner };
     }
-    if (this.players.length === SEATS) return { error: 'full' };
     if (owner) return { error: 'taken' };
-    const seat = this.players.some((p) => p.seat === 0) ? 1 : 0;
-    const player = { id: id().slice(0, 8), token: id(), plushie, seat, online: true };
+    const player = { id: id().slice(0, 8), token: id(), plushie, seat: this.players.length, online: true };
     this.players.push(player);
-    this.players.sort((a, b) => a.seat - b.seat);
     this.events.push({ type: 'joined', id: player.id });
-    if (this.players.length === SEATS) this.scene = 'menu';
+    if (this.scene === 'lobby' && this.players.length >= COMPANY) this.scene = 'menu';
     return { player };
   }
 
@@ -50,15 +48,21 @@ export class Club {
     if (player) player.online = false;
   }
 
+  isPlaying(playerId) {
+    return this.scene === 'game' && this.lineup.includes(playerId);
+  }
+
   leave(playerId) {
+    if (this.isPlaying(playerId)) this.home();
     this.players = this.players.filter((p) => p.id !== playerId);
-    this.close();
-    this.scene = 'lobby';
+    this.players.forEach((p, seat) => { p.seat = seat; });
+    if (this.players.length < COMPANY) this.scene = 'lobby';
   }
 
   close() {
     this.game = null;
     this.gameId = null;
+    this.lineup = [];
     this.counted = false;
   }
 
@@ -69,24 +73,27 @@ export class Club {
   }
 
   open(gameId, Logic) {
-    if (this.players.length < SEATS) return;
+    if (this.players.length < COMPANY) return;
     const round = this.rounds[gameId] ?? 0;
+    const here = this.players.filter((p) => p.online);
+    const playing = here.length < COMPANY ? this.players : here;
     this.close();
     this.gameId = gameId;
-    this.game = new Logic({ players: this.players.map((p) => p.id), plushies: this.players.map((p) => p.plushie), round, first: round % SEATS, rng: this.rng, keepsake: this.keepsakes[gameId] ?? null });
+    this.lineup = playing.map((p) => p.id);
+    this.game = new Logic({ players: [...this.lineup], plushies: playing.map((p) => p.plushie), round, first: round % playing.length, rng: this.rng, keepsake: this.keepsakes[gameId] ?? null });
     this.scene = 'game';
     this.opened++;
   }
 
   act(playerId, msg) {
-    if (!this.game || this.game.over || !this.player(playerId) || typeof msg?.do !== 'string') return;
+    if (!this.game || this.game.over || !this.isPlaying(playerId) || typeof msg?.do !== 'string') return;
     this.game.act(playerId, msg);
     this.settle();
   }
 
   tick(now) {
     if (!this.game || this.game.over) return;
-    this.game.tick(now);
+    this.game.tick(now, this.lineup.filter((playerId) => this.player(playerId).online));
     this.settle();
   }
 
@@ -108,6 +115,7 @@ export class Club {
       scene: this.scene,
       players: this.players.map(({ id: playerId, plushie, seat, online }) => ({ id: playerId, plushie, seat, online })),
       gameId: this.gameId,
+      lineup: this.lineup,
       opened: this.opened,
       game: this.game?.publicState() ?? null,
       over: this.game?.over ?? false,
@@ -117,12 +125,12 @@ export class Club {
   }
 
   privateState(playerId) {
-    return this.game?.privateState(playerId) ?? null;
+    return this.isPlaying(playerId) ? this.game.privateState(playerId) : null;
   }
 
   save() {
-    const { players, scene, gameId, rounds, keepsakes, counted, opened } = this;
-    return { players, scene, gameId, rounds, keepsakes, counted, opened, game: this.game?.save() ?? null, savedAt: Date.now() };
+    const { players, scene, gameId, lineup, rounds, keepsakes, counted, opened } = this;
+    return { players, scene, gameId, lineup, rounds, keepsakes, counted, opened, game: this.game?.save() ?? null, savedAt: Date.now() };
   }
 
   // After a long break people pick afresh, but what they have made stays.
@@ -131,8 +139,8 @@ export class Club {
   }
 
   load(saved, Logic) {
-    const { players, scene, gameId, rounds, keepsakes, counted, opened } = saved;
-    Object.assign(this, { players: players.map((p) => ({ ...p, online: false })), scene, gameId, rounds, keepsakes, counted, opened });
+    const { players, scene, gameId, lineup, rounds, keepsakes, counted, opened } = saved;
+    Object.assign(this, { players: players.map((p) => ({ ...p, online: false })), scene, gameId, lineup, rounds, keepsakes, counted, opened });
     this.game = saved.game ? Logic.load(saved.game, { rng: this.rng }) : null;
   }
 }

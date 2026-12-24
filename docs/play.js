@@ -48,7 +48,8 @@ const net = code && joinRoom(code, {
 });
 
 const me = () => state?.players.find((p) => p.id === myId) ?? null;
-const partner = () => state?.players.find((p) => p.id !== myId) ?? null;
+// In a game, a player's seat is their place in its line-up.
+const lineup = () => state.lineup.map((id, seat) => ({ ...state.players.find((p) => p.id === id), seat }));
 const buzz = (pattern) => navigator.vibrate?.(pattern);
 
 function onEvent(e) {
@@ -69,12 +70,13 @@ function show(name, build) {
 
 function render() {
   if (!state) return;
-  const mine = me();
-  document.body.classList.toggle('seat0', mine?.seat === 0);
-  document.body.classList.toggle('seat1', mine?.seat === 1);
+  const plays = state.scene === 'game' && state.lineup.includes(myId);
+  const mine = plays ? lineup().find((p) => p.id === myId) : me();
+  document.body.className = `phone${mine ? ` seat${mine.seat}` : ''}`;
   if (!mine) return renderJoin();
   if (state.scene === 'lobby') return renderWait(mine);
   if (state.scene === 'menu') return renderMenu(mine);
+  if (!plays) return renderWatch(mine);
   if (you?.id === myId && you.gameId === state.gameId && you.game) renderGame(mine);
 }
 
@@ -92,22 +94,18 @@ function renderJoin() {
     ui.picks = PLUSHIES.map((p) => h('button', { type: 'button', class: 'pick', 'data-id': p.id, 'aria-label': p.name, onclick: () => net.send('join', { plushie: p.id }) }, h('span', { html: plushie(p.id) })));
     app.append(h('h1', {}, 'Pick your plushie'), h('div', { class: 'picks' }, ui.picks));
   });
-  const full = state.players.length === 2;
-  PLUSHIES.forEach((p, i) => {
-    const owner = state.players.find((x) => x.plushie === p.id);
-    ui.picks[i].disabled = owner ? owner.online : full;
-  });
+  PLUSHIES.forEach((p, i) => { ui.picks[i].disabled = state.players.some((x) => x.plushie === p.id && x.online); });
 }
 
-function renderWait(mine) {
-  show(`wait-${mine.plushie}`, () => {
-    app.append(
-      h('div', { class: 'me', html: plushie(mine.plushie, 'joy') }),
-      h('p', { class: 'waiting-for' }, 'Waiting for company…'),
-      h('button', { class: 'small-button', type: 'button', onclick: () => net.send('leave') }, 'Swap plushie'),
-    );
-  });
-}
+const renderIdle = (name, mine, words) => show(`${name}-${mine.plushie}`, () => {
+  app.append(
+    h('div', { class: 'me', html: plushie(mine.plushie, 'joy') }),
+    h('p', { class: 'waiting-for' }, words),
+    h('button', { class: 'small-button', type: 'button', onclick: () => net.send('leave') }, 'Swap plushie'),
+  );
+});
+const renderWait = (mine) => renderIdle('wait', mine, 'Waiting for company…');
+const renderWatch = (mine) => renderIdle('watch', mine, 'You’re in the next one');
 
 function renderMenu(mine) {
   show('menu', () => {
@@ -132,13 +130,14 @@ async function buildGame(key, mine) {
     root,
     leave,
   );
-  for (const p of state.players) warm(p.plushie, MOODS, '-head');
+  const players = lineup();
+  for (const p of players) warm(p.plushie, MOODS, '-head');
   warm(mine.plushie, ['joy', 'oops']);
   waiting = [];
   const mount = await phoneOf(gameId);
   if (view !== key) return;
   const send = (act) => net.send('game', { act });
-  ui.game = mount(root, { me: mine, partner: partner(), send, buzz, picture, now: net.now });
+  ui.game = mount(root, { me: mine, players, partner: players.find((p) => p.id !== mine.id), send, buzz, picture, now: net.now });
   ui.game.update(state.game, you.game);
   waiting.splice(0).forEach((e) => ui.game.event(e));
 }
