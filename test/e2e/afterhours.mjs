@@ -1,10 +1,11 @@
 // Plays After Hours on one TV page and several phones, by tapping and swiping.
-// Usage: node tools/guard.mjs node test/e2e/afterhours.mjs [controls|night|group|sizes]
+// Usage: node tools/guard.mjs node test/e2e/afterhours.mjs [controls|night|group|sizes] [how many in a group]
 import { mulberry32 } from '../../docs/shared/rng.js';
 import { Bot, PEOPLE } from '../afterhours.bots.js';
 import { check, sleep, start, until } from './kit.mjs';
 
 const part = process.argv[2] ?? 'controls';
+const many = part === 'night' ? 2 : Number(process.argv[3] ?? 3);
 const SPOTS = { up: [0.5, 0.13], down: [0.5, 0.87], left: [0.13, 0.5], right: [0.87, 0.5] };
 const ALL = ['henry', 'peter', 'kenny', 'dino', 'pugly', 'brock', 'jasper', 'jeffrey'];
 const BOTTOM = 16;
@@ -103,13 +104,13 @@ async function playOn(phones, isDone, seconds) {
 }
 
 if (part === 'night' || part === 'group') {
-  const phones = await party(...ALL.slice(0, part === 'night' ? 2 : 3));
+  const phones = await party(...ALL.slice(0, many));
   await open(phones, 'afterhours');
   const first = await playOn(phones, (now) => now.room > 0 || now.over, 90);
   check('they clear the first room by tapping', first.room === 1, `${first.toys.map((toy) => toy.points).join(' and ')} points, ${first.candles} candles`);
   if (part === 'group') {
-    await phones[2].close();
-    check('when one phone is gone, the others go on', await comes((now) => now.toys[2].away && !now.alone, 12_000));
+    await phones.at(-1).close();
+    check('when one phone is gone, the others go on', await comes((now) => now.toys.at(-1).away && !now.alone, 12_000));
     await tv.shot('ah-one-away.png');
   }
   await inClub(({ club }, row) => {
@@ -117,6 +118,7 @@ if (part === 'night' || part === 'group') {
     club.game.enter(4);
     now.food = now.food.map((_, at) => (at >= row * 27 + 2 && at <= row * 27 + 6 ? 1 : 0));
     now.left = 5;
+    now.helping = club.game.rules.helpings - 1;
   }, BOTTOM);
   await phaseIs('play');
   await (await padOf(phones[0]))('left');
@@ -124,7 +126,7 @@ if (part === 'night' || part === 'group') {
   await tv.shot('ah-dawn.png');
   await tv.waitForSelector('.plaque', { timeout: 12_000 });
   await sleep(700);
-  await tv.shot(`ah-won-${part}.png`);
+  await tv.shot(`ah-won-${part}-${many}.png`);
   check('the last crumb wins the night', /Not a crumb left/.test(await tv.$eval('.plaque', (p) => p.textContent)));
   await phones[0].waitForSelector('.ending', { timeout: 8000 });
   await sleep(500);
@@ -141,7 +143,7 @@ if (part === 'night' || part === 'group') {
   });
   await tv.waitForSelector('.plaque', { timeout: 12_000 });
   await sleep(700);
-  await tv.shot(`ah-lost-${part}.png`);
+  await tv.shot(`ah-lost-${part}-${many}.png`);
   check('without candles it is lights out', /Lights out/.test(await tv.$eval('.plaque', (p) => p.textContent)));
 }
 
