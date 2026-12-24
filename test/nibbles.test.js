@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GAP_MS, Game, READY_MS, SECONDS, lexicon, pointsFor } from '../docs/games/nibbles/logic.js';
+import { Game, READY_MS, SECONDS, lexicon, pointsFor } from '../docs/games/nibbles/logic.js';
 import { EVERYDAY } from '../docs/games/patchwork/lexicon.js';
 import { makeQuilt, search } from '../docs/games/patchwork/board.js';
 import { mulberry32 } from '../docs/shared/rng.js';
@@ -44,24 +44,22 @@ test('nothing can be eaten before it starts', () => {
   assert.deepEqual(events(game).map((e) => e.type), ['start']);
 });
 
-test('a word is eaten, counted, and its places stay empty for a moment', () => {
-  const { game, go } = playing();
+test('a word is eaten and counted, and at once there are fresh letters in the same places', () => {
+  const { game } = playing();
   events(game);
   lay(game, TRAY);
+  const before = game.publicState().tiles;
   const ids = idsOf(game, 0, 1, 2);
   game.act('b', { do: 'eat', ids });
   assert.deepEqual(game.state.scores, [0, 1]);
   assert.deepEqual(events(game), [{ type: 'ate', by: 'b', word: 'cat', points: 1, ids }]);
-  assert.deepEqual(game.publicState().tiles.slice(0, 4).map((t) => t.by), [1, 1, 1, null]);
-  go(GAP_MS + 200);
-  const now = game.publicState().tiles;
-  assert.ok(now.every((t) => t.by === null));
-  assert.ok([0, 1, 2].every((cell) => now[cell].id !== ids[cell] && now[cell].id % 25 === cell), 'fresh ones in the same places, with new ids');
-  assert.equal(events(game).filter((e) => e.type === 'fresh').length, 1);
+  const { tiles } = game.publicState();
+  assert.ok([0, 1, 2].every((cell) => tiles[cell].id !== ids[cell] && tiles[cell].id % 25 === cell && tiles[cell].letter), 'new ones with new ids');
+  assert.deepEqual(tiles.slice(3), before.slice(3), 'and nothing else moves');
 });
 
 test('whoever is second finds the letters gone', () => {
-  const { game, go } = playing();
+  const { game } = playing();
   lay(game, TRAY);
   const ids = idsOf(game, 0, 1, 2);
   const longer = idsOf(game, 0, 1, 2, 3);
@@ -69,9 +67,6 @@ test('whoever is second finds the letters gone', () => {
   game.act('a', { do: 'eat', ids });
   game.act('b', { do: 'eat', ids: longer });
   assert.deepEqual(events(game).map((e) => [e.type, e.by, e.why]), [['ate', 'a', undefined], ['no', 'b', 'gone']]);
-  go(GAP_MS + 200);
-  game.act('b', { do: 'eat', ids: longer });
-  assert.equal(events(game).at(-1).why, 'gone', 'even once there are fresh ones');
   assert.deepEqual(game.state.scores, [1, 0]);
 });
 
@@ -83,17 +78,24 @@ test('others can eat elsewhere at the same time', () => {
   assert.deepEqual(game.state.scores, [1, 0, 1]);
 });
 
-test('each word counts once in a game, and what is no word does not count', () => {
-  const { game, go } = playing();
-  lay(game, TRAY);
-  game.act('a', { do: 'eat', ids: idsOf(game, 0, 1, 2) });
-  go(GAP_MS + 200);
+test('the same word counts every time, for anybody', () => {
+  const { game } = playing();
+  for (const by of ['a', 'b', 'b']) {
+    lay(game, TRAY);
+    game.act(by, { do: 'eat', ids: idsOf(game, 0, 1, 2) });
+  }
+  assert.deepEqual(game.state.scores, [1, 2]);
+  assert.deepEqual(game.publicState().counts, [1, 2]);
+});
+
+test('what is no word does not count', () => {
+  const { game } = playing();
   lay(game, TRAY);
   events(game);
-  game.act('b', { do: 'eat', ids: idsOf(game, 0, 1, 2) });
-  game.act('b', { do: 'eat', ids: idsOf(game, 5, 6, 10) });
-  assert.deepEqual(events(game).map((e) => e.why), ['had', 'word']);
-  assert.deepEqual(game.state.scores, [1, 0]);
+  const ids = idsOf(game, 5, 6, 10);
+  game.act('b', { do: 'eat', ids });
+  assert.deepEqual(events(game), [{ type: 'no', by: 'b', why: 'word', ids }]);
+  assert.deepEqual(game.state.scores, [0, 0]);
 });
 
 test('letters have to touch, and each is used once', () => {
@@ -182,7 +184,7 @@ test('the state does not change while nothing happens, so nothing is sent', () =
 
 test('there are always plenty of everyday words on the tray', () => {
   for (const count of [2, 8]) {
-    const { game, go } = playing(count, { seed: count });
+    const { game } = playing(count, { seed: count });
     let least = Infinity;
     for (let round = 0; round < 25; round++) {
       const { size, tiles } = game.state;
@@ -192,7 +194,6 @@ test('there are always plenty of everyday words on the tray', () => {
       least = Math.min(least, words.size);
       const path = found[Math.floor(found.length / 2)];
       game.act('a', { do: 'eat', ids: path.map((cell) => tiles[cell].id) });
-      go(GAP_MS + 200);
     }
     assert.ok(least >= 15, `${count} players: ${least}`);
   }

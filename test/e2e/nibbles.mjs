@@ -23,8 +23,7 @@ const shots = async (name) => {
 function wordsOn({ size, tiles }, least = 3, most = 8) {
   const all = new Map();
   const letters = tiles.map((t) => t.letter);
-  const gone = [...tiles.keys()].filter((cell) => tiles[cell].by !== null);
-  search(makeQuilt(size, letters), lexicon, COMMON, [], (path) => { if (path.length >= least && path.length <= most) all.set(path.map((cell) => letters[cell]).join('').toLowerCase(), [...path]); }, gone);
+  search(makeQuilt(size, letters), lexicon, COMMON, [], (path) => { if (path.length >= least && path.length <= most) all.set(path.map((cell) => letters[cell]).join('').toLowerCase(), [...path]); });
   const taken = new Set();
   return [...all].sort(([a], [b]) => b.length - a.length).filter(([, path]) => {
     if (path.some((cell) => taken.has(cell))) return false;
@@ -33,7 +32,7 @@ function wordsOn({ size, tiles }, least = 3, most = 8) {
   });
 }
 
-const spots = (page) => page.$$eval('.nb-place', (all) => all.map((n) => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }));
+const spots = (page) => page.$$eval('.nb-places .nb-place', (all) => all.map((n) => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }));
 async function swipe(page, path, { letGo = true, steps = 3 } = {}) {
   const at = await spots(page);
   await page.touchscreen.touchStart(...at[path[0]]);
@@ -69,7 +68,11 @@ if (part === 'game') {
     const isDone = await until(async () => (await state()).counts.reduce((a, b) => a + b, 0) >= eaten, 4000);
     if (!isDone) check('every word that was swiped is eaten', false, `${(await state()).counts} of ${eaten}: ${words.map(([word]) => word)}`);
     if (round === 1) await shots('eating');
-    await until(async () => (await state()).tiles.every((t) => t.by === null), 4000);
+    const isSame = await until(async () => {
+      const letters = (await state()).tiles.map((t) => t.letter).join();
+      return (await Promise.all([tv, ...phones].map((page) => page.$$eval('.nb-places .nb-place > b', (all) => all.map((n) => n.textContent).join())))).every((shown) => shown === letters);
+    }, 1500);
+    if (!isSame) check('the same fresh letters are on every screen', false, `round ${round}`);
   }
   const { scores, counts, best } = await state();
   check('everybody has eaten something', counts.every(Boolean), `${counts.join()} words, ${scores.join()} points, ${best.map((b) => b?.word).join()}`);
@@ -97,13 +100,11 @@ if (part === 'race') {
   check('whoever is first gets it', await until(async () => (await state()).counts[0] === 1), word);
   check('and the other one is too late at once', await until(async () => await text(bob, '.nb-word') === 'Too late' && !await bob.$('.nb-place.on'), 2000), await text(bob, '.nb-word'));
   await bob.touchscreen.touchEnd();
-  await until(async () => (await state()).tiles.every((t) => t.by === null));
 
   // Both let go in the same moment.
   const [[, same]] = wordsOn(await state(), 4);
   await Promise.all([swipe(ann, same), swipe(bob, same)]);
   check('only one of two gets the same word', await until(async () => (await state()).counts.reduce((a, b) => a + b, 0) === 2) && !await until(async () => (await state()).counts.reduce((a, b) => a + b, 0) > 2, 800));
-  await until(async () => (await state()).tiles.every((t) => t.by === null));
 
   const now = await state();
   const nonsense = [[0, 1, 2], [2, 1, 0], [5, 6, 7], [7, 6, 5], [0, 5, 10], [10, 5, 0]].find((cells) => lexicon.level(cells.map((cell) => now.tiles[cell].letter).join('').toLowerCase()) < 0);

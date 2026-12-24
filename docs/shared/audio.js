@@ -1,4 +1,5 @@
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
+const FLOURISH = [74, 77, 79, 81, 84, 86, 89, 91];
 const SCALE = [58, 60, 62, 65, 67, 70, 72, 74, 77, 79, 82, 84, 86, 89, 91];
 
 // A slow tune in B flat for vibraphone, bass and brushes: the walking bass, then the chord above it, bar by bar.
@@ -19,14 +20,44 @@ const PHRASES = [
 const BEAT = 0.62;
 const SWING = 0.64;
 
-export function createAudio() {
-  const ctx = new AudioContext();
+// The tune for a race in the kitchen, in D minor: [the walking bass, the chord that is chopped on the guitar].
+const CHORDS = {
+  Dm: [[38, 41, 45, 47], [57, 62, 65, 71]],
+  A7: [[45, 43, 40, 37], [55, 61, 64, 69]],
+  Gm: [[43, 46, 50, 46], [58, 62, 64, 67]],
+  E7: [[40, 44, 47, 44], [56, 62, 64, 71]],
+  D7: [[38, 42, 45, 48], [57, 60, 62, 66]],
+  C7: [[36, 40, 43, 46], [58, 60, 64, 67]],
+  F6: [[41, 45, 48, 50], [57, 60, 62, 65]],
+  Bb: [[46, 44, 41, 38], [56, 58, 62, 65]],
+};
+const [ASKING, ANSWERING, BRIDGE] = ['Dm Dm A7 A7 Gm Dm E7 A7', 'Dm Dm A7 A7 Gm Dm A7 Dm', 'D7 D7 Gm Gm C7 F6 Bb A7'].map((line) => line.split(' '));
+// Eight bars a line, two steps to a beat. A nought lets the note before it ring.
+const VERSES = {
+  tiptoe: [[69, 0, 74, 0, 77, 76, 0, 74], [0, 73, 74, 0, 69, 0, 0, 0], [69, 0, 73, 0, 76, 74, 0, 73], [0, 72, 73, 0, 69, 0, 0, 0], [70, 0, 74, 0, 79, 77, 0, 74], [0, 76, 77, 0, 74, 0, 69, 0], [71, 0, 0, 74, 0, 0, 80, 0], [81, 0, 79, 0, 76, 0, 73, 0]],
+  scamper: [[69, 0, 74, 0, 77, 76, 0, 74], [0, 73, 74, 0, 81, 0, 0, 0], [79, 0, 76, 0, 73, 76, 0, 73], [0, 70, 69, 0, 64, 0, 0, 0], [70, 0, 74, 0, 79, 77, 0, 74], [77, 0, 0, 76, 0, 74, 0, 0], [76, 0, 73, 0, 69, 0, 71, 73], [74, 0, 0, 0, 0, 0, 0, 0]],
+  strut: [[78, 0, 0, 0, 0, 0, 79, 78], [76, 0, 75, 0, 74, 0, 72, 0], [79, 0, 0, 0, 0, 0, 81, 79], [77, 0, 76, 0, 74, 0, 70, 0], [76, 0, 0, 76, 0, 0, 79, 0], [77, 0, 0, 72, 0, 0, 69, 0], [74, 0, 77, 0, 80, 0, 77, 74], [73, 0, 0, 0, 76, 0, 79, 0]],
+  tease: [[81, 0, 0, 77, 0, 0, 74, 0], [0, 0, 0, 0, 81, 82, 81, 0], [79, 0, 0, 76, 0, 0, 73, 0], [0, 0, 0, 0, 79, 81, 79, 0], [82, 0, 0, 79, 0, 0, 74, 0], [81, 0, 0, 77, 0, 0, 74, 0], [80, 0, 76, 0, 74, 0, 71, 0], [69, 70, 71, 72, 73, 0, 0, 0]],
+  pounce: [[74, 0, 69, 74, 0, 77, 0, 0], [81, 0, 77, 81, 0, 86, 0, 0], [85, 0, 81, 0, 79, 0, 76, 0], [73, 0, 0, 0, 0, 0, 76, 77], [79, 0, 0, 74, 0, 0, 70, 0], [77, 0, 0, 74, 0, 0, 69, 0], [76, 0, 0, 73, 0, 0, 69, 0], [74, 0, 0, 74, 0, 0, 0, 0]],
+  sneak: [[66, 0, 69, 0, 72, 0, 74, 0], [0, 0, 72, 74, 72, 0, 69, 0], [67, 0, 70, 0, 74, 0, 76, 0], [0, 0, 74, 76, 74, 0, 70, 0], [72, 0, 0, 76, 0, 0, 79, 0], [81, 0, 0, 77, 0, 0, 72, 0], [80, 0, 77, 0, 74, 0, 70, 0], [69, 0, 73, 0, 76, 0, 79, 0]],
+};
+const KITCHEN = [
+  ['tiptoe', ASKING], ['scamper', ANSWERING], ['strut', BRIDGE], ['scamper', ANSWERING],
+  ['tease', ASKING], ['pounce', ANSWERING], ['sneak', BRIDGE], ['scamper', ANSWERING],
+].flatMap(([verse, chords]) => VERSES[verse].map((notes, bar) => ({ notes, chord: CHORDS[chords[bar]] })));
+// Ten beats of brushes and a run up, while the letters are still under their cover.
+const PICKUP = [0, 0, 0, 0, 0, 0, 0, 0, 57, 0, 61, 0, 64, 0, 67, 0, 69, 70, 71, 73];
+const LAST_SECONDS = 3;
+const pace = (heat) => 60 / (heat === LAST_SECONDS ? 194 : 168);
+// For the end everything goes up a tone.
+const lift = (heat) => (heat === LAST_SECONDS ? 2 : 0);
+const LEAP = 0.6;
+
+export function createAudio(ctx = new AudioContext()) {
   const master = ctx.createGain();
   master.gain.value = 0.7;
   master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
-  const music = ctx.createGain();
-  music.gain.value = 0.42;
-  music.connect(master);
+  let music = null;
 
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const samples = noise.getChannelData(0);
@@ -78,12 +109,23 @@ export function createAudio() {
     notes.forEach((n, i) => vibes(n, t + i * gap, gain));
   };
 
+  const clarinet = (note, at, long, gain) => {
+    tone({ freq: midi(note), at, long, type: 'triangle', gain, out: music, attack: 0.018 });
+    tone({ freq: midi(note), at, long: long * 0.9, type: 'square', gain: gain * 0.2, out: music, attack: 0.025 });
+  };
+  const chop = (chord, at, gain) => {
+    chord.forEach((n, k) => tone({ freq: midi(n), at: at + k * 0.004, long: 0.2, type: 'sawtooth', gain, out: music }));
+    hiss({ at, long: 0.03, gain: gain * 1.2, freq: 2400, out: music });
+  };
+
+  let tuned = null;
+  let warmth = 0;
   let step = 0;
   let nextAt = 0;
 
-  // Two steps to a beat, and the second one comes late, which is what makes it swing.
-  function playStep(s, t) {
-    const at = t + (s % 2 ? BEAT * SWING : 0);
+  // Both tunes have two steps to a beat, and the second one comes late, which is what makes them swing.
+  // Each plays one step and returns how long it lasts.
+  function lounge(s, at) {
     const i = s % 8;
     const count = Math.floor(s / 8);
     const bar = BARS[count % 8];
@@ -94,7 +136,64 @@ export function createAudio() {
     if (i === 0 || i === 5) bar.chord.forEach((n, k) => vibes(n, at + k * 0.012, i ? 0.03 : 0.05, music, i ? 0.7 : 2.1));
     const note = PHRASES[(count * 3 + Math.floor(count / 8)) % 8 === 2 ? (count + 4) % 8 : count % 8][i];
     if (note && Math.floor(count / 8) % 3 !== 2) vibes(note, at, 0.12, music);
+    return BEAT * (s % 2 ? 1 - SWING : SWING);
   }
+
+  function kitchen(s, at) {
+    const beat = pace(warmth);
+    const up = lift(warmth);
+    const isOff = s % 2 === 1;
+    const eighth = beat * (isOff ? 1 - LEAP : LEAP);
+    const isFull = warmth > 1;
+    const inPickup = s < PICKUP.length;
+    const now = (inPickup ? s : s - PICKUP.length) % 8;
+    if (isOff) {
+      if (now % 4 === 3) hiss({ at, long: 0.05, gain: 0.07, freq: 7200, out: music });
+    } else hiss({ at, long: now % 4 ? 0.09 : 0.05, gain: now % 4 ? 0.13 : 0.06, freq: 5400, out: music });
+
+    if (inPickup) {
+      if (now % 4 === 2) chop(CHORDS.A7[1], at, 0.1);
+      if (s >= 8 && s % 4 === 0) bass(45 - (s - 8) / 2, at);
+      if (PICKUP[s]) clarinet(PICKUP[s], at, eighth * 1.6, 0.2);
+      return eighth;
+    }
+
+    const bar = Math.floor((s - PICKUP.length) / 8) % KITCHEN.length;
+    const { notes, chord: [walk, strings] } = KITCHEN[bar];
+    if (!isOff && (isFull || now % 4 === 0)) bass(walk[now / 2] + up, at);
+    if (!isOff && (isFull || now % 4 === 2)) chop(strings.map((n) => n + up), at, now % 4 === 2 ? 0.12 : 0.05);
+    const note = notes[now];
+    if (note) {
+      const rests = notes.slice(now + 1).findIndex(Boolean);
+      const long = Math.min(3, rests < 0 ? 8 - now : rests + 1) * beat * 1.1;
+      clarinet(note + up, at, long, 0.24);
+      if (isFull) vibes(note + up + 12, at, 0.07, music, 0.5);
+    }
+    return eighth;
+  }
+  const TUNES = { lounge, nibbles: kitchen };
+
+  // Another tune starts on a gain of its own, so that what was already lined up of the old one fades with the old gain.
+  function tune(name, heat = 0) {
+    warmth = heat;
+    if (name === tuned) return;
+    tuned = name;
+    music?.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    music = ctx.createGain();
+    music.gain.value = 0.42;
+    music.connect(master);
+    step = 0;
+    nextAt = 0;
+  }
+  tune('lounge');
+
+  // One biscuit on silver.
+  const clink = (at, gain) => {
+    const freq = 1150 + Math.random() * 700;
+    tone({ freq, to: freq * 0.86, at, long: 0.045, type: 'triangle', gain });
+    tone({ freq: freq * 2.76, at, long: 0.2, gain: gain * 0.3 });
+    hiss({ at, long: 0.025, gain: gain * 0.7, freq: 3600 });
+  };
 
   const sounds = {
     pluck: (i = 0) => vibes(SCALE[Math.max(0, Math.min(i, SCALE.length - 1))], 0, 0.28, master, 0.9),
@@ -115,17 +214,31 @@ export function createAudio() {
     crumb: (left = 0) => tone({ freq: left % 2 ? 330 : 262, to: left % 2 ? 247 : 349, long: 0.055, type: 'triangle', gain: 0.13 }),
     cheers: () => { [79, 84, 91].forEach((n, i) => tone({ freq: midi(n), at: ctx.currentTime + i * 0.05, long: 0.7, type: 'triangle', gain: 0.16 })); hiss({ long: 0.25, gain: 0.08, freq: 7200 }); },
     gulp: () => { tone({ freq: 240, to: 880, long: 0.17, type: 'square', gain: 0.09 }); tone({ freq: 880, to: 160, at: ctx.currentTime + 0.17, long: 0.2, type: 'triangle', gain: 0.26 }); },
+    // The points say how long the word was: one more note for each letter more.
+    eat: (points = 1) => {
+      const t = ctx.currentTime;
+      const size = Math.min(FLOURISH.length, Math.round((Math.sqrt(8 * points + 1) - 1) / 2));
+      [0, 0.045, 0.1].forEach((late, i) => hiss({ at: t + late, long: 0.09 + size * 0.008, gain: 0.42 - i * 0.08, freq: 1500 + i * 700, to: 900 }));
+      tone({ freq: 210, to: 90, long: 0.09, gain: 0.24 });
+      FLOURISH.slice(0, size).forEach((n, i) => vibes(n + (tuned === 'nibbles' ? lift(warmth) : 0), t + 0.09 + i * 0.05, 0.18, master, 0.5 + size * 0.05));
+    },
+    // Fresh biscuits, just after the bite.
+    land: (count = 1) => {
+      for (let i = 0; i < count; i++) clink(ctx.currentTime + 0.1 + ((i + Math.random() * 0.6) * 0.15) / count, 0.36 / Math.sqrt(count) + 0.1);
+    },
     wake: (i = 0) => run([SCALE[4 + i], SCALE[7 + i]], 0.1, 0.28),
   };
 
   return {
     ctx,
     sounds,
+    tune,
     schedule(until) {
       if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05;
       while (nextAt < until) {
-        playStep(step++, nextAt);
-        if (step % 2 === 0) nextAt += BEAT;
+        // The race can begin before the run up to it is over.
+        if (tuned === 'nibbles' && warmth && step % 2 === 0) step = Math.max(step, PICKUP.length);
+        nextAt += TUNES[tuned](step++, nextAt);
       }
     },
   };

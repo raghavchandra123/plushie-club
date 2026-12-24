@@ -1,10 +1,11 @@
+import { createTaps } from '../../shared/taps.js';
 import { h, replay } from '../../shared/ui.js';
 import { createTray } from './tray.js';
 
 const SHORTEST = 3;
 const SAY_MS = 1300;
 const GIVE_UP_MS = 2500;
-const WHY = { gone: 'Too late', word: 'Not a word', had: 'Already eaten' };
+const WHY = { gone: 'Too late', word: 'Not a word' };
 
 export function mount(root, { me, players, send, buzz, now }) {
   const clock = h('b', { class: 'nb-clock display' });
@@ -19,9 +20,10 @@ export function mount(root, { me, players, send, buzz, now }) {
   let finger = null;
   let sent = null;
   let quiet = null;
+  const taps = createTaps();
 
   const letters = (cells) => cells.map((cell) => state.tiles[cell].letter).join('');
-  const isOpen = (cell) => state.tiles[cell].by === null && !sent?.cells.includes(cell);
+  const isOpen = (cell) => !sent?.cells.includes(cell);
   const touches = (a, b) => Math.max(Math.abs((a % state.size) - (b % state.size)), Math.abs(Math.floor(a / state.size) - Math.floor(b / state.size))) === 1;
 
   function say(text, kind = '') {
@@ -44,9 +46,14 @@ export function mount(root, { me, players, send, buzz, now }) {
 
   function extend(cell) {
     if (cell === null || !isOpen(cell)) return;
-    if (cell === path.at(-2)) path.pop();
-    else if (path.includes(cell) || (path.length && !touches(path.at(-1), cell))) return;
-    else path.push(cell);
+    if (cell === path.at(-2)) {
+      path.pop();
+      taps.back(path.length - 1);
+    } else if (path.includes(cell) || (path.length && !touches(path.at(-1), cell))) return;
+    else {
+      path.push(cell);
+      taps.swipe(path.length - 1);
+    }
     buzz(8);
     say(letters(path));
     draw();
@@ -117,6 +124,8 @@ export function mount(root, { me, players, send, buzz, now }) {
 
   function update(next) {
     const isFirst = !state;
+    const isEaten = (cell) => next.tiles[cell].id !== state.tiles[cell].id;
+    const lost = finger && path.some(isEaten) ? path : null;
     state = next;
     if (isFirst) {
       tray = createTray(state.size);
@@ -127,11 +136,11 @@ export function mount(root, { me, players, send, buzz, now }) {
     tray.update(state.tiles);
     if (state.phase === 'over') drop();
     // Somebody else was faster: what is left of the word is no use.
-    if (finger && path.some((cell) => state.tiles[cell].by !== null)) {
-      const lost = path;
+    if (lost) {
       drop();
       tray.refuse(lost);
       say(WHY.gone, 'bad');
+      taps.bad();
       buzz(60);
     }
     const mine = String(state.scores[me.seat]);
@@ -146,12 +155,16 @@ export function mount(root, { me, players, send, buzz, now }) {
 
   function event(e) {
     if (e.type === 'start') buzz(80);
+    if (e.type === 'ate') tray.ate(e.ids, players.find((p) => p.id === e.by).seat);
     if (e.by !== me.id || !['ate', 'no'].includes(e.type)) return;
     const { cells } = sent ?? { cells: e.ids.map((id) => id % state.tiles.length) };
     clearTimeout(sent?.timer);
     sent = null;
     draw();
-    if (e.type === 'no') tray.refuse(cells);
+    if (e.type === 'no') {
+      tray.refuse(cells);
+      taps.bad();
+    } else taps.good(e.points);
     buzz(e.type === 'ate' ? [20, 30, 40] : 60);
     if (!finger) say(e.type === 'ate' ? `${e.word.toUpperCase()} +${e.points}` : WHY[e.why], e.type === 'ate' ? 'good' : 'bad');
   }
@@ -160,6 +173,8 @@ export function mount(root, { me, players, send, buzz, now }) {
     update,
     event,
     close() {
+      tray?.close();
+      taps.close();
       clearInterval(timer);
       clearTimeout(quiet);
       clearTimeout(sent?.timer);

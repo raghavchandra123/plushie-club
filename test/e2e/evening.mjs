@@ -129,8 +129,9 @@ const eaten = await inClub(async ({ club }) => {
   const { size, tiles, players } = game.state;
   let cells = null;
   search(makeQuilt(size, tiles.map((tile) => tile.letter)), lexicon, EVERYDAY, [], (path) => { cells = [...path]; return true; });
+  const word = cells.map((cell) => tiles[cell].letter).join('').toLowerCase();
   club.act(players[1], { do: 'eat', ids: cells.map((cell) => tiles[cell].id) });
-  return cells.map((cell) => tiles[cell].letter).join('').toLowerCase();
+  return word;
 });
 await sleep(600);
 await inClub(({ club }) => { club.game.ends = Date.now() - 1; });

@@ -2,6 +2,7 @@ import { h, replay } from '../../shared/ui.js';
 
 const LINK = 0.3;
 const BUMPS = 5;
+const BITE_MS = 320;
 
 // A square biscuit with a wavy edge, as a picture that takes any colours.
 const EDGE = (() => {
@@ -16,26 +17,38 @@ const biscuit = `<svg viewBox="0 0 100 100" aria-hidden="true"><path class="nb-u
 // The tray with its letters, the same on the TV and on the phones. Its font size is the width of one biscuit.
 export function createTray(size) {
   const places = Array.from({ length: size * size }, () => h('div', { class: 'nb-place' }));
+  const crumbs = h('div', { class: 'nb-crumbs' });
   const links = h('div', { class: 'nb-links' });
-  const node = h('div', { class: 'nb-tray', style: `--n:${size}` }, h('div', { class: 'nb-places' }, places), links);
-  const shown = places.map(() => ({ id: null, by: null }));
+  const node = h('div', { class: 'nb-tray', style: `--n:${size}` }, h('div', { class: 'nb-places' }, places), crumbs, links);
+  const shown = places.map(() => null);
+  const timers = new Set();
+  const dress = (letter) => [h('i', { html: biscuit }), h('b', { class: letter.length > 1 && 'wide' }, letter)];
 
   return {
     node,
     places,
+    close: () => timers.forEach(clearTimeout),
 
     update(tiles) {
-      const isFirst = shown[0].id === null;
-      tiles.forEach(({ id, letter, by }, cell) => {
-        const old = shown[cell];
-        const place = places[cell];
-        if (old.id !== id) {
-          place.className = `nb-place${isFirst ? '' : ' fresh'}`;
-          place.replaceChildren(h('i', { html: biscuit }), h('b', { class: letter.length > 1 && 'wide' }, letter));
-        }
-        if (by !== null && (old.id !== id || old.by === null)) place.className = `nb-place eaten seat${by}`;
-        shown[cell] = { id, by };
+      const isFirst = !shown[0];
+      tiles.forEach(({ id, letter }, cell) => {
+        if (shown[cell]?.id === id) return;
+        shown[cell] = { id, letter, old: shown[cell]?.letter };
+        places[cell].replaceChildren(...dress(letter));
+        places[cell].className = 'nb-place';
+        if (!isFirst) replay(places[cell], 'fresh');
       });
+    },
+
+    // The biscuits that have just gone, in the colour of whoever ate them, on top of the fresh ones.
+    ate(ids, seat) {
+      const cells = ids.map((id) => id % places.length).filter((cell) => shown[cell].old);
+      const bite = h('div', { class: `seat${seat}` }, cells.map((cell) => (
+        h('div', { class: 'nb-place eaten', style: `left:${cell % size}em;top:${Math.floor(cell / size)}em` }, dress(shown[cell].old))
+      )));
+      crumbs.append(bite);
+      const timer = setTimeout(() => { timers.delete(timer); bite.remove(); }, BITE_MS);
+      timers.add(timer);
     },
 
     // Marks the biscuits of a word that is being made, in order, with a line through them.

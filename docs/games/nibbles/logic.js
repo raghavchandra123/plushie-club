@@ -5,8 +5,6 @@ import { larderOf, serve } from './letters.js';
 
 export const READY_MS = 3500;
 export const SECONDS = 120;
-// How long the place of a biscuit that was eaten stays empty.
-export const GAP_MS = 1100;
 const SHORTEST = 3;
 
 export const lexicon = new Lexicon(WORDS);
@@ -25,7 +23,7 @@ export class Game {
     this.ends = null;
     this.state = {
       players, plushies, size, past: keepsake?.best ?? null,
-      tiles: serve(size, cells.map(() => ''), cells, kitchen, rng).map((letter, id) => ({ id, letter, by: null })),
+      tiles: serve(size, cells.map(() => ''), cells, kitchen, rng).map((letter, id) => ({ id, letter })),
       phase: 'ready', left: READY_MS, scores: players.map(() => 0), words: [],
     };
   }
@@ -67,18 +65,17 @@ export class Game {
   }
 
   eat(seat, ids) {
-    const { players, tiles, words, scores, left } = this.state;
+    const { players, tiles, words, scores } = this.state;
     const by = players[seat];
     const eaten = ids.map((id) => tiles[this.cellOf(id)]);
     const refuse = (why) => this.events.push({ type: 'no', by, why, ids });
-    if (eaten.some((tile, i) => tile.id !== ids[i] || tile.by !== null)) return refuse('gone');
+    if (eaten.some((tile, i) => tile.id !== ids[i])) return refuse('gone');
     const word = eaten.map((tile) => tile.letter).join('').toLowerCase();
     if (lexicon.level(word) < RARE) return refuse('word');
-    if (words.some((one) => one.word === word)) return refuse('had');
     const worth = pointsFor(word.length);
-    for (const tile of eaten) Object.assign(tile, { by: seat, back: left - GAP_MS });
     words.push({ seat, word, points: worth });
     scores[seat] += worth;
+    this.refill(ids.map((id) => this.cellOf(id)));
     this.events.push({ type: 'ate', by, word, points: worth, ids });
   }
 
@@ -92,7 +89,6 @@ export class Game {
     }
     this.ends ??= now + state.left;
     state.left = Math.max(0, this.ends - now);
-    if (state.phase === 'play') this.refill();
     if (!state.left) this.next(now);
   }
 
@@ -109,20 +105,17 @@ export class Game {
     }
   }
 
-  refill() {
-    const { size, tiles, left } = this.state;
-    const gaps = [...tiles.keys()].filter((cell) => tiles[cell].by !== null && left <= tiles[cell].back);
-    if (!gaps.length) return;
+  refill(gaps) {
+    const { size, tiles } = this.state;
     const letters = serve(size, tiles.map((tile) => tile.letter), gaps, kitchen, this.rng);
-    for (const cell of gaps) tiles[cell] = { id: tiles[cell].id + tiles.length, letter: letters[cell], by: null };
-    this.events.push({ type: 'fresh', cells: gaps });
+    for (const cell of gaps) tiles[cell] = { id: tiles[cell].id + tiles.length, letter: letters[cell] };
   }
 
   publicState() {
     const { size, tiles, phase, left, scores, words } = this.state;
     return {
       size, phase, scores,
-      tiles: tiles.map(({ id, letter, by }) => ({ id, letter, by })),
+      tiles,
       ends: this.ends,
       left: this.ends === null ? left : null,
       counts: scores.map((_, seat) => words.filter((one) => one.seat === seat).length),

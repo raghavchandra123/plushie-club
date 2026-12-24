@@ -22,6 +22,7 @@ let view = '';
 let ui = {};
 let audio = null;
 let muted = false;
+let tuned = ['lounge'];
 let waiting = [];
 
 const net = hostClub({
@@ -53,8 +54,15 @@ document.getElementById('here').addEventListener('click', () => location.reload(
 
 function wakeAudio() {
   if (muted) return;
-  audio ??= createAudio();
+  if (!audio) {
+    audio = createAudio();
+    audio.tune(...tuned);
+  }
   audio.ctx.resume();
+}
+function tune(...what) {
+  tuned = what;
+  audio?.tune(...tuned);
 }
 document.addEventListener('pointerdown', (e) => { if (!soundButton.contains(e.target)) wakeAudio(); });
 document.addEventListener('keydown', wakeAudio);
@@ -158,7 +166,7 @@ async function buildGame(key) {
   waiting = [];
   const mount = await screenOf(gameId);
   if (view !== key) return;
-  ui.game = mount(root, { players, cast, play, picture, live: net.live });
+  ui.game = mount(root, { players, cast, play, tune, picture, live: net.live });
   ui.game.update(state.game);
   waiting.splice(0).forEach((e) => ui.game.event(e));
 }
@@ -204,6 +212,7 @@ function show(name, build) {
   if (view === name) return;
   view = name;
   ui.game?.close();
+  tune('lounge');
   ui = {};
   stage.className = `at-${name.split('-')[0]}`;
   stage.replaceChildren();

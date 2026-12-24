@@ -4,6 +4,7 @@ import { READY_MS, SECONDS } from './logic.js';
 import { createTray } from './tray.js';
 
 const URGENT = 10;
+const WARM = 30;
 const JOY_MS = 1100;
 const WORD_MS = 2200;
 const TOTAL = { ready: READY_MS, play: SECONDS * 1000 };
@@ -17,7 +18,7 @@ const CLOCHE = `<svg viewBox="0 0 100 100" aria-hidden="true">
   <rect x="1" y="82" width="98" height="6.4" rx="3.2" fill="url(#nb-dome)" stroke="#4d5960" stroke-width=".8"/></svg>`;
 const clockFace = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-export function mount(root, { players, cast, play }) {
+export function mount(root, { players, cast, play, tune }) {
   const timers = new Set();
   const later = (ms, what) => {
     const timer = setTimeout(() => { timers.delete(timer); what(); }, ms);
@@ -43,13 +44,25 @@ export function mount(root, { players, cast, play }) {
   let state = null;
   let tray = null;
   let lastSecond = null;
+  let heard = '';
+
+  // The tune of the kitchen warms up as the time runs out, and the lounge has its own again when nobody races.
+  function setTune(seconds) {
+    const { phase, ends } = state;
+    const heat = phase === 'ready' ? 0 : seconds <= URGENT ? 3 : seconds <= WARM ? 2 : 1;
+    const wanted = phase === 'over' || ends === null ? ['lounge'] : ['nibbles', heat];
+    if (heard === wanted.join()) return;
+    heard = wanted.join();
+    tune(...wanted);
+  }
 
   function tellTime() {
     const { phase, ends, left } = state;
-    if (phase === 'over') return;
+    if (phase === 'over') return setTune(0);
     const ms = Math.max(0, ends === null ? left : ends - Date.now());
     const seconds = Math.ceil(ms / 1000);
     const isWaiting = ends === null;
+    setTune(seconds);
     root.classList.toggle('waiting', isWaiting);
     root.classList.toggle('urgent', phase === 'play' && !isWaiting && seconds <= URGENT);
     time.textContent = isWaiting ? 'Waiting for company' : clockFace(phase === 'ready' ? SECONDS : seconds);
@@ -109,17 +122,20 @@ export function mount(root, { players, cast, play }) {
       else if (e.type === 'ate') {
         const { seat } = players.find((p) => p.id === e.by);
         const row = rows[seat];
+        tray.ate(e.ids, seat);
         const turn = ++row.said;
         say(seat, e);
         replay(row.word, 'nb-pop');
         cast.mood(e.by, 'joy');
         cast.hop(e.by);
-        play('pluck', Math.min(14, 2 + e.points));
+        play('eat', e.points);
+        play('land', e.ids.length);
         later(JOY_MS, () => { if (row.said === turn && state.phase !== 'over') cast.mood(e.by, 'happy'); });
         later(WORD_MS, () => { if (row.said === turn && state.phase !== 'over') row.word.hidden = true; });
       }
     },
     close() {
+      tray?.close();
       clearInterval(clock);
       timers.forEach(clearTimeout);
     },
