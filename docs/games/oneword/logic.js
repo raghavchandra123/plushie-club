@@ -1,3 +1,4 @@
+import { nextLevel } from '../../shared/level.js';
 import { shuffle } from '../../shared/rng.js';
 import { WORDS } from './words.js';
 
@@ -28,7 +29,7 @@ export class Game {
     this.players = players;
     this.level = level;
     this.recent = recent;
-    this.limit = CLUES[Math.min(level, CLUES.length - 1)];
+    this.limit = CLUES[level];
     this.words = shuffle(WORDS.filter((word) => !recent.includes(word)), rng).slice(0, BOARD);
     this.maps = Object.fromEntries(players.map((id, seat) => [id, pairs.map((pair) => pair[seat])]));
     this.found = this.words.map(() => null);
@@ -144,7 +145,7 @@ export class Game {
     this.phase = 'over';
     this.over = true;
     this.result = { winners, title, note };
-    this.keepsake = { level: this.level + (winners.length ? 1 : 0), recent: [...this.words, ...this.recent].slice(0, REMEMBER) };
+    this.keepsake = { level: nextLevel(this.level, winners.length > 0, CLUES.length - 1), recent: [...this.words, ...this.recent].slice(0, REMEMBER) };
   }
 
   tick(now) {

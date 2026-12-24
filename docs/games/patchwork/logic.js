@@ -1,4 +1,5 @@
 import { CLOTH_COUNT } from '../../shared/fabric.js';
+import { nextLevel } from '../../shared/level.js';
 import { mulberry32 } from '../../shared/rng.js';
 import { isWord, makeBoard, makeQuilt, search, stockOf } from './board.js';
 import { COMMON, Lexicon, RARE } from './lexicon.js';
@@ -20,7 +21,8 @@ const HOLD_MS = {
 const FIRST_TARGET = 48;
 const STEP = 3;
 const LAST_TARGET = 63;
-export const targetFor = (level) => Math.min(FIRST_TARGET + STEP * level, LAST_TARGET);
+const TOP = (LAST_TARGET - FIRST_TARGET) / STEP;
+export const targetFor = (level) => FIRST_TARGET + STEP * Math.min(level, TOP);
 
 function begin({ players, first, rng, keepsake }) {
   const { size, letters } = makeBoard(shelf, mulberry32(Math.floor(rng() * 2 ** 32)));
@@ -66,7 +68,7 @@ export class Game {
     if (!this.over) return null;
     const { size, letters, pieces, best, level } = this.state;
     const cloths = letters.map((_, at) => pieces.find((piece) => piece.cells.includes(at))?.cloth ?? null);
-    return { size, letters, cloths, best: Math.max(best, this.points), level: this.won ? level + 1 : level };
+    return { size, letters, cloths, best: Math.max(best, this.points), level: nextLevel(level, this.won, TOP) };
   }
 
   get sewn() { return this.state.pieces.flatMap((piece) => piece.cells); }

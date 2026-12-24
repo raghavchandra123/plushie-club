@@ -460,14 +460,18 @@ const finish = (extra) => {
   return game;
 };
 
-test('the quilt is kept, with its best score and the next level', () => {
+test('the quilt is kept, with its best score, and the next target is higher after a win and lower after a loss', () => {
   const won = finish({ target: 20, level: 2, best: 30 });
   assert.equal(tally(now(won)).total, 16 + 4 + 4 + 9);
   assert.deepEqual(won.keepsake, { size: 4, letters: CARDS, cloths: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2], best: 33, level: 3 });
   assert.equal(won.result.note, 'New best: 33');
   const lost = finish({ target: 40, level: 2, best: 50 });
   assert.equal(lost.keepsake.best, 50);
-  assert.equal(lost.keepsake.level, 2, 'the target stays');
+  assert.equal(lost.keepsake.level, 1);
+  assert.equal(finish({ target: 40, level: 0 }).keepsake.level, 0, 'never below the first');
+  const top = finish({ target: 20, level: 5 }).keepsake.level;
+  assert.equal(targetFor(top), targetFor(99));
+  assert.ok(targetFor(top - 1) < targetFor(top), 'a loss at the top is felt at once');
   assert.equal(lost.result.note, '33, and you needed 40');
 });
 

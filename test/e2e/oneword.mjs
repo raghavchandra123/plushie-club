@@ -204,7 +204,7 @@ async function trap() {
   await shoot('2d-trap');
   check('and come up again', await until(async () => !(await has(tv, '.ow-dark')), 4000));
   now = await peek();
-  check('the game is lost, and the level stays', now.result.winners.length === 0 && now.result.title === 'A trap' && now.level === 1, now.result.note);
+  check('the game is lost, and the next one is a level easier', now.result.winners.length === 0 && now.result.title === 'A trap' && now.level === 0, now.result.note);
   const signs = (what, seat) => tv.$$eval(`.ow-${what}.seat${seat}`, (all) => all.map((n) => Number(n.closest('.ow-card').dataset.i)).join());
   for (const seat of [0, 1]) for (const what of ['own', 'trap']) {
     check(`the TV shows every ${what} of seat ${seat}`, await signs(what, seat) === now.maps[seat].flatMap((k, i) => (k === what ? [i] : [])).join());
@@ -259,7 +259,7 @@ async function last() {
   await shoot('3c-missed');
   check('both phones say whose map ruled it out', (await Promise.all(phones.map((page) => has(page, `${card(miss)}.missed .ow-missed.seat1`)))).every(Boolean));
   now = await peek();
-  check('one miss loses it', now.result.winners.length === 0 && now.result.title === 'So close' && now.level === 3, now.result.note);
+  check('one miss loses it', now.result.winners.length === 0 && now.result.title === 'So close' && now.level === 2, now.result.note);
   await phones[1].waitForSelector('.ending-buttons', { timeout: 8000 });
   await sleep(700);
   await shoot('3d-plaque');

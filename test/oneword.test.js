@@ -51,7 +51,7 @@ test('whoever is first gives the first clue', () => {
 });
 
 test('there are fewer clues at each level, down to six', () => {
-  assert.equal([0, 1, 2, 3, 4, 9].map((level) => make({ level }).publicState().limit).join(), '9,8,7,6,6,6');
+  assert.equal([0, 1, 2, 3].map((level) => make({ level }).publicState().limit).join(), '9,8,7,6');
   assert.equal(make({ keepsake: null }).publicState().limit, 9);
 });
 
@@ -163,7 +163,7 @@ test('a trap loses the game at once', () => {
   const word = game.words[trap];
   assert.deepEqual(game.result, { winners: [], title: 'A trap', note: `“${word[0].toUpperCase()}${word.slice(1)}”. Fourteen words short` });
   assert.equal(types(game), 'clue lift right lift trap');
-  assert.deepEqual(game.keepsake, { level: 2, recent: game.words });
+  assert.deepEqual(game.keepsake, { level: 1, recent: game.words }, 'one level down');
 });
 
 test('the guesser is judged by the giver\'s map, not their own', () => {
@@ -235,7 +235,7 @@ test('finding all fifteen wins, moves up a level, and says how many clues were l
       else right(game);
     }
     assert.deepEqual(game.result, { winners: [A, B], title: 'Cracked it', note });
-    assert.equal(game.keepsake.level, level + 1);
+    assert.equal(game.keepsake.level, Math.min(level + 1, 3), 'one level up, as far as there are levels');
     assert.equal(game.publicState().left, 0);
   }
 });
@@ -261,7 +261,7 @@ test('when the clues run out, anyone may pick, each by the other\'s map', () => 
     pick(game, open(game, other(who), 'own')[0], who);
   }
   assert.deepEqual(game.result, { winners: [A, B], title: 'Cracked it', note: 'With no clues left' });
-  assert.equal(game.keepsake.level, 4);
+  assert.equal(game.keepsake.level, 3);
 });
 
 test('any miss in the last chance loses', () => {
@@ -273,12 +273,13 @@ test('any miss in the last chance loses', () => {
   assert.equal(game.over, true);
   assert.equal(game.publicState().miss, miss);
   assert.deepEqual(game.result, { winners: [], title: 'So close', note: 'Fourteen words short' });
-  assert.equal(game.keepsake.level, 1);
+  assert.equal(game.keepsake.level, 0);
 
-  game = make({ level: 1 });
+  game = make({ level: 0 });
   spend(game);
   pick(game, open(game, B, 'trap')[0], A);
   assert.equal(game.result.title, 'A trap');
+  assert.equal(game.keepsake.level, 0, 'never below the first');
 });
 
 test('in the last chance nobody can pick for a player who has nothing left', () => {
