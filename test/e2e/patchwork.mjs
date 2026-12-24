@@ -1,21 +1,29 @@
-import { makeQuilt, nextStep, search } from '../../docs/games/patchwork/board.js';
-import { COMMON, Lexicon, RARE } from '../../docs/games/patchwork/lexicon.js';
-import { WORDS } from '../../docs/games/patchwork/words.js';
+import { makeBoard, makeQuilt, search, stockOf } from '../../docs/games/patchwork/board.js';
+import { Lexicon, RARE } from '../../docs/games/patchwork/lexicon.js';
+import { touch } from '../../docs/games/patchwork/score.js';
+import { RUDE, WORDS } from '../../docs/games/patchwork/words.js';
+import { mulberry32 } from '../../docs/shared/rng.js';
 import { check, sleep, start, until } from './kit.mjs';
 
 const lexicon = new Lexicon(WORDS);
+const shelf = { lexicon, rude: new Lexicon(RUDE), stock: stockOf(lexicon) };
 const { tv, inClub, pair, open, done } = await start();
 const phones = await pair();
+const pages = [tv, ...phones];
 const ids = await inClub(({ club }) => club.players.map((p) => p.id));
 
 const game = () => inClub(({ club }) => club.game.publicState());
-const cells = (state) => state.path.map((p) => p.at);
-const mine = (state) => phones[ids.indexOf(state.turn)];
-const other = (state) => phones[1 - ids.indexOf(state.turn)];
-const tapPatch = (page, at) => page.tap(`.pw-patch[data-at="${at}"]`);
+const seat = (state) => ids.indexOf(state.turn);
+const mine = (state) => phones[seat(state)];
+const other = (state) => phones[1 - seat(state)];
+const patch = (at) => `.pw-tile[data-at="${at}"]`;
 const spelled = (page) => page.$$eval('.pw-letter', (all) => all.map((n) => n.textContent).join(''));
-const everywhere = (word) => until(async () => (await Promise.all([tv, ...phones].map(spelled))).every((w) => w === word));
-const playing = () => until(async () => (await game()).phase === 'play', 6000);
+const everywhere = (word) => until(async () => (await Promise.all(pages.map(spelled))).every((w) => w === word));
+const countOn = (page, what) => page.$$eval(what, (all) => all.length);
+const onAll = async (what, n) => until(async () => (await Promise.all(pages.map((page) => countOn(page, what)))).every((k) => k === n));
+const total = () => tv.$eval('.pw-total', (n) => Number(n.textContent));
+const playing = () => until(async () => (await game()).phase === 'play', 8000);
+const everyoneBack = () => until(() => inClub(({ club }) => club.players.every((p) => p.online)), 15_000);
 const shots = async (name) => {
   await tv.shot(`patchwork-${name}-tv.png`);
   await phones[0].shot(`patchwork-${name}-seat0.png`);
@@ -29,197 +37,257 @@ async function ready(state) {
   return page;
 }
 
-async function add(at) {
+async function move(what) {
   const before = await game();
-  await tapPatch(await ready(before), at);
+  await what(await ready(before));
   if (!await until(async () => (await game()).moves > before.moves)) throw new Error('a tap never reached the TV');
 }
-
-// One sensible move, chosen the way the lamp would.
-async function step() {
-  const state = await game();
-  const next = nextStep(makeQuilt(state.size, state.letters), lexicon, cells(state), state.stitched);
-  if (next !== 'finish') return add(next);
-  await (await ready(state)).tap('.pw-finish-button');
-  await until(async () => (await game()).phase !== 'play');
-}
-
-async function playToTheEnd() {
-  for (let i = 0; i < 300; i++) {
-    const { phase } = await game();
-    if (phase === 'done') return true;
-    if (phase === 'play') await step();
-    else await sleep(100);
-  }
-  return false;
-}
-
-// A path that spells a word which could still become a longer one, so the tick has to be tapped.
-function earlyWord({ size, letters }) {
-  const quilt = makeQuilt(size, letters);
-  let found = null;
-  search(quilt, lexicon, COMMON, [], (path) => {
-    if (!search(quilt, lexicon, RARE, path, () => true)) return false;
-    found = [...path];
-    return true;
+const add = (at) => move((page) => page.tap(patch(at)));
+const choose = (cloth) => move((page) => page.tap(`.pw-swatch[data-cloth="${cloth}"]`));
+async function cut() {
+  await move(async (page) => {
+    await page.tap('.pw-scissors');
+    await page.tap('.pw-scissors');
   });
-  return found;
+}
+async function spell(cells) {
+  for (const at of cells) await add(at);
+}
+async function sew({ cells, cloth }) {
+  await spell(cells);
+  await choose(cloth);
+  await playing();
 }
 
-function deadPair({ size, letters }) {
+// Fixes the dice, so that the test knows the board and one perfect way to sew it: pairs of touching words, a cloth each.
+async function fixBoard(dice) {
+  await inClub(({ club }, value) => { club.rng = () => value; }, dice);
+  const board = makeBoard(shelf, mulberry32(Math.floor(dice * 2 ** 32)));
+  const pairs = (left) => {
+    if (!left.length) return [];
+    for (const one of left.slice(1)) {
+      const rest = touch(6, left[0], one) && pairs(left.filter((cells) => cells !== left[0] && cells !== one));
+      if (rest) return [[left[0], one], ...rest];
+    }
+    return null;
+  };
+  return { board, plan: pairs(board.words).map((two, cloth) => two.map((cells) => ({ cells, cloth }))) };
+}
+
+function deadPair({ size, letters, pieces }) {
   const quilt = makeQuilt(size, letters);
-  for (let a = 0; a < letters.length; a++) {
-    for (const b of quilt.near[a]) if (!search(quilt, lexicon, RARE, [a, b], () => true)) return [a, b];
-  }
+  const gone = pieces.flatMap((piece) => piece.cells);
+  const free = letters.map((_, at) => at).filter((at) => !gone.includes(at));
+  for (const a of free) for (const b of quilt.near[a]) if (free.includes(b) && !search(quilt, lexicon, RARE, [a, b], () => true, gone)) return [a, b];
   throw new Error('no dead pair on this board');
 }
 
-// ---- the first quilt ----
+// ---- a game that is won, with everything going wrong on the way ----
 
 await tv.mouse.click(8, 8);
 check('the sound is on, so that a wrong sound would be noticed', await until(() => tv.$eval('#sound', (b) => b.innerHTML.includes('M15.5 9'))));
+const { board, plan } = await fixBoard(0.31);
+const words = board.words.map((cells) => cells.map((at) => board.letters[at]).join(''));
+console.log('     the board hides', words.join(' '));
 await open(phones, 'patchwork');
 await sleep(600);
 let state = await game();
-check('the first quilt is 3 by 3', state.size === 3, state.letters.join(''));
-check('every patch can be tapped by the person who starts', await (await ready(state)).$$eval('.pw-patch.open', (all) => all.length) === 9);
-check('and none by the other', await other(state).$$eval('.pw-patch.open', (all) => all.length) === 0);
+check('the first quilt is 6 by 6', state.size === 6 && state.letters.join('') === board.letters.join(''));
+check('every patch can be tapped by the person who starts', await countOn(await ready(state), '.pw-tile.open') === 36);
+check('and none by the other', await countOn(other(state), '.pw-tile.open') === 0);
+check('three needles are worth nine points', await total() === 9);
 await shots('1-start');
 const fetched = (page) => page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name));
 check('only the TV downloads the dictionary', (await fetched(tv)).some((f) => f.endsWith('words.js')) && !(await fetched(phones[0])).some((f) => f.endsWith('words.js')));
 
-await tapPatch(other(state), 0);
+await other(state).tap(patch(0));
 await sleep(300);
 check('tapping out of turn does nothing', (await game()).path.length === 0);
 
-const early = earlyWord(state);
-const word = early.map((at) => state.letters[at]).join('');
-await tapPatch(mine(state), early[0]);
-check('a tap shows at once on the phone that made it', await spelled(mine(state)) === state.letters[early[0]]);
-await tapPatch(mine(state), early[1]);
-check('the letter arrives on all three screens', await everywhere(state.letters[early[0]]));
+const [[first, second], ...others] = plan;
+const letters = (cells) => cells.map((at) => state.letters[at]).join('');
+const starter = mine(state);
+await starter.tap(patch(first.cells[0]));
+check('a tap shows at once on the phone that made it', await spelled(starter) === state.letters[first.cells[0]]);
+await starter.tap(patch(first.cells[1]));
+check('the letter arrives on all three screens', await everywhere(state.letters[first.cells[0]]));
 check('a second quick tap does not add another letter', (await game()).path.length === 1);
-for (const at of early.slice(1, -1)) await add(at);
-check('there is no tick before there is a word', await phones[0].$eval('.pw-finish-button', (b) => b.disabled) && await phones[1].$eval('.pw-finish-button', (b) => b.disabled));
-await add(early.at(-1));
+await add(first.cells[1]);
 state = await game();
-check('the tick lights up once there is a word', state.finishable && await until(() => mine(state).$eval('.pw-finish-button', (b) => !b.disabled)), word);
+const page = await ready(state);
+check('only neighbours can be added now', await countOn(page, '.pw-tile.open') === board.near[first.cells[1]].filter((at) => at !== first.cells[0]).length);
+check('the cloths sleep until there is a word', await countOn(page, '.pw-swatch:not(:disabled)') === 0);
+await sleep(300);
+await shots('2-letters');
+await spell(first.cells.slice(2));
+state = await game();
+check('the cloths wake up once there is a word', state.finishable && await until(async () => await countOn(mine(state), '.pw-swatch:not(:disabled)') === 4), letters(first.cells));
+check('but not on the other phone', await countOn(other(state), '.pw-swatch:not(:disabled)') === 0);
 await sleep(500);
-await shots('2-tick');
-await mine(state).tap('.pw-finish-button');
-check('finishing early keeps the word', await until(async () => (await game()).phase === 'sewn'));
+await shots('3-word');
+await choose(first.cloth);
+check('one tap on a cloth sews the word', (await game()).phase === 'sewn');
 await sleep(500);
-await shots('3-sewn');
-check('its patches turn into cloth on every screen', await until(async () => (await Promise.all([tv, ...phones].map((p) => p.$$eval('.pw-patch.stitched', (all) => all.length)))).every((n) => n === early.length)));
+await tv.shot('patchwork-4-sewing-tv.png');
+check('its patches turn into cloth on every screen', await onAll('.pw-tile.sewn', first.cells.length));
+await sleep(900);
+await shots('4-sewn');
 await playing();
+check('the points count up', await total() === 9 + first.cells.length);
 check('and the partner starts the next word', (await game()).turn !== state.turn);
 
-check('the first quilt gets finished', await playToTheEnd());
-await sleep(300);
-for (const [i, ms] of [400, 500, 600, 700].entries()) {
-  await sleep(ms);
-  await tv.shot(`patchwork-4-finale-${i}.png`);
-}
-check('stars land on the TV', await until(async () => Boolean(await tv.$('.ending .stars'))));
-check('both phones offer another go', await until(async () => await phones[0].$('.ending-buttons') && await phones[1].$('.ending-buttons')));
-await sleep(1500);
-await shots('5-end');
-await tv.reload();
-check('a TV that reloads after the end still shows the quilt on the bed', await until(async () => Boolean(await tv.$('.pw-table.done.still .pw-quilt')), 12_000));
-await sleep(800);
-await tv.shot('patchwork-6-end-reloaded.png');
-await until(() => inClub(({ club }) => club.players.every((p) => p.online)), 15_000);
-
-// ---- a 4 by 4 with everything going wrong ----
-
-await phones[0].tap('.ending-buttons .sew-button');
-for (const page of [tv, ...phones]) await page.waitForSelector('.pw-patch[data-at="15"]', { timeout: 8000 });
-await sleep(400);
-state = await game();
-check('the second quilt is 4 by 4', state.size === 4, state.letters.join(''));
-
-const dead = deadPair(state);
-await add(dead[0]);
-await add(dead[1]);
-check('letters that lead nowhere tangle', (await game()).phase === 'tangled', dead.map((at) => state.letters[at]).join(''));
-check('a knot shows on every screen', await until(async () => (await Promise.all([tv, ...phones].map((p) => p.$('.pw-tangled')))).every(Boolean)));
-await sleep(300);
-await shots('7-tangled');
+const dead = deadPair(await game());
+await spell(dead);
+check('letters that lead nowhere snap the thread', (await game()).phase === 'snapped', letters(dead));
+await sleep(700);
+await shots('5-snapped');
 await playing();
-check('the word falls apart', await everywhere(''));
+check('a needle breaks', await countOn(tv, '.pw-needle.broken') === 1 && await total() === 6 + first.cells.length);
+check('and the word falls apart', await everywhere(''));
 
-await step();
-await step();
+await spell(second.cells.slice(0, 2));
 state = await game();
-await (await ready(state)).tap('.pw-cut-button');
-check('the scissors cut the thread', await until(async () => (await game()).phase === 'cut'));
-await sleep(400);
-await shots('8-cut');
-await playing();
-check('two threads are used up', await until(async () => await tv.$$eval('.pw-spool.used', (all) => all.length) === 2));
-
-state = await game();
-await (await ready(state)).tap('.pw-lamp-button');
-check('the lamp lights one patch', await until(async () => await mine(state).$$eval('.pw-patch.lit', (all) => all.length) === 1));
-check('only for the person who asked', !await other(state).$('.pw-patch.lit') && !await tv.$('.pw-patch.lit'));
+const cutter = await ready(state);
+await cutter.tap('.pw-scissors');
 await sleep(300);
-await shots('9-lamp');
-await mine(state).tap('.pw-patch.lit');
-check('and following it adds the letter', await until(async () => (await game()).path.length === 1));
-await step();
-
-state = await game();
-const soFar = cells(state).map((at) => state.letters[at]).join('');
-await mine(state).reload();
-check('a phone that reloads in the middle of a word sees it again', await until(async () => await spelled(mine(state)).catch(() => '') === soFar, 12_000), soFar);
-check('and can carry on', await until(async () => await mine(state).$$eval('.pw-patch.open', (all) => all.length) > 0));
-await sleep(500);
-await shots('10-phone-reloaded');
-await step();
-
-const before = await game();
-await tv.reload();
-check('the TV reloads in the middle of a word', await until(async () => Boolean(await tv.$('.pw-quilt').catch(() => null)), 12_000));
-await until(() => inClub(({ club }) => club.players.every((p) => p.online)), 15_000);
-const after = await game();
-check('with the same letters, cloth and turn', cells(after).join() === cells(before).join() && after.turn === before.turn && after.stitched.join() === before.stitched.join() && after.threads.length === before.threads.length);
+check('the scissors ask first', (await game()).phase === 'play' && Boolean(await cutter.$('.pw-scissors.armed')));
+await shots('6-scissors');
+await cutter.tap('.pw-word');
+check('tapping elsewhere puts them away', !await cutter.$('.pw-scissors.armed'));
+await cut();
+check('two taps cut the thread', (await game()).phase === 'cut');
 await sleep(600);
-await shots('11-tv-reloaded');
+await shots('7-cut');
+await playing();
+check('that costs a needle too', await countOn(tv, '.pw-needle.broken') === 2);
 
-check('the second quilt gets finished', await playToTheEnd());
+await spell(second.cells);
 state = await game();
-check('mishaps cost threads', state.threads.filter((t) => t.kind !== 'sewn').length === 2, `${state.threads.length} threads, limits ${state.limits}`);
-check('stars land on the TV again', await until(async () => Boolean(await tv.$('.ending .stars')), 8000));
+check('the cloth that would join says so', await until(async () => await mine(state).$$eval('.pw-swatch.joining', (all) => all.map((n) => n.dataset.cloth).join()) === String(second.cloth)));
+await sleep(400);
+await shots('8-joining');
+const before = await total();
+await choose(second.cloth);
+check('two pieces of a cloth that touch count double', await until(async () => await total() === before + first.cells.length + 2 * second.cells.length), `${before} to ${await total()}`);
+check('and are one shape', await onAll('.pw-shape', 1) && await onAll('.pw-shape.joined', 1));
+await sleep(700);
+await tv.shot('patchwork-9-joined-a-tv.png');
+await sleep(900);
+await shots('9-joined');
+await playing();
+
+const third = others[0][0];
+await spell(third.cells.slice(0, 2));
+state = await game();
+await mine(state).reload();
+const soFar = letters(third.cells.slice(0, 2));
+check('a phone that reloads in the middle of a word sees it again', await until(async () => await spelled(mine(state)).catch(() => '') === soFar, 12_000), soFar);
+await add(third.cells[2]);
+const kept = await game();
+await tv.reload();
+check('the TV reloads in the middle of a word', await until(async () => await spelled(tv).catch(() => '') === letters(third.cells.slice(0, 3)), 12_000));
+await everyoneBack();
+check('with the same quilt, needles and turn', JSON.stringify(await game()) === JSON.stringify(kept));
+await tv.mouse.click(8, 8);
+await spell(third.cells.slice(3));
+await choose(third.cloth);
+await tv.reload();
+await everyoneBack();
+check('the TV reloads while a word is being sewn', await playing() && (await game()).pieces.length === 3);
+await tv.mouse.click(8, 8);
+await sleep(600);
+await shots('10-reloaded');
+
+const rest = others.flat().slice(1);
+for (const piece of rest.slice(0, -1)) await sew(piece);
+await sleep(400);
+await shots('11-nearly');
+await spell(rest.at(-1).cells);
+await choose(rest.at(-1).cloth);
+check('the eighth word ends the game', await until(async () => (await game()).phase === 'done', 8000));
+for (let i = 0; i < 6; i++) {
+  await tv.shot(`patchwork-12-hanging-${i}-tv.png`);
+  await sleep(180);
+}
+check('every patch is sewn, and all four cloths are joined', await onAll('.pw-shape.joined', 4));
+check('with one needle left that makes 75', await total() === 75);
+check('the TV says that it is won', await until(async () => await tv.$('.ending') && await tv.$eval('.ending', (n) => n.textContent.includes('Sewn up')), 8000));
+check('both phones offer another go', await until(async () => await phones[0].$('.ending-buttons') && await phones[1].$('.ending-buttons'), 8000));
+await sleep(1200);
+await shots('13-won');
+await tv.reload();
+check('a TV that reloads after the end still shows the framed quilt', await until(async () => Boolean(await tv.$('.pw-table.done .pw-shape.joined')), 12_000));
+await everyoneBack();
+await sleep(3200);
+await tv.shot('patchwork-14-won-reloaded-tv.png');
+
+// ---- a game that is lost by its needles ----
+
+const { plan: next } = await fixBoard(0.77);
+await phones[0].tap('.ending-buttons .chip');
+check('another game starts with a higher target', await until(async () => await tv.$eval('.pw-target', (n) => n.textContent).catch(() => '') === '51', 8000));
+await sleep(500);
+await sew(next[0][0]);
+await sew(next[1][0]);
+await sew(next[0][1]);
+for (let i = 0; i < 2; i++) {
+  await spell(next[2][0].cells.slice(0, 2));
+  await cut();
+  await playing();
+}
+await spell(deadPair(await game()));
+check('the third needle breaks', (await game()).phase === 'snapped' && (await game()).needles === 0);
+await sleep(600);
+await shots('15-last-needle');
+check('and that is the end', await until(async () => (await game()).phase === 'done', 8000));
+check('the TV says that it is lost', await until(async () => await tv.$('.ending') && await tv.$eval('.ending', (n) => n.textContent.includes('Frayed')), 8000));
 await phones[1].waitForSelector('.ending-buttons', { timeout: 8000 });
-await sleep(800);
+await sleep(1200);
+await shots('16-lost');
+
+// ---- what is left in the lounge ----
+
+await phones[1].tap('.ending-buttons .chip.quiet');
+await tv.waitForSelector('.framed-quilt', { timeout: 8000 });
+check('the last quilt hangs in the lounge, bare patches and all', await tv.$$eval('.framed-quilt i', (all) => all.length === 36 && all.some((n) => n.style.background) && all.some((n) => !n.style.background)));
+check('and the best score stays in the book', await tv.$eval('.game-card small', (n) => n.textContent) === 'Best 75');
+await sleep(700);
+await tv.shot('patchwork-17-lounge-tv.png');
 
 // ---- sizes ----
 
-await phones[1].tap('.ending-buttons .sew-button.quiet');
-await tv.waitForSelector('.bed-patches', { timeout: 8000 });
-check('the finished quilt lies on the bed', await tv.$$eval('.bed-patches b', (all) => all.length) > 0);
-await inClub(({ club }) => { club.rounds.patchwork = 3; });
+const { plan: last } = await fixBoard(0.52);
 await phones[0].waitForSelector('.cards');
 await open(phones, 'patchwork');
-await step();
-await step();
-await step();
+await sew(last[0][0]);
+await sew(last[1][0]);
+await spell(last[0][1].cells);
+const boxes = (where, what) => where.evaluate((names) => names.flatMap((name) => [...document.querySelectorAll(name)].map((n) => {
+  const { left, right, top, bottom } = n.getBoundingClientRect();
+  return { name, left, right, top, bottom };
+})).filter((r) => r.right > r.left), what);
+const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+const clashes = (list) => list.flatMap((a, i) => list.slice(i + 1).filter((b) => !apart(a, b)).map((b) => `${a.name} on ${b.name}`));
+
 for (const [width, height] of [[390, 664], [360, 560], [430, 800]]) {
-  for (const page of phones) await page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  await sleep(400);
-  for (const page of phones) {
-    const box = await page.evaluate(() => {
-      const all = [...document.querySelectorAll('.pw-patch, .pw-tools button, .pw-letter, .pw-slot')].map((n) => n.getBoundingClientRect());
-      return { smallest: Math.min(...[...document.querySelectorAll('.pw-patch')].map((n) => n.offsetWidth)), inside: all.every((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight + 90) };
-    });
-    check(`5 by 5 fits a ${width}x${height} phone, with patches big enough to hit`, box.inside && box.smallest >= 48, `${box.smallest}px`);
+  for (const phone of phones) await phone.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await sleep(500);
+  for (const phone of phones) {
+    const list = await boxes(phone, ['.pw-banner', '.pw-word', '.pw-scissors', '.pw-quilt', '.pw-swatch', '.pw-swatch .pw-twice']);
+    const outside = list.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > height).map((r) => r.name);
+    const hits = clashes(list.filter((r) => r.name !== '.pw-swatch .pw-twice'));
+    const smallest = Math.min(...(await boxes(phone, ['.pw-tile'])).map((r) => r.right - r.left));
+    check(`everything fits a ${width}x${height} phone, with patches big enough to hit`, !outside.length && !hits.length && smallest >= 48, [`${smallest.toFixed(0)}px`, ...outside, ...hits].join(', '));
   }
-  await phones[0].shot(`patchwork-12-${width}-seat0.png`);
-  await phones[1].shot(`patchwork-12-${width}-seat1.png`);
+  await phones[0].shot(`patchwork-18-${width}-seat0.png`);
+  await phones[1].shot(`patchwork-18-${width}-seat1.png`);
 }
-for (const [width, height] of [[1920, 1080], [1280, 720], [1024, 768]]) {
+for (const [width, height] of [[1920, 1080], [1024, 768], [1280, 720]]) {
   await tv.setViewport({ width, height });
-  await sleep(300);
-  await tv.shot(`patchwork-12-${width}-tv.png`);
+  await sleep(400);
+  const list = await boxes(tv, ['.pw-rows', '.pw-word', '.pw-frame', '.pw-tape', '.pw-card', '.pw-needles', '.cast', '#corner']);
+  const outside = list.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > height + 1).map((r) => r.name);
+  check(`nothing is cut off or overlaps on a ${width}x${height} TV`, !outside.length && !clashes(list).length, [...outside, ...clashes(list)].join(', '));
+  await tv.shot(`patchwork-18-${width}-tv.png`);
 }
 await done();
