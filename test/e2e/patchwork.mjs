@@ -152,7 +152,7 @@ await cutter.tap('.pw-scissors');
 await sleep(300);
 check('the scissors ask first', (await game()).phase === 'play' && Boolean(await cutter.$('.pw-scissors.armed')));
 await shots('6-scissors');
-await cutter.tap('.pw-word');
+await cutter.tap('.pw-tile:not(.open)');
 check('tapping elsewhere puts them away', !await cutter.$('.pw-scissors.armed'));
 await cut();
 check('two taps cut the thread', (await game()).phase === 'cut');
@@ -172,6 +172,8 @@ check('two pieces of a cloth that touch count double', await until(async () => a
 check('and are one shape', await onAll('.pw-shape', 1) && await onAll('.pw-shape.joined', 1));
 await sleep(700);
 await tv.shot('patchwork-9-joined-a-tv.png');
+check('the points jump when a cloth joins', await until(() => tv.$eval('.pw-total', (n) => n.getAnimations().some((a) => a.animationName === 'pw-bump'))));
+await tv.shot('patchwork-9-joined-b-tv.png');
 await sleep(900);
 await shots('9-joined');
 await playing();
