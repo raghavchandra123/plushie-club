@@ -1,0 +1,153 @@
+/* The word cards, on the TV and on the phones */
+.game-oneword { --claret: radial-gradient(ellipse 62% 70% at 50% 42%, #ffffff14, transparent 45%, #1f060dcc), var(--nap), #64192a; --gold: linear-gradient(168deg, #fbeabb, #e2bb67 55%, #c79a45); }
+.ow-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-content: center; }
+.ow-card { display: grid; place-items: center; min-width: 0; padding: 0; transition: transform .25s cubic-bezier(.3, 1.4, .5, 1), opacity .3s, box-shadow .2s; }
+.ow-card b { font-weight: 740; line-height: 1; letter-spacing: .015em; text-transform: uppercase; white-space: nowrap; }
+.ow-sign { position: absolute; display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: var(--thread); box-shadow: 0 0 0 .1em var(--ivory), 0 .15em .4em #04100c99; z-index: 1; }
+.ow-sign.ow-missed::after { content: ''; position: absolute; left: -4%; right: -4%; top: 50%; height: 12%; margin-top: -6%; border-radius: 1em; background: var(--ink); box-shadow: 0 0 0 .08em var(--ivory); transform: rotate(-45deg); }
+.ow-sign.ow-trap, .ow-sign.ow-sprung { background: #17151a; color: #f1e8d2; }
+.ow-card.sprung { grid-template-rows: auto auto; align-content: center; gap: .3rem; color: #f1e8d2; background: linear-gradient(170deg, #35313a, #17151a 60%); }
+.ow-card.sprung b { order: 1; }
+.ow-sign.ow-sprung { position: static; width: auto; background: none; box-shadow: none; }
+.ow-head { flex: none; display: block; border-radius: 50%; background: var(--thread); }
+.ow-count { flex: none; display: grid; place-items: center; width: 1.25em; height: 1.55em; border-radius: .16em; font-family: Yeseva, serif; line-height: 1; color: var(--ink); background: linear-gradient(170deg, #fffaf0, var(--ivory) 60%, #ebe0c4); box-shadow: inset 0 0 0 .05em var(--ivory), inset 0 0 0 .09em var(--brass), 0 .1em .3em #04100c80; }
+.ow-stakes { display: flex; align-items: center; justify-content: center; gap: 1em; }
+.ow-stakes span { display: flex; gap: .24em; }
+.ow-tally { font-size: .62em; }
+.ow-tally i { width: 1em; height: 1.4em; border-radius: .16em; box-shadow: inset 0 0 0 .1em #f5eedc66; }
+.ow-tally i.got { background: var(--gold); box-shadow: 0 .1em .2em #04100c80; }
+.ow-chips i { width: 1em; height: 1em; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #ffffff40, transparent 45%), radial-gradient(circle, var(--leather-light) 0 50%, #0000004d 51% 55%, transparent 56%), repeating-conic-gradient(from -12deg, var(--ivory) 0 24deg, var(--leather) 24deg 60deg); box-shadow: 0 .09em 0 var(--leather-deep), 0 .2em .3em #04100c80; }
+.ow-chips i.spent { background: none; box-shadow: inset 0 0 0 .07em #f5eedc4d; }
+.ow-pips { display: flex; flex-wrap: wrap; gap: .24em; }
+.ow-pips i { width: .74em; height: .74em; border-radius: 50%; box-shadow: inset 0 0 0 .11em var(--deep); }
+.ow-pips i.got { background: var(--thread); box-shadow: inset 0 0 0 .11em var(--deep); }
+.ow-pips i.extra { border-radius: .1em; transform: rotate(45deg) scale(.8); }
+
+.ow-turned { animation: ow-turned .5s cubic-bezier(.2, 1.1, .4, 1); }
+.ow-shaken { animation: ow-shaken .55s ease-in-out; }
+.ow-nudge { animation: ow-nudge .3s ease-in-out; }
+@keyframes ow-turned { from { transform: perspective(40rem) rotateX(-96deg) scale(1.1); } }
+@keyframes ow-shaken { 0%, 100% { translate: 0; } 15%, 55% { translate: -.4rem; } 35%, 75% { translate: .4rem; } }
+@keyframes ow-nudge { 0%, 100% { translate: 0; } 30% { translate: 0 -.25rem; } 70% { translate: 0 .1rem; } }
+@keyframes ow-in { from { opacity: 0; transform: scale(.5); } }
+
+/* The TV: a card table, with its lines printed on the baize. In the last chance the room turns claret. */
+.ow-table { position: absolute; inset: 0; }
+.ow-table::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 62% 70% at 50% 45%, transparent 30%, #071a13b8); }
+.ow-table::after { content: ''; position: absolute; inset: 0; opacity: 0; background: var(--claret); transition: opacity 1s; }
+.ow-last .ow-table::after { opacity: 1; }
+
+.tv .ow-top { position: absolute; top: .9rem; left: 15rem; right: 15rem; height: 5.2rem; display: flex; align-items: center; justify-content: center; gap: 1rem; transition: opacity .4s; }
+.tv .ow-top b { font-size: 4.7rem; line-height: 1.15; filter: drop-shadow(0 .12rem .1rem #04100cb0); }
+.tv .ow-top b.long { font-size: 3.6rem; }
+.tv .ow-top .ow-head { width: 4rem; }
+.tv .ow-top .ow-count { font-size: 2.8rem; margin-left: .3rem; }
+.ow-whose { font-size: 2.6rem; color: #f5eedcd0; }
+.tv .ow-said { animation: ow-in .45s cubic-bezier(.3, 1.4, .5, 1); }
+
+.tv .ow-stakes { position: absolute; top: 6.2rem; left: 0; right: 0; font-size: 1.7rem; transition: opacity .4s; }
+.ow-paid { animation: ow-paid .5s ease-in; }
+@keyframes ow-paid { from { background: var(--leather-light); transform: translateY(-1.4rem) scale(1.3); } }
+
+.tv .ow-board { position: absolute; top: 8.9rem; bottom: 1.3rem; left: 15rem; right: 15rem; grid-template-rows: repeat(5, minmax(0, 8.4rem)); gap: .7rem; }
+.tv .ow-card { font-size: 1rem; }
+.tv .ow-card b { font-size: calc(2.1rem * var(--fit)); }
+.tv .ow-sign { width: 2.3rem; bottom: -.35rem; }
+.tv .ow-sign.seat0 { left: -.35rem; }
+.tv .ow-sign.seat1 { right: -.35rem; }
+.tv .ow-held { bottom: auto; top: -.9rem; width: 2.7rem; }
+.tv .ow-card.held { z-index: 2; transform: translateY(-.45rem) scale(1.05); box-shadow: 0 0 0 .22rem var(--thread), 0 1.1rem 1.4rem #04100cb0; }
+.tv .ow-card.dead { opacity: .5; }
+.tv .ow-card.missed { opacity: 1; background: linear-gradient(170deg, #b9b3a6, #8f897f); box-shadow: 0 0 0 .22rem var(--leather-light), 0 .5rem 1rem #04100cb0; }
+.tv .ow-card.found { grid-template-rows: auto auto; align-content: center; gap: .3rem; background: var(--gold); box-shadow: 0 .14rem 0 var(--brass-deep), 0 .4rem .8rem #04100c80; }
+.tv .ow-card.found::after { border-color: var(--brass-deep); }
+.tv .ow-card.found b { font-size: calc(1.55rem * var(--fit)); order: 1; }
+.tv .ow-found { position: static; width: 3rem; }
+.tv .ow-card.sprung { z-index: 7; align-content: start; gap: .2rem; padding-top: .75rem; box-shadow: 0 0 0 .14rem #000, 0 .6rem 1.4rem #000c; }
+.tv .ow-card.sprung b { font-size: calc(1.6rem * var(--fit)); }
+.tv .ow-sprung { font-size: 2.2rem; }
+.tv .ow-trap { font-size: 1.6rem; }
+
+.ow-list { position: absolute; bottom: 16.4rem; width: 12.7rem; padding: .75rem 1rem; }
+.ow-list.seat0 { left: 1.15rem; }
+.ow-list.seat1 { right: 1.15rem; }
+.ow-list > div { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2.05rem; }
+.ow-list > div + div { border-top: 1px solid var(--ivory-shade); }
+.ow-list b { font-size: 1.3rem; font-weight: 700; font-stretch: 80%; line-height: 1; text-transform: uppercase; opacity: .72; }
+.ow-list b.long { font-stretch: 62%; font-size: 1.15rem; }
+.ow-list .now b { opacity: 1; }
+.ow-list .ow-pips { max-width: 4.7rem; justify-content: flex-end; }
+
+.ow-over .ow-top, .ow-over .ow-stakes { opacity: 0; transition-delay: 2s; }
+.tv .ow-over .ow-board { top: 11.2rem; transition: top .6s 2s cubic-bezier(.4, 0, .3, 1); }
+.tv .ow-over .ow-card.found b { font-size: calc(1.9rem * var(--fit)); }
+.ow-last .ow-card.missed { box-shadow: 0 0 0 .22rem var(--ivory), 0 .5rem 1rem #04100cb0; }
+.tv .ow-won .ow-card.found::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(105deg, transparent 42%, #fffc 50%, transparent 58%) 150% 0/300% 100% no-repeat; animation: ow-gleam 1s calc(.5s + var(--wave) * .13s) ease-in-out both; }
+@keyframes ow-gleam { to { background-position: -50% 0; } }
+
+/* The trap: every light goes out but one */
+.tv .game-oneword::after { content: ''; position: absolute; inset: 0; z-index: 6; opacity: 0; pointer-events: none; background: radial-gradient(circle at var(--x) var(--y), #0005 5rem, #000000f5 17rem); transition: opacity .7s; }
+.tv .game-oneword.ow-dark::after { opacity: 1; transition-duration: .12s; }
+.ow-dark .ow-card.sprung { animation: ow-sprung 1.1s cubic-bezier(.2, 1, .3, 1) forwards; }
+.ow-dark .ow-card:not(.sprung) .ow-sign, .ow-dark .ow-sign.ow-trap, .ow-dark .sprung .ow-own { opacity: 0; }
+.ow-sign { transition: opacity .5s; }
+@keyframes ow-sprung { 0% { transform: perspective(40rem) rotateX(-180deg) scale(1); } 100% { transform: perspective(40rem) scale(1.45); } }
+
+/* The phones */
+.ow-phone::before { content: ''; position: fixed; inset: 0; z-index: -1; opacity: 0; background: var(--claret); transition: opacity 1s; }
+.ow-phone[data-role='last']::before, .ow-phone[data-role='rely']::before { opacity: 1; }
+.ow-phone { position: absolute; inset: 0; display: flex; flex-direction: column; gap: .5rem; padding: 0 .7rem .7rem; }
+.phone .ow-top { flex: none; display: grid; align-content: center; justify-items: center; gap: .3rem; min-height: 4.7rem; }
+.phone [data-role='give'] .ow-top { min-height: 0; }
+.phone .ow-top p { font-size: 1.2rem; line-height: 1.3; color: #f5eedce0; }
+.phone .ow-top b { font-size: 2.3rem; line-height: 1.1; }
+.phone .ow-top b.long { font-size: 1.8rem; }
+.ow-clue { display: flex; align-items: center; gap: .6rem; }
+.ow-clue .ow-head { width: 2.4rem; }
+.ow-clue .ow-count { font-size: 1.5rem; }
+.phone .ow-board { flex: 1; min-height: 0; grid-template-rows: repeat(5, minmax(0, 5rem)); gap: .4rem; }
+.phone .ow-card { font-size: .55rem; }
+.phone .ow-card b { font-size: calc(1.06rem * var(--fit)); }
+.phone .ow-card::after { display: none; }
+.phone .ow-sign { width: 1.6rem; top: -.3rem; right: -.2rem; }
+
+.phone .ow-card.blank { color: #f5eedcd9; background: #3a6d59; box-shadow: 0 .1rem 0 #1a4334, 0 .2rem .4rem #04100c66; }
+.phone .ow-card.own { background: var(--gold); box-shadow: 0 .14rem 0 var(--brass-deep), 0 .3rem .6rem #04100c80; }
+.phone .ow-card.own::before { content: ''; position: absolute; top: .55rem; width: .5rem; height: .5rem; background: var(--ink); transform: rotate(45deg); }
+.phone .ow-card.trap { color: #f1e8d2; background: linear-gradient(170deg, #35313a, #17151a 60%); box-shadow: 0 .14rem 0 #000, 0 .3rem .6rem #04100c80; }
+.phone .ow-trap, .phone .ow-tick { top: .3rem; right: auto; width: auto; font-size: 1.05rem; background: none; box-shadow: none; }
+.phone .ow-card.found { color: #d9ae55b3; background: none; box-shadow: inset 0 0 0 1.5px #d9ae5540; }
+.phone .ow-card.dead { opacity: .42; }
+.phone .ow-card.linked { transform: translateY(-.25rem); box-shadow: 0 0 0 .2rem var(--ivory), 0 .8rem .8rem #04100cb0; }
+.phone .ow-card.held { z-index: 2; opacity: 1; transform: translateY(-.35rem) scale(1.07); box-shadow: 0 0 0 .22rem var(--thread), 0 .9rem 1rem #04100cb0; }
+.phone .ow-card.asked { transform: scale(.97); }
+.phone .ow-card.missed { opacity: 1; color: var(--ink); background: linear-gradient(170deg, #b9b3a6, #8f897f); box-shadow: 0 0 0 .2rem var(--leather-light); }
+.phone .ow-card.sprung { z-index: 2; transform: scale(1.2); }
+.phone .ow-sprung { font-size: 1.8rem; }
+
+.ow-compose { display: flex; align-items: center; gap: .7rem; }
+.ow-compose .chip { flex: none; width: 3.5rem; height: 3.5rem; font-size: 1.7rem; }
+.ow-compose .chip.unready { opacity: .4; }
+.ow-slate { flex: 1; min-width: 0; height: 3.1rem; display: flex; align-items: center; padding: 0 .45rem 0 .9rem; border-radius: .5rem; background: #0a1914b0; box-shadow: inset 0 0 0 1.5px var(--brass-deep); }
+.ow-slate span:first-child { font-family: Yeseva, serif; font-size: 1.8rem; color: var(--brass-light); white-space: nowrap; }
+.ow-slate span.long { font-size: 1.35rem; }
+.ow-slate > i { width: 2px; height: 1.7rem; margin-left: .15rem; background: var(--brass-light); animation: ow-caret 1.1s steps(1) infinite; }
+.ow-slate .ow-count { margin-left: auto; font-size: 1.5rem; }
+.ow-slate.none .ow-count { color: transparent; background: none; box-shadow: none; border: 1.5px dashed #d9ae5599; }
+@keyframes ow-caret { 50% { opacity: 0; } }
+.ow-foot { flex: none; display: grid; align-content: center; gap: .55rem; min-height: 5.4rem; }
+.phone .ow-stakes { flex-direction: column; gap: .8rem; font-size: 1.6rem; }
+.ow-keys { display: grid; gap: .32rem; }
+.ow-keys > div { display: flex; justify-content: center; gap: .28rem; }
+.ow-keys button { flex: 0 0 calc((100% - 9 * .28rem) / 10); height: 3rem; border-radius: .35rem; font-size: 1.35rem; font-weight: 600; text-transform: uppercase; background: #f5eedc1f; box-shadow: inset 0 1px 0 #ffffff1f, 0 .1rem 0 #04100c99; }
+.ow-keys button:active { background: var(--brass); color: var(--ink); }
+.ow-keys .wide { flex: 0 0 calc((100% - 9 * .28rem) / 10 * 1.5 + .28rem); display: grid; place-items: center; }
+.ow-phone.sent .ow-foot { opacity: .5; }
+
+.ow-actions { display: grid; grid-template-columns: repeat(3, 1fr); place-items: center; padding-top: .2rem; }
+.ow-actions > :first-child { justify-self: start; margin-left: .6rem; }
+.ow-actions > :last-child { justify-self: end; margin-right: .6rem; }
+.ow-actions .chip { width: 5rem; height: 5rem; }
+.ow-actions .chip b { font-size: 1.15rem; font-weight: 700; }
+.ow-eye { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%; font-size: 2rem; background: #0a1914b0; box-shadow: inset 0 0 0 1.5px var(--brass-deep); touch-action: none; }
+.ow-eye:active { color: var(--ink); background: var(--metal); }
