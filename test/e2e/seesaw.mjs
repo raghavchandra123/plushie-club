@@ -1,8 +1,11 @@
+import { chipsFor } from '../../docs/games/seesaw/cues.js';
 import { tiltFor } from '../../docs/games/seesaw/physics.js';
 import { check, sleep, start, until } from './kit.mjs';
 
-const { tv, inClub, pair, open, done } = await start();
-const phones = await pair();
+const { tv, inClub, party, open, done } = await start();
+const part = process.argv[2] ?? 'match';
+const COMPANY = { group: ['henry', 'peter', 'kenny'], three: ['henry', 'dino', 'kenny'], four: ['henry', 'dino', 'kenny', 'peter'], five: ['dino', 'henry', 'pugly', 'peter', 'brock'], eight: ['henry', 'dino', 'kenny', 'peter', 'pugly', 'brock', 'jasper', 'jeffrey'] };
+const phones = await party(...COMPANY[part] ?? ['henry', 'peter']);
 const [LEFT, RIGHT] = [0, 1];
 
 const saved = () => inClub(({ club }) => club.game.save());
@@ -20,8 +23,7 @@ const reload = async (page) => {
 };
 async function shots(name) {
   await tv.shot(`seesaw-${name}-tv.png`);
-  await phones[0].shot(`seesaw-${name}-seat0.png`);
-  await phones[1].shot(`seesaw-${name}-seat1.png`);
+  for (const [seat, page] of phones.entries()) if (seat < 3) await page.shot(`seesaw-${name}-seat${seat}.png`);
 }
 
 const signed = (s, kg) => (s === RIGHT ? kg : -kg);
@@ -71,14 +73,20 @@ function wayToDraw(game) {
   return search(game.hands, game.turn, 0);
 }
 
-// Each part starts from the menu and stands alone, so they can run side by side: node test/e2e/seesaw.mjs match
-const PARTS = { match, reloads, draw, sizes };
-for (const name of process.argv[2] ? [process.argv[2]] : Object.keys(PARTS)) {
-  await inClub(({ club }) => { club.home(); });
-  await phones[0].waitForSelector('.cards');
-  await PARTS[name]();
-}
-await done();
+// ---- what is where on a page ----
+
+const boxes = (page, what) => page.evaluate((names) => names.flatMap((name) => [...document.querySelectorAll(name)].map((n) => {
+  const { left, right, top, bottom } = n.getBoundingClientRect();
+  return { name: `${name} ${n.textContent.slice(0, 14)}`, left, right, top, bottom };
+})).filter((r) => r.right > r.left), what);
+const outside = (list, width, height) => list.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > height + 1).map((r) => r.name);
+const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+const clash = (these, those) => these.flatMap((a) => those.filter((b) => !apart(a, b)).map((b) => `${a.name} on ${b.name}`));
+const clashes = (list) => list.flatMap((a, i) => clash([a], list.slice(i + 1)));
+const spills = (page, what) => page.$$eval(what, (all) => all.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+const TVS = [[1920, 1080], [1024, 768], [1280, 720]];
+const PHONES = [[390, 664], [360, 560], [430, 800]];
+const resize = (page, [width, height]) => page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 
 // Safe moves, a crash on each side, and a match that is won 3 to 1.
 async function match() {
@@ -133,12 +141,12 @@ async function match() {
     await sleep(ms);
     await tv.shot(`seesaw-5-crashing-${ms}-tv.png`);
   }
-  check('too much on the left loses the round', await phaseIs('crash') && JSON.stringify((await state()).wins) === '[0,1]', lost.name);
+  check('too much on the left loses the round', await phaseIs('crash') && JSON.stringify((await state()).chips) === '[2,3]', lost.name);
   game = await state();
   const told = `${game.crash.name}${game.crash.weight.replace(' ', '')}${game.crash.over} over`;
   check('all screens tell what it weighed, and by how much it was over', await until(async () => (await Promise.all([text(tv, '.ss-verdict'), text(henry, '.ss-told'), text(peter, '.ss-told')])).every((t) => t === told)), told);
-  check('and who won', await text(tv, '.ss-cue') === 'Peter takes the round' && await text(peter, '.ss-say') === 'You take the round');
-  check('a chip is added', await count(tv, '.ss-seat1 .ss-won.in') === 1 && await count(henry, '.ss-chips.seat1 .in') === 1);
+  check('and who lost', await text(tv, '.ss-cue') === 'Mr. Henry loses a chip' && await text(peter, '.ss-say') === 'Mr. Henry loses a chip' && await text(henry, '.ss-say') === 'You lose a chip');
+  check('a chip is gone', await count(tv, '.ss-seat.seat0 .ss-chip.in') === 2 && await count(tv, '.ss-seat.seat1 .ss-chip.in') === 3 && await count(henry, '.ss-owner.seat0 .in') === 2);
   await sleep(700);
   await shots('5-crashed');
 
@@ -149,18 +157,18 @@ async function match() {
   await shots('6-second-round');
   await putSafely(safest(await saved()));
   await crash(RIGHT);
-  check('too much on the right loses as well', await phaseIs('crash') && JSON.stringify((await state()).wins) === '[0,2]');
+  check('too much on the right loses as well', await phaseIs('crash') && JSON.stringify((await state()).chips) === '[1,3]');
   await sleep(700);
   await shots('7-crashed-right');
   await next(peter);
 
   await putSafely(safest(await saved()));
   await crash(LEFT);
-  check('it can still be turned around', await phaseIs('crash') && JSON.stringify((await state()).wins) === '[1,2]');
+  check('it can still be turned around', await phaseIs('crash') && JSON.stringify((await state()).chips) === '[1,2]');
   await next(henry);
   await putSafely(safest(await saved()));
   await crash(RIGHT);
-  check('the third round won ends the match', await phaseIs('crash') && JSON.stringify((await state()).wins) === '[1,3]');
+  check('the third round won ends the match', await phaseIs('crash') && JSON.stringify((await state()).chips) === '[0,2]');
   await until(async () => await text(henry, '.ss-told') !== '');
   check('and nobody has to go on', await count(henry, '.ss-next') === 0 && await count(peter, '.ss-next') === 0);
   check('the TV says who won', await until(async () => (await text(tv, '.ending')).includes('Peter wins'), 12_000) && (await text(tv, '.ending')).includes('3–1'));
@@ -198,8 +206,8 @@ async function reloads() {
   await reload(tv);
   check('and while everything is coming down', await phaseIs('crash', 15_000) && await until(async () => (await text(tv, '.ss-verdict')).endsWith('over'), 12_000));
   await everyoneBack();
-  const wins = JSON.stringify((await state()).wins);
-  check('the round is only counted once', wins === '[0,1]', wins);
+  const chips = JSON.stringify((await state()).chips);
+  check('the round is only counted once', chips === '[3,2]' || chips === '[2,3]', chips);
   await sleep(1500);
   const wreck = () => tv.$$eval('.ss-load', (all) => all.map((n) => (n.style.transform.match(/-?[\d.]+(?=rem)/g) ?? [NaN, NaN]).map(Number)));
   const isLike = (a, b) => a.length === b.length && a.every((spot, i) => Math.hypot(spot[0] - b[i][0], spot[1] - b[i][1]) < 1.5);
@@ -216,7 +224,7 @@ async function reloads() {
 
   await inClub(async ({ club }) => {
     const { Game } = await import(new URL('games/seesaw/logic.js', document.baseURI));
-    club.game = Game.load({ ...club.game.save(), wins: [0, 2] }, { rng: Math.random });
+    club.game = Game.load({ ...club.game.save(), chips: [1, 3], turn: 1 }, { rng: Math.random });
   });
   await putSafely(safest(await saved()));
   await crash(LEFT);
@@ -226,7 +234,7 @@ async function reloads() {
   await everyoneBack();
   await phones[0].waitForSelector('.ending-buttons', { timeout: 8000 });
   await phones[0].tap('.ending-buttons .chip');
-  check('and another match starts with the other player', await phaseIs('move') && (await state()).turn === 1 && JSON.stringify((await state()).wins) === '[0,0]');
+  check('and another match starts with the other player', await phaseIs('move') && (await state()).turn === 1 && JSON.stringify((await state()).chips) === '[3,3]');
 }
 
 // All ten things end up on the beam.
@@ -251,70 +259,194 @@ async function draw() {
   await sleep(500);
   await shots('11-nearly-a-draw');
   await put(plan.at(-1));
-  check('with everything on and nothing on the ground it is a draw', await phaseIs('draw') && JSON.stringify((await state()).wins) === '[0,0]');
-  check('and all screens say so', await until(async () => (await text(tv, '.ss-cue')).includes('Nobody scores') && (await text(phones[0], '.ss-told')) === 'A draw' && (await text(phones[1], '.ss-told')) === 'A draw'));
+  check('with everything on and nothing on the ground it is a draw', await phaseIs('draw') && JSON.stringify((await state()).chips) === '[3,3]');
+  check('and all screens say so', await until(async () => (await text(tv, '.ss-cue')) === 'It held. Nobody loses a chip.' && (await text(phones[0], '.ss-told')) === 'A draw' && (await text(phones[1], '.ss-told')) === 'A draw'));
   await sleep(700);
   await shots('12-draw');
   await next(phones[1]);
   check('the next round starts with the other player', (await state()).turn === 1 && (await state()).round === 1);
 }
 
+// Lays a table in the middle of a round, with so many things on the left and on the right.
+const lay = (table, left, right, seed) => inClub(async ({ club }, id, l, r, dice) => {
+  const load = (path) => import(new URL(path, document.baseURI));
+  const [{ Game }, { TABLES, deal }, { mulberry32, shuffle }] = await Promise.all(['games/seesaw/logic.js', 'games/seesaw/deal.js', 'shared/rng.js'].map(load));
+  const rng = mulberry32(dice);
+  const old = club.game.save();
+  const count = old.players.length;
+  for (;;) {
+    const { limit, hands } = deal(TABLES.find((t) => t.id === id), { count, rng });
+    for (let tries = 0; tries < 200; tries++) {
+      const things = shuffle(hands.flat(), rng);
+      const sides = [things.slice(0, l), things.slice(l, l + r)];
+      const [a, b] = sides.map((side) => side.reduce((sum, t) => sum + t.kg, 0));
+      if (Math.abs(a - b) > limit) continue;
+      const rest = things.slice(l + r);
+      club.game = Game.load({ ...old, limit, sides, round: old.round + 1, at: old.at + 1, turn: 0, placed: 0, crash: null, chips: old.players.map((_, seat) => 2 - (seat % 2)), phase: rest.length ? 'move' : 'draw', hands: old.players.map((_, seat) => rest.filter((_, i) => i % count === seat)) }, { rng: Math.random });
+      return;
+    }
+  }
+}, table, left, right, seed);
+
+// How the things on the TV and on a phone fit, or what is wrong.
+async function tvFits([width, height], expected) {
+  const tags = await boxes(tv, ['.ss-tag']);
+  const front = await boxes(tv, ['.ss-seat', '.ss-plate', '.ss-cue']);
+  const cast = await boxes(tv, ['.cast']);
+  const still = [...front, ...cast];
+  const things = await boxes(tv, ['.ss-load']);
+  const plates = await tv.$$eval('.ss-seat', (all) => all.length);
+  const inside = (await Promise.all(Array.from({ length: plates }, (_, i) => boxes(tv, ['.ss-face', '.ss-backs', '.ss-score'].map((what) => `.ss-seat.seat${i} ${what}`))))).flatMap(clashes);
+  const wrong = [...inside, ...outside([...tags, ...still, ...things], width, height), ...clashes(front), ...clash(front, cast), ...await spills(tv, '.ss-tag, .ss-seat'), ...clash(tags, still)];
+  check(`${expected} things fit a ${width}x${height} TV`, tags.length === expected && things.length === expected && !wrong.length, wrong.join(', '));
+}
+async function phoneFits(page, [width, height], what) {
+  const list = await boxes(page, ['.ss-say', '.ss-owner', '.ss-limit', '.ss-mini', '.ss-entry', '.ss-side', '.ss-card', '.ss-told', '.ss-next']);
+  const wrong = [...outside(list, width, height), ...clashes(list), ...await spills(page, '.ss-say, .ss-entry, .ss-card, .ss-side')];
+  check(`${what} fits a ${width}x${height} phone`, !wrong.length, wrong.join(', '));
+}
+
 // The fullest beams there can be, on every size of screen.
 async function sizes() {
   await open(phones, 'seesaw');
-  // Lays a table in the middle of a round, with so many things on the left and on the right.
-  const lay = (table, left, right, seed) => inClub(async ({ club }, id, l, r, dice) => {
-    const load = (path) => import(new URL(path, document.baseURI));
-    const [{ Game }, { TABLES, deal }, { mulberry32, shuffle }] = await Promise.all(['games/seesaw/logic.js', 'games/seesaw/deal.js', 'shared/rng.js'].map(load));
-    const rng = mulberry32(dice);
-    for (;;) {
-      const { limit, hands } = deal(TABLES.find((t) => t.id === id), { rng });
-      for (let tries = 0; tries < 200; tries++) {
-        const things = shuffle(hands.flat(), rng);
-        const sides = [things.slice(0, l), things.slice(l, l + r)];
-        const [a, b] = sides.map((side) => side.reduce((sum, t) => sum + t.kg, 0));
-        if (Math.abs(a - b) > limit) continue;
-        const rest = things.slice(l + r);
-        const old = club.game.save();
-        club.game = Game.load({ ...old, limit, sides, round: old.round + 1, at: old.at + 1, turn: 0, placed: 0, wins: [2, 1], phase: rest.length ? 'move' : 'draw', hands: [rest.filter((_, i) => i % 2 === 0), rest.filter((_, i) => i % 2)] }, { rng: Math.random });
-        return;
-      }
-    }
-  }, table, left, right, seed);
-  const boxes = (page, what) => page.evaluate((names) => names.flatMap((name) => [...document.querySelectorAll(name)].map((n) => {
-    const { left, right, top, bottom } = n.getBoundingClientRect();
-    return { name: `${name} ${n.textContent.slice(0, 14)}`, left, right, top, bottom };
-  })).filter((r) => r.right > r.left), what);
-  const outside = (list, width, height) => list.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > height + 1).map((r) => r.name);
-  const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
-  const clashes = (list) => list.flatMap((a, i) => list.slice(i + 1).filter((b) => !apart(a, b)).map((b) => `${a.name} on ${b.name}`));
-  const spills = (page, what) => page.$$eval(what, (all) => all.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
-
   const FULL = [['road', 6, 3], ['basket', 3, 6], ['anatomy', 5, 5], ['zoo', 1, 2]];
-  for (const [width, height] of [[1920, 1080], [1024, 768], [1280, 720]]) {
+  for (const [width, height] of TVS) {
     await tv.setViewport({ width, height });
     for (const [i, [table, left, right]] of FULL.entries()) {
       await lay(table, left, right, 10 + i);
       await sleep(2300);
-      const tags = await boxes(tv, ['.ss-tag']);
-      const still = await boxes(tv, ['.ss-seat', '.ss-plate', '.ss-cue', '.cast']);
-      const things = await tv.$$eval('.ss-load', (all) => all.map((n) => ({ x: new DOMMatrix(getComputedStyle(n).transform).e, wide: n.offsetWidth, y: new DOMMatrix(getComputedStyle(n).transform).f, tall: n.offsetHeight })));
-      const wrong = [...outside([...tags, ...still, ...await boxes(tv, ['.ss-load'])], width, height), ...clashes(still), ...await spills(tv, '.ss-tag'), ...tags.flatMap((tag) => still.filter((s) => !apart(tag, s)).map((s) => `${tag.name} on ${s.name}`))];
-      check(`${left} and ${right} things fit a ${width}x${height} TV`, tags.length === left + right && things.length === left + right && !wrong.length, wrong.join(', '));
+      await tvFits([width, height], left + right);
       await tv.shot(`seesaw-13-${width}-${table}-tv.png`);
     }
   }
-  for (const [width, height] of [[390, 664], [360, 560], [430, 800]]) {
-    for (const page of phones) await page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  for (const [width, height] of PHONES) {
+    for (const page of phones) await resize(page, [width, height]);
     for (const [i, [table, left, right]] of [['road', 0, 0], ['basket', 6, 2], ['zoo', 4, 4], ['pocket', 5, 5]].entries()) {
       await lay(table, left, right, 20 + i);
       await sleep(500);
       for (const [seat, page] of phones.entries()) {
-        const list = await boxes(page, ['.ss-say', '.ss-chips', '.ss-limit', '.ss-mini', '.ss-entry', '.ss-side', '.ss-card', '.ss-told', '.ss-next']);
-        const wrong = [...outside(list, width, height), ...clashes(list), ...await spills(page, '.ss-say, .ss-entry, .ss-card, .ss-side')];
-        check(`${left} and ${right} things fit a ${width}x${height} phone`, !wrong.length, wrong.join(', '));
+        await phoneFits(page, [width, height], `${left} and ${right} things`);
         await page.shot(`seesaw-14-${width}-${table}-seat${seat}.png`);
       }
     }
   }
 }
+
+// A real match between three, to its end, with somebody dropping out for a while.
+async function group() {
+  await open(phones, 'seesaw');
+  await sleep(2200);
+  const [henry, peter, kenny] = phones;
+  check('everybody holds four cards', (await Promise.all(phones.map((page) => count(page, '.ss-card')))).join() === '4,4,4');
+  check('the TV shows them face down, and three chips each', await count(tv, '.ss-back') === 12 && await count(tv, '.ss-chip.in') === 9);
+  check('everyone sees whose turn it is', await text(henry, '.ss-say') === 'Your move' && await text(peter, '.ss-say') === 'Mr. Henry is thinking' && await text(kenny, '.ss-say') === 'Mr. Henry is thinking' && await count(kenny, '.ss-owner.seat0.on') === 1);
+  await shots('20-three');
+  for (const seat of [0, 1, 2]) {
+    check(`then it is the turn of seat ${seat}`, (await state()).turn === seat);
+    await putSafely(safest(await saved()));
+  }
+  await shots('21-three-later');
+
+  await putSafely(safest(await saved()));
+  const address = peter.url();
+  await peter.goto('about:blank');
+  check('when a phone is gone, the turn passes on after a while', await until(async () => (await state()).turn === 2, 25_000) && (await state()).phase === 'move');
+  await tv.shot('seesaw-22-one-gone-tv.png');
+  await peter.goto(address);
+  await peter.waitForSelector('.game-seesaw', { timeout: 20_000 });
+  await everyoneBack();
+  check('whoever comes back still has their cards', await until(async () => await count(peter, '.ss-card') === 3, 12_000));
+
+  // Mr. Henry plays as badly as he can and the others as well as they can, until the match is over.
+  while (!(await state()).chips.includes(0)) {
+    if ((await state()).phase !== 'move') await next(kenny);
+    const before = await state();
+    const game = await saved();
+    await put(game.turn === 0 ? options(game).at(-1) : safest(game));
+    await until(async () => (await state()).phase !== 'fall', 9000);
+    const after = await state();
+    if (after.phase === 'crash') check('whoever tips it loses a chip', after.chips.every((n, seat) => n === before.chips[seat] - (seat === before.turn)), after.chips.join());
+  }
+  await sleep(700);
+  await shots('23-three-lost');
+  await phaseIs('over', 9000);
+  const { title, note, winners } = await inClub(({ club }) => club.publicState().result);
+  check('the TV and all phones say who won', await until(async () => (await Promise.all([tv, ...phones].map((page) => text(page, '.ending')))).every((t) => t.includes(title) && t.includes(note)), 15_000), `${title}, ${note}`);
+  await sleep(900);
+  await shots('24-three-won');
+  const { wins } = await inClub(({ club }) => club.keepsakes.seesaw);
+  check('every winner has it in the book', Object.keys(wins).length === winners.length && Object.values(wins).every((n) => n === 1), JSON.stringify(wins));
+}
+
+// The first turns of a company, and then the fullest pictures there can be, on every size of screen.
+async function crowd() {
+  const many = phones.length;
+  await open(phones, 'seesaw');
+  await sleep(2200);
+  await tv.shot(`seesaw-30-${many}-start-tv.png`);
+  await phones[0].shot(`seesaw-30-${many}-start-phone.png`);
+  for (let seat = 0; seat < 3; seat++) {
+    check(`it is the turn of seat ${seat}`, (await state()).turn === seat && await until(async () => await text(phones[seat], '.ss-say') === 'Your move'));
+    await putSafely(safest(await saved()));
+  }
+  await until(async () => await count(tv, '.ss-tag:not(:empty)') === 3);
+  await tv.shot(`seesaw-31-${many}-later-tv.png`);
+  let game = await saved();
+  for (; isSafe(game, options(game).at(-1)); game = await saved()) await putSafely(safest(game));
+  await put(options(game).at(-1));
+  const others = phones.filter((_, seat) => seat !== game.turn);
+  check('whoever tips it loses a chip', await phaseIs('crash') && (await state()).chips.every((n, seat) => n === chipsFor(many) - (seat === game.turn)));
+  check('and everybody sees it', await until(async () => await text(phones[game.turn], '.ss-say') === 'You lose a chip' && (await Promise.all(others.map((page) => text(page, '.ss-say')))).every((t) => t.endsWith(' loses a chip'))));
+  await sleep(500);
+  await tv.shot(`seesaw-32-${many}-lost-tv.png`);
+  const lost = await saved();
+  await phones[0].shot(`seesaw-32-${many}-lost-phone.png`);
+
+  for (const [width, height] of TVS) {
+    await tv.setViewport({ width, height });
+    for (const [i, [table, left, right]] of [['anatomy', 6, 6], ['road', 9, 3], ['basket', 1, 2]].entries()) {
+      await lay(table, left, right, 40 + i);
+      await sleep(2300);
+      await tvFits([width, height], left + right);
+      await tv.shot(`seesaw-33-${many}-${width}-${table}-tv.png`);
+    }
+  }
+  for (const size of PHONES) {
+    await resize(phones[0], size);
+    await resize(phones[many - 1], size);
+    for (const [i, [table, left, right]] of [['road', 0, 0], ['zoo', 4, 3], ['pocket', 6, 5], ['anatomy', 6, 6]].entries()) {
+      await lay(table, left, right, 50 + i);
+      await sleep(500);
+      for (const seat of [0, many - 1]) {
+        await phoneFits(phones[seat], size, `${left} and ${right} things`);
+        await phones[seat].shot(`seesaw-34-${many}-${size[0]}-${table}-seat${seat}.png`);
+      }
+    }
+  }
+
+  await inClub(async ({ club }, state) => {
+    const { Game } = await import(new URL('games/seesaw/logic.js', document.baseURI));
+    club.game = Game.load({ ...state, chips: state.players.map((_, seat) => [2, 2, 0][seat] ?? 1) }, { rng: Math.random });
+  }, lost);
+  check('two with long names can win together', await until(async () => (await text(tv, '.ending')).includes('Mr. Henry win') || (await text(tv, '.ending')).includes('Mr. Green Dinosaur win'), 15_000), await text(tv, '.ending'));
+  await sleep(1200);
+  for (const [width, height] of TVS) {
+    await tv.setViewport({ width, height });
+    await sleep(300);
+    const wrong = [...outside(await boxes(tv, ['.ending']), width, height), ...await spills(tv, '.ending, .ending *')];
+    check(`the ending fits a ${width}x${height} TV`, !wrong.length, wrong.join(', '));
+    await tv.shot(`seesaw-35-${many}-${width}-won-tv.png`);
+  }
+  for (const size of PHONES) {
+    await resize(phones[0], size);
+    await sleep(300);
+    const wrong = [...outside(await boxes(phones[0], ['.ending']), ...size), ...await spills(phones[0], '.ending, .ending *')];
+    check(`the ending fits a ${size.join('x')} phone`, !wrong.length, wrong.join(', '));
+    await phones[0].shot(`seesaw-35-${many}-${size[0]}-won-phone.png`);
+  }
+}
+
+// Each part stands alone, so they can run side by side: node test/e2e/seesaw.mjs match
+const PARTS = { match, reloads, draw, sizes, group, three: crowd, four: crowd, five: crowd, eight: crowd };
+await PARTS[part]();
+await done();
