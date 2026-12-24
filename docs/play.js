@@ -138,7 +138,7 @@ async function buildGame(key, mine) {
   const mount = await phoneOf(gameId);
   if (view !== key) return;
   const send = (act) => net.send('game', { act });
-  ui.game = mount(root, { me: mine, players, partner: players.find((p) => p.id !== mine.id), send, buzz, picture, now: net.now });
+  ui.game = mount(root, { me: mine, players, send, buzz, picture, now: net.now });
   ui.game.update(state.game, you.game);
   waiting.splice(0).forEach((e) => ui.game.event(e));
 }

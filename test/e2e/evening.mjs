@@ -79,13 +79,13 @@ await inMenu();
 check('its best score is in the book', /^Best \d+ \|  \|  \| $/.test(await boasts()), await boasts());
 check('and what was sewn hangs on the wall', await tv.$$eval('.framed-quilt i', (all) => all.filter((n) => n.style.background).length) >= 4);
 
-// Seesaw: two matches, each cut short at two rounds all.
+// Seesaw: two matches, each cut short at one chip all.
 async function match(loser) {
   await until(() => inClub(({ club }) => club.game.state.phase === 'move'), 8000);
   return inClub(({ club }, seat) => {
     const { game } = club;
     const { state } = game;
-    state.wins = [2, 2];
+    state.chips = [1, 1];
     state.turn = seat;
     const heavy = state.hands[seat].find((t) => t.kg > state.limit);
     club.act(state.players[seat], { do: 'place', card: heavy.id, side: 0, at: state.at });
@@ -96,7 +96,7 @@ await match(0);
 check('Peter wins at Seesaw', await over() && await until(async () => (await ending().catch(() => '')).includes('Peter wins'), 8000));
 await go('again');
 await until(() => inClub(({ club }) => club.game && !club.game.over), 8000);
-check('playing again deals a new match', await inClub(({ club }) => club.game.state.wins.join()) === '0,0');
+check('playing again deals a new match', await inClub(({ club }) => club.game.state.chips.join()) === '3,3');
 await match(1);
 check('and Mr. Henry wins the next', await over() && await until(async () => (await ending().catch(() => '')).includes('Mr. Henry wins'), 8000));
 await go('home');

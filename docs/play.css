@@ -34,7 +34,7 @@ h1 { font-size: 2.1rem; line-height: 1.1; text-align: center; }
 .corner-button { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; border-radius: 50%; font-size: 1.4rem; background: #0005; }
 .game { position: relative; flex: 1; width: 100%; min-height: 0; }
 .leave, .playing .ending { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 2rem; background: #0a1914f0; z-index: 20; }
-.playing .ending { flex-direction: column; gap: .9rem; }
+.playing .ending { flex-direction: column; gap: .9rem; padding: 0 1.4rem; text-align: center; }
 .ending h1 { font-size: 2.7rem; }
 .ending p { font-size: 1.25rem; color: #e8dcc0; }
 .ending .me { width: 12.5rem; }
