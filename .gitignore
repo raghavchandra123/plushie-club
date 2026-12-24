@@ -2,3 +2,4 @@ node_modules
 .shots
 .npm-cache
 .work
+__pycache__
