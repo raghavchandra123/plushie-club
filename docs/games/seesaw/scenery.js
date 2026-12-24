@@ -42,7 +42,7 @@ function createArm(side) {
   return { shelf, nodes: [shelf, h('i', { class: 'ss-end', style: across(way * (ARM.to + 0.3)) })] };
 }
 
-// Two members who are not playing look on from the wall.
+// Two members who are not playing look on from the wall, as far as there are any.
 export function createScene(root, players) {
   const [left, right] = PLUSHIES.map((p) => p.id).filter((id) => players.every((p) => p.plushie !== id));
   const arms = [createArm(0), createArm(1)];
@@ -57,7 +57,7 @@ export function createScene(root, players) {
     loads, h('div', { class: 'ss-post', html: POST }), plank, plate, front);
   root.append(
     h('div', { class: 'ss-wall' }, h('i'), h('i'), h('i')),
-    h('div', { class: 'ss-hung' }, hung('left', left), hung('right', right)),
+    h('div', { class: 'ss-hung' }, left && hung('left', left), right && hung('right', right)),
     h('div', { class: 'ss-table' }),
     h('div', { class: 'ss-glow' }),
     h('div', { class: 'ss-lamp', html: LAMP }),

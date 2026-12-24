@@ -125,16 +125,16 @@ const some = (n, seed) => Array.from({ length: n }, (_, i) => {
   return { wide, tall, share: [0.06, 1.8, 0.5, 0.2, 1.2, 0.8][(i * 5 + seed) % 6] };
 });
 
-test('ten things stand apart however they are spread, with room for every tag, and heavier ones are bigger', () => {
-  for (let left = 0; left <= 10; left++) {
-    for (let right = 0; left + right <= 10; right++) {
+test('twelve things stand apart however they are spread, with room for every tag, and heavier ones are bigger', () => {
+  for (let left = 0; left <= 12; left++) {
+    for (let right = 0; left + right <= 12; right++) {
       for (let seed = 0; seed < 6; seed++) {
         const sides = [some(left, seed), some(right, seed + 1)];
         const spots = arrange(sides);
         spots.forEach((side, s) => side.forEach((a, i) => {
           const name = `${left} and ${right}, ${s ? 'right' : 'left'} ${i}`;
           const slot = Math.max(a.wide, a.tag);
-          assert.ok(a.tag >= (side.length > 8 ? 3.9 : 4.9), `${name} has a narrow tag`);
+          assert.ok(a.tag >= (side.length > 10 ? 3.2 : side.length > 8 ? 3.9 : 4.9), `${name} has a narrow tag`);
           assert.ok(a.x - slot / 2 >= ARM.from - 0.01 && a.x + slot / 2 <= ARM.to + 0.01, `${name} sticks out`);
           assert.ok(a.h + a.tall <= ARM.tall + 0.01, `${name} is too high`);
           assert.ok(a.h > 0 || a.tall <= SHELF - 2 || side.every((b) => b.h === 0), `${name} touches the shelf`);

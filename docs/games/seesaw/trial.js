@@ -1,4 +1,4 @@
-// Plays a deal out in no time with two sensible but fallible players, to see whether it makes a fair fight.
+// Plays a deal out in no time with sensible but fallible players, to see whether it makes a fair fight.
 // Weights are in shares of the limit. A positive lean means that the right side is down.
 export const SLACK = 1e-9;
 const EYE = 0.25;
@@ -28,9 +28,10 @@ function choose(lean, hand, rng) {
   return choice;
 }
 
-// Which of the two hands loses: 0, 1, or null if everything stays up.
-export function playOut(start, hands, turn, rng) {
-  for (let lean = start, seat = turn; hands[seat].length; seat = 1 - seat) {
+// Which of the hands loses, with so much room left on the beam, or null if everything stays up.
+export function playOut(start, hands, turn, room, rng) {
+  let lean = start;
+  for (let left = room, seat = turn; left && hands[seat].length; left--, seat = (seat + 1) % hands.length) {
     const { card, side } = choose(lean, hands[seat], rng);
     hands[seat].splice(hands[seat].indexOf(card), 1);
     lean += side * card.share;
@@ -39,13 +40,13 @@ export function playOut(start, hands, turn, rng) {
   return null;
 }
 
-// How often the hand that starts wins, when somebody does, and how often nobody does.
-export function tryOut(hands, times, rng) {
-  const lost = [0, 0];
+// Each hand's share of the rounds that somebody loses, and how often nobody does. The first hand starts.
+export function tryOut(hands, room, times, rng) {
+  const lost = hands.map(() => 0);
   for (let i = 0; i < times; i++) {
-    const loser = playOut(0, hands.map((hand) => hand.map((share) => ({ share, guess: misjudge(share, EYE, rng) }))), 0, rng);
+    const loser = playOut(0, hands.map((hand) => hand.map((share) => ({ share, guess: misjudge(share, EYE, rng) }))), 0, room, rng);
     if (loser !== null) lost[loser]++;
   }
-  const played = lost[0] + lost[1];
-  return { starter: played ? lost[1] / played : 0, draws: 1 - played / times };
+  const played = lost.reduce((a, b) => a + b, 0);
+  return { lost: lost.map((n) => (played ? n / played : 0)), draws: 1 - played / times };
 }

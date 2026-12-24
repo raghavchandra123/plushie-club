@@ -1,5 +1,6 @@
 import { h, replay } from '../../shared/ui.js';
 import { cues } from './cues.js';
+import { TAG } from './layout.js';
 import { Loose, Seesaw, tiltFor } from './physics.js';
 import { BEAM, PIVOT, TOUCH, createScene } from './scenery.js';
 
@@ -64,6 +65,7 @@ export function createStage(root, { players, play, onSlam }) {
       node.style.width = `${box.wide}rem`;
       node.style.height = `${box.tall}rem`;
       tag.style.width = `${aim.tag}rem`;
+      tag.style.fontSize = `${aim.tag / TAG}em`;
       tag.style.transform = `translate(${load.x}rem,${-load.h}rem) translate(-50%,-50%)`;
       if (loose) node.style.transform = `translate(${PIVOT.x + loose.x}rem,${TOUCH - loose.up}rem) rotate(${loose.turn}rad) translate(-50%,-50%)`;
       else {
