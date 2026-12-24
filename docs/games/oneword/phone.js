@@ -2,14 +2,19 @@ import { nameOf, plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
 import { h, replay } from '../../shared/ui.js';
 import { clash } from './logic.js';
-import { capital, clueNumber, createBoard, drawStakes, fitDisplay, pips } from './parts.js';
+import { capital, clueNumber, createBoard, drawStakes, fitDisplay, pips, sideOf } from './parts.js';
 
 const KEYS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const LONGEST = 14;
 const TRUST_MS = 1500;
+const SEEN_MS = 1500;
 
-export function mount(root, { me, partner, send, buzz }) {
-  const them = nameOf(partner.plushie);
+export function mount(root, { me, players, send, buzz }) {
+  const on = (id) => players.find((p) => p.id === id);
+  const mine = sideOf(me);
+  const across = 1 - mine;
+  const [others, mates] = [across, mine].map((side) => players.filter((p) => sideOf(p) === side && p.id !== me.id));
+  const pair = players.length === 2;
   const top = h('div', { class: 'ow-top' });
   const foot = h('div', { class: 'ow-foot' });
   const phone = h('div', { class: 'ow-phone' }, top, foot);
@@ -26,18 +31,19 @@ export function mount(root, { me, partner, send, buzz }) {
   let lifted = null;
   let asked = null;
   let sentAt = 0;
+  let pause = 0;
   root.append(phone);
 
   const trusted = (at) => Date.now() - at < TRUST_MS;
   const held = () => asked?.i ?? lifted?.i ?? state.held[me.id];
   const picking = () => role === 'guess' || role === 'last';
-  const canPick = (i) => picking() && !state.found[i] && !state.misses[partner.id].includes(i);
+  const canPick = (i) => picking() && !state.found[i] && !state.misses[across][i];
 
   function roleNow() {
-    const { phase, giver, done } = state;
-    if (phase === 'clue') return giver === me.id ? 'give' : 'wait';
-    if (phase === 'guess') return giver === me.id ? 'watch' : 'guess';
-    if (phase === 'last') return done[partner.id] ? 'rely' : 'last';
+    const { phase, side, giver, done } = state;
+    if (phase === 'clue') return giver === me.id ? 'give' : side === mine ? 'help' : 'wait';
+    if (phase === 'guess') return side === mine ? 'watch' : 'guess';
+    if (phase === 'last') return done[across] ? 'rely' : 'last';
     return phase;
   }
 
@@ -82,9 +88,17 @@ export function mount(root, { me, partner, send, buzz }) {
   }
 
   function commit() {
-    asked = { i: held(), at: Date.now() };
-    send({ do: 'pick', i: asked.i });
+    asked = { i: held(), move: state.moves[mine], at: Date.now() };
+    send({ do: 'pick', i: asked.i, move: asked.move });
     draw();
+  }
+
+  // The others on this side see a lifted word for a moment before it can be picked, so that they can speak up.
+  function giveTime(i) {
+    if (ui.shown === i) return;
+    ui.shown = i;
+    clearTimeout(pause);
+    pause = mates.length && i !== null ? setTimeout(() => { pause = 0; draw(); }, SEEN_MS) : 0;
   }
 
   function peek(on) {
@@ -105,7 +119,7 @@ export function mount(root, { me, partner, send, buzz }) {
       ];
     },
     guess() {
-      ui.stop = h('button', { class: 'chip quiet', type: 'button', onclick: () => send({ do: 'stop' }) }, h('b', {}, 'Stop'));
+      ui.stop = h('button', { class: 'chip quiet', type: 'button', onclick: () => send({ do: 'stop', move: state.moves[mine] }) }, h('b', {}, 'Stop'));
       return [h('div', { class: 'ow-actions' }, ui.stop, ...looking())];
     },
     last: () => [h('div', { class: 'ow-actions' }, h('span'), ...looking())],
@@ -114,17 +128,18 @@ export function mount(root, { me, partner, send, buzz }) {
   // The eye shows this player's own map while it is held. The tick commits to the lifted word.
   function looking() {
     ui.eye = h('button', { class: 'ow-eye', type: 'button', 'aria-label': 'Hold to see your own map', html: ICONS.eye, onpointerdown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); peek(true); }, onlostpointercapture: () => peek(false), oncontextmenu: (e) => e.preventDefault() });
-    ui.tick = h('button', { class: 'chip', type: 'button', 'aria-label': 'Pick this word', html: ICONS.tick, onclick: commit });
+    ui.tick = h('button', { class: 'chip', type: 'button', 'aria-label': 'Pick this word', style: `--pause:${SEEN_MS}ms`, html: ICONS.tick, onclick: commit });
     return [ui.eye, ui.tick];
   }
 
   // ---- drawing ----
 
   function cue() {
-    const { clues, miss, trap, giver, done } = state;
+    const { clues, miss, trap, side, giver, done } = state;
     const { n, got } = clues.at(-1) ?? {};
-    const whose = giver === me.id ? 'yours' : `${them}’s`;
-    if (peeking) return `Your map, not ${them}’s`;
+    const them = nameOf((on(giver) ?? others[0]).plushie);
+    const whose = side === mine ? 'yours' : `${them}’s`;
+    if (peeking) return others.length > 1 ? 'Your map, not theirs' : `Your map, not ${them}’s`;
     if (role === 'give') {
       if (!links.size) return 'Link your gold words';
       if (word.length < 2) return links.size === 1 ? 'One word for this' : links.size === 2 ? 'One word for both' : `One word for all ${links.size}`;
@@ -132,43 +147,46 @@ export function mount(root, { me, partner, send, buzz }) {
     }
     if (role === 'guess') return !got ? `Which did ${them} mean?` : got < n ? 'Which else?' : 'Press your luck, or stop';
     return {
-      wait: () => (done[me.id] ? 'All yours are found' : 'Plan your next clue'),
+      help: () => `${them} is thinking`,
+      wait: () => (!pair ? `${them} is thinking` : done[mine] ? 'All yours are found' : 'Plan your next clue'),
       watch: () => 'Keep a straight face',
       last: () => 'One miss and it’s over',
-      rely: () => `It’s all down to ${them}`,
+      rely: () => `It’s all down to ${others.length > 1 ? 'the others' : them}`,
       rest: () => (miss === null ? `That’s all of ${whose}` : `Not one of ${whose}`),
       over: () => (trap !== null ? 'That was a trap' : miss !== null ? 'That was a miss' : 'Every word found'),
     }[role]();
   }
 
+  const title = (words, style) => h('b', { class: 'display brass-text', style }, words);
+  const headed = (player, mood, ...rest) => h('div', { class: `ow-clue seat${player.seat}` }, h('span', { class: 'ow-head', html: plushieHead(player.plushie, mood) }), ...rest);
+
   function heading() {
-    if (role === 'over') return h('b', { class: 'display brass-text' }, cue());
-    if (role === 'last' || role === 'rely') return h('b', { class: 'display brass-text' }, 'Last chance');
+    if (role === 'over') return title(cue());
+    if (role === 'last' || role === 'rely') return title('Last chance');
+    if (role === 'help') return headed(on(state.giver), 'think', title('Whisper ideas'));
+    if (role === 'wait' && !pair) return title('You guess next');
     if (!['guess', 'watch', 'rest'].includes(role)) return null;
-    const clue = state.clues.at(-1);
-    const by = clue.by === me.id ? me : partner;
-    return h('div', { class: `ow-clue seat${by.seat}` },
-      h('span', { class: 'ow-head', html: plushieHead(by.plushie, 'shh') }),
-      h('b', { class: 'display brass-text', style: fitDisplay(clue.word, 5.6) }, capital(clue.word)),
-      clueNumber(clue.n), pips(clue.n, clue.got));
+    const { by, word: said, n, got } = state.clues.at(-1);
+    return headed(on(by), 'shh', title(capital(said), fitDisplay(said, 5.6)), clueNumber(n), pips(n, got));
   }
 
-  const showsMap = () => peeking || !(picking() || (role === 'rest' && state.giver === partner.id));
+  const showsMap = () => peeking || !(picking() || (role === 'rest' && state.side === across));
 
-  // Whose map ruled out the word that has just been missed.
-  const missedBy = () => (state.giver === me.id || (!state.giver && state.misses[me.id].at(-1) === state.miss) ? me : partner);
+  // Whose word the one just missed turned out not to be.
+  const missedFor = () => on(state.misses[state.side ?? (state.misses[mine][state.miss] ? mine : across)][state.miss]);
 
   function look(i) {
     const { found, misses, held: hands, miss, trap } = state;
     const mapped = showsMap();
-    const judge = mapped ? me : partner;
-    const ruledOut = misses[judge.id].includes(i);
+    const ruledOut = misses[mapped ? mine : across][i];
     if (found[i]) return { classes: ['found'], signs: [['tick', me]] };
     if (i === trap) return { classes: ['trap', 'sprung'], signs: [['sprung', me]] };
-    const theirs = role !== 'over' && hands[partner.id] === i;
+    const holding = role === 'over' ? [] : players.filter((p) => p.id !== me.id && hands[p.id] === i);
+    const [first] = i === held() ? [me] : holding;
     return {
-      classes: [mapped ? map[i] : '', ruledOut && 'dead', i === miss && 'missed', role === 'give' && links.has(i) && 'linked', i === held() && `held seat${me.seat}`, asked?.i === i && 'asked', theirs && `held seat${partner.seat}`].filter(Boolean),
-      signs: [mapped && map[i] === 'trap' && i !== miss && ['trap', me], i === miss ? ['missed', missedBy()] : ruledOut && !mapped && ['missed', judge], theirs && ['held', partner]].filter(Boolean),
+      classes: [mapped ? map[i] : '', ruledOut && 'dead', i === miss && 'missed', role === 'give' && links.has(i) && 'linked', first && `held seat${first.seat}`, asked?.i === i && 'asked'].filter(Boolean),
+      signs: [mapped && map[i] === 'trap' && i !== miss && ['trap', me], i === miss ? ['missed', missedFor()] : ruledOut && !mapped && ['missed', on(ruledOut)]].filter(Boolean),
+      hands: holding,
     };
   }
 
@@ -188,7 +206,9 @@ export function mount(root, { me, partner, send, buzz }) {
       phone.classList.toggle('sent', trusted(sentAt));
     } else if (picking()) {
       if (ui.stop) ui.stop.disabled = !state.clues.at(-1).got || Boolean(asked);
-      ui.tick.disabled = held() === null || Boolean(asked);
+      giveTime(held());
+      ui.tick.disabled = held() === null || Boolean(asked) || Boolean(pause);
+      ui.tick.classList.toggle('early', Boolean(pause));
     } else drawStakes(ui.stakes, state);
   }
 
@@ -214,7 +234,7 @@ export function mount(root, { me, partner, send, buzz }) {
   }
 
   const EVENTS = {
-    clue({ by }) { if (by !== me.id) buzz(60); },
+    clue({ by }) { if (sideOf(on(by)) === across) buzz(60); },
     right({ i }) {
       replay(board.cards[i], 'ow-turned');
       buzz([30, 40, 30]);
@@ -240,11 +260,11 @@ export function mount(root, { me, partner, send, buzz }) {
         board.cards.forEach((card, i) => card.addEventListener('click', () => { if (role === 'give') link(i); else if (picking()) lift(i); }));
         foot.before(board.node);
       }
-      if (lifted && (lifted.i === state.held[me.id] || !trusted(lifted.at))) lifted = null;
-      if (asked && (state.found[asked.i] || state.miss === asked.i || !trusted(asked.at))) asked = null;
+      if (lifted && (lifted.i === state.held[me.id] || state.found[lifted.i] || !trusted(lifted.at))) lifted = null;
+      if (asked && (asked.move !== state.moves[mine] || !trusted(asked.at))) asked = null;
       draw();
     },
     event(e) { EVENTS[e.type]?.(e); },
-    close() {},
+    close() { clearTimeout(pause); },
   };
 }
