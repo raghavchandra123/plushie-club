@@ -1,0 +1,138 @@
+const SEATS = 2;
+const id = () => crypto.randomUUID();
+
+// Who is here, what they are playing, and what they have made together.
+export class Club {
+  constructor({ plushies, rng = Math.random }) {
+    this.plushies = plushies;
+    this.rng = rng;
+    this.players = [];
+    this.scene = 'lobby';
+    this.game = null;
+    this.gameId = null;
+    this.rounds = {};
+    this.keepsakes = {};
+    this.events = [];
+    this.counted = false;
+    this.opened = 0;
+  }
+
+  player(playerId) {
+    return this.players.find((p) => p.id === playerId) ?? null;
+  }
+
+  join({ plushie }) {
+    if (!this.plushies.includes(plushie)) return { error: 'unknown' };
+    const owner = this.players.find((p) => p.plushie === plushie);
+    if (owner && !owner.online) {
+      Object.assign(owner, { token: id(), online: true });
+      return { player: owner };
+    }
+    if (this.players.length === SEATS) return { error: 'full' };
+    if (owner) return { error: 'taken' };
+    const seat = this.players.some((p) => p.seat === 0) ? 1 : 0;
+    const player = { id: id().slice(0, 8), token: id(), plushie, seat, online: true };
+    this.players.push(player);
+    this.players.sort((a, b) => a.seat - b.seat);
+    this.events.push({ type: 'joined', id: player.id });
+    if (this.players.length === SEATS) this.scene = 'menu';
+    return { player };
+  }
+
+  reconnect(token) {
+    const player = this.players.find((p) => p.token === token) ?? null;
+    if (player) player.online = true;
+    return player;
+  }
+
+  disconnect(playerId) {
+    const player = this.player(playerId);
+    if (player) player.online = false;
+  }
+
+  leave(playerId) {
+    this.players = this.players.filter((p) => p.id !== playerId);
+    this.close();
+    this.scene = 'lobby';
+  }
+
+  close() {
+    this.game = null;
+    this.gameId = null;
+    this.counted = false;
+  }
+
+  home() {
+    if (this.scene !== 'game') return;
+    this.close();
+    this.scene = 'menu';
+  }
+
+  open(gameId, Logic) {
+    if (this.players.length < SEATS) return;
+    const round = this.rounds[gameId] ?? 0;
+    this.close();
+    this.gameId = gameId;
+    this.game = new Logic({ players: this.players.map((p) => p.id), round, first: round % SEATS, rng: this.rng });
+    this.scene = 'game';
+    this.opened++;
+  }
+
+  act(playerId, msg) {
+    if (!this.game || this.game.over || !this.player(playerId) || typeof msg?.do !== 'string') return;
+    this.game.act(playerId, msg);
+    this.settle();
+  }
+
+  tick(now) {
+    if (!this.game || this.game.over) return;
+    this.game.tick(now);
+    this.settle();
+  }
+
+  settle() {
+    this.events.push(...this.game.events.splice(0));
+    if (!this.game.over || this.counted) return;
+    this.counted = true;
+    this.rounds[this.gameId] = (this.rounds[this.gameId] ?? 0) + 1;
+    if (this.game.keepsake) this.keepsakes[this.gameId] = this.game.keepsake;
+    this.events.push({ type: 'over', stars: this.game.stars });
+  }
+
+  drain() {
+    return this.events.splice(0);
+  }
+
+  publicState() {
+    return {
+      scene: this.scene,
+      players: this.players.map(({ id: playerId, plushie, seat, online }) => ({ id: playerId, plushie, seat, online })),
+      gameId: this.gameId,
+      opened: this.opened,
+      game: this.game?.publicState() ?? null,
+      over: this.game?.over ?? false,
+      stars: this.game?.stars ?? 0,
+      keepsakes: this.keepsakes,
+    };
+  }
+
+  privateState(playerId) {
+    return this.game?.privateState(playerId) ?? null;
+  }
+
+  save() {
+    const { players, scene, gameId, rounds, keepsakes, counted, opened } = this;
+    return { players, scene, gameId, rounds, keepsakes, counted, opened, game: this.game?.save() ?? null, savedAt: Date.now() };
+  }
+
+  // After a long break people pick afresh, but what they have made stays.
+  remember({ rounds, keepsakes, opened }) {
+    Object.assign(this, { rounds, keepsakes, opened });
+  }
+
+  load(saved, Logic) {
+    const { players, scene, gameId, rounds, keepsakes, counted, opened } = saved;
+    Object.assign(this, { players: players.map((p) => ({ ...p, online: false })), scene, gameId, rounds, keepsakes, counted, opened });
+    this.game = saved.game ? Logic.load(saved.game, { rng: this.rng }) : null;
+  }
+}

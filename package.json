@@ -1,0 +1,17 @@
+{
+  "name": "plushie-club",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test 'test/*.test.js'"
+  },
+  "devDependencies": {
+    "@fontsource/darumadrop-one": "^5.3.1",
+    "@fontsource/grandstander": "^5.3.1",
+    "@fontsource/mali": "^5.3.1",
+    "@iconify-json/fluent-emoji": "^1.2.7",
+    "@iconify-json/fluent-emoji-flat": "^1.2.6",
+    "puppeteer-core": "^24.43.1",
+    "wordlist-english": "^1.2.1"
+  }
+}

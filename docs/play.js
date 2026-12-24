@@ -1,0 +1,166 @@
+import { PLUSHIES, plushie, plushieHead } from './art/plushies.js';
+import { cover } from './games/covers.js';
+import { GAMES, phoneOf } from './games/index.js';
+import { joinRoom } from './net/link.js';
+import { cleanCode } from './net/room.js';
+import { ICONS } from './shared/icons.js';
+import { h, keepAwake, picture, wait } from './shared/ui.js';
+
+const app = document.getElementById('app');
+const FINALE_MS = 3400;
+
+const store = {
+  get: (key) => { try { return localStorage.getItem(`plushies.${key}`); } catch { return null; } },
+  set: (key, value) => { try { localStorage.setItem(`plushies.${key}`, value); } catch { /* private mode */ } },
+};
+
+let state = null;
+let you = null;
+let myId = null;
+let view = '';
+let ui = {};
+let waiting = [];
+
+const code = cleanCode(location.hash);
+addEventListener('hashchange', () => location.reload());
+
+const net = code && joinRoom(code, {
+  hello: () => ({ token: store.get(`token.${code}`), id: myId }),
+  onStatus(up) { document.getElementById('offline').hidden = up; },
+  onMessage(msg) {
+    if (msg.type === 'joined') {
+      myId = msg.id;
+      store.set(`token.${code}`, msg.token);
+    } else if (msg.type === 'not-joined') {
+      myId = null;
+      you = null;
+    } else if (msg.type === 'state') {
+      state = msg.state;
+    } else if (msg.type === 'you') {
+      you = msg.you;
+    } else if (msg.type === 'events') {
+      msg.events.forEach(onEvent);
+      return;
+    }
+    render();
+  },
+});
+
+const me = () => state?.players.find((p) => p.id === myId) ?? null;
+const partner = () => state?.players.find((p) => p.id !== myId) ?? null;
+const buzz = (pattern) => navigator.vibrate?.(pattern);
+
+function onEvent(e) {
+  if (e.type === 'joined' || e.type === 'over') return;
+  if (ui.game) ui.game.event(e);
+  else waiting.push(e);
+}
+
+function show(name, build) {
+  if (view === name) return;
+  view = name;
+  ui.game?.close();
+  ui = {};
+  app.className = name.split('-')[0];
+  app.replaceChildren();
+  build();
+}
+
+function render() {
+  if (!state) return;
+  const mine = me();
+  document.body.classList.toggle('seat0', mine?.seat === 0);
+  document.body.classList.toggle('seat1', mine?.seat === 1);
+  if (!mine) return renderJoin();
+  if (state.scene === 'lobby') return renderWait(mine);
+  if (state.scene === 'menu') return renderMenu(mine);
+  if (you?.id === myId && you.gameId === state.gameId && you.game) renderGame(mine);
+}
+
+function askForCode() {
+  show('code', () => {
+    const input = h('input', { id: 'code', maxlength: 8, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go', 'aria-label': 'Code on the TV' });
+    const go = h('button', { class: 'felt-button', type: 'submit', disabled: true }, 'Join');
+    input.addEventListener('input', () => { go.disabled = !cleanCode(input.value); });
+    app.append(h('form', { onsubmit: (e) => { e.preventDefault(); location.hash = cleanCode(input.value); } }, h('h1', {}, 'Code on the TV'), input, go));
+  });
+}
+
+function renderJoin() {
+  show('join', () => {
+    ui.picks = PLUSHIES.map((p) => h('button', { type: 'button', class: 'felt pick', 'data-id': p.id, 'aria-label': p.name, onclick: () => net.send('join', { plushie: p.id }) }, h('span', { html: plushieHead(p.id) })));
+    app.append(h('h1', {}, 'Pick your plushie'), h('div', { class: 'picks' }, ui.picks));
+  });
+  const full = state.players.length === 2;
+  PLUSHIES.forEach((p, i) => {
+    const owner = state.players.find((x) => x.plushie === p.id);
+    ui.picks[i].disabled = owner ? owner.online : full;
+  });
+}
+
+function renderWait(mine) {
+  show(`wait-${mine.plushie}`, () => {
+    app.append(
+      h('div', { class: 'me', html: plushie(mine.plushie, 'joy') }),
+      h('p', { class: 'dotted' }, h('span', { html: ICONS.phone }), 'One more to go'),
+      h('button', { class: 'small-button', type: 'button', onclick: () => net.send('leave') }, 'Swap plushie'),
+    );
+  });
+}
+
+function renderMenu(mine) {
+  show('menu', () => {
+    app.append(
+      h('div', { class: 'cards' }, GAMES.map((g) => h('button', { class: 'felt game-card', type: 'button', onclick: () => net.send('open', { game: g.id }) }, cover(g.id), h('b', {}, g.name)))),
+      h('button', { class: 'small-button', type: 'button', onclick: () => net.send('leave') }, h('span', { class: 'tiny-head', html: plushieHead(mine.plushie) }), 'Swap plushie'),
+    );
+  });
+}
+
+async function buildGame(key, mine) {
+  const { gameId } = state;
+  const root = h('div', { class: `game game-${gameId}` });
+  const leave = h('div', { class: 'leave', hidden: true },
+    h('button', { class: 'sew-button', type: 'button', 'aria-label': 'Leave this game', html: ICONS.home, onclick: () => net.send('home') }),
+    h('button', { class: 'sew-button quiet', type: 'button', 'aria-label': 'Keep playing', html: ICONS.cross, onclick: () => { leave.hidden = true; } }));
+  app.append(
+    h('header', {},
+      h('span', { class: 'tiny-head', html: plushieHead(mine.plushie) }),
+      h('button', { class: 'corner-button', type: 'button', 'aria-label': 'Games', html: ICONS.home, onclick: () => { leave.hidden = false; } })),
+    root,
+    leave,
+  );
+  waiting = [];
+  const mount = await phoneOf(gameId);
+  if (view !== key) return;
+  const send = (act) => net.send('game', { act });
+  ui.game = mount(root, { me: mine, partner: partner(), send, buzz, picture, now: net.now });
+  ui.game.update(state.game, you.game);
+  waiting.splice(0).forEach((e) => ui.game.event(e));
+}
+
+async function finale(key, mine, stars) {
+  await wait(FINALE_MS);
+  if (view !== key) return;
+  app.append(h('div', { class: 'ending' },
+    h('div', { class: 'stars', role: 'img', 'aria-label': `${stars} stars out of 3` }, [0, 1, 2].map((i) => h('i', { class: i < stars ? 'won' : '', style: `--i:${i}` }))),
+    h('div', { class: 'me', html: plushie(mine.plushie, 'joy') }),
+    h('div', { class: 'ending-buttons' },
+      h('button', { class: 'sew-button', type: 'button', 'aria-label': 'Play again', html: ICONS.again, onclick: () => net.send('again') }),
+      h('button', { class: 'sew-button quiet', type: 'button', 'aria-label': 'Other games', html: ICONS.home, onclick: () => net.send('home') }))));
+}
+
+function renderGame(mine) {
+  const key = `playing-${state.opened}`;
+  show(key, () => buildGame(key, mine));
+  ui.game?.update(state.game, you.game);
+  if (state.over && !ui.ended) {
+    ui.ended = true;
+    finale(key, mine, state.stars);
+  }
+}
+
+if (code) {
+  keepAwake();
+  show('finding', () => app.append(h('div', { class: 'spool' })));
+} else askForCode();

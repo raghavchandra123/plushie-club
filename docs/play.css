@@ -1,0 +1,40 @@
+html { font-size: min(4.1026vw, 2.3696vh, 22px); }
+body { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+#app { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); display: flex; flex-direction: column; align-items: center; }
+.notice { font-size: 1.05rem; }
+
+#app.join, #app.menu, #app.wait, #app.code, #app.finding { padding: 1.1rem; justify-content: center; gap: 1.1rem; }
+h1 { font-size: 2.1rem; line-height: 1.1; text-align: center; }
+
+.picks { width: 100%; max-width: 24rem; display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
+.pick { height: min(8rem, 19vh); display: grid; place-items: center; }
+.pick span { width: min(6.3rem, 15vh); }
+.pick:active { transform: scale(.95); }
+.pick:disabled { opacity: .3; }
+
+.me { width: min(15rem, 60vw); animation: hop .55s ease-out; transform-origin: 50% 100%; }
+.dotted { display: flex; align-items: center; gap: .5rem; padding: .7rem 1.4rem; border: .16rem dashed #f3e3c799; border-radius: 1.4rem; font-size: 1.5rem; }
+.small-button { display: flex; align-items: center; gap: .5rem; min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1.4rem; font-size: 1.1rem; background: #0e153055; }
+.tiny-head { display: block; width: 2.5rem; }
+
+.cards { width: 100%; max-width: 24rem; display: grid; gap: 1rem; }
+.game-card { width: 100%; height: min(9.6rem, 24vh); padding: .9rem 1.2rem; display: flex; align-items: center; gap: 1.3rem; text-align: left; }
+.game-card:active { transform: scale(.97); }
+.game-card .cover { width: 9rem; height: 7.7rem; font-size: .82rem; flex: none; }
+.game-card b { font-size: 1.65rem; line-height: 1.05; }
+
+.code form { display: grid; gap: 1.2rem; justify-items: center; }
+.code input { width: 15rem; padding: .5rem; border: 0; border-radius: 1rem; font: inherit; font-size: 2.2rem; letter-spacing: .12em; text-align: center; text-transform: uppercase; color: var(--ink); background: var(--oat-light); }
+.spool { width: 4.5rem; height: 4.5rem; border-radius: 50%; border: .8rem dashed var(--marigold); animation: roll 2.4s linear infinite; }
+
+#app.playing header { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: .45rem .8rem; }
+#app.playing .tiny-head { width: 2.9rem; padding: .18rem; border-radius: 50%; background: var(--thread); }
+.corner-button { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 50%; font-size: 1.5rem; background: #0e153055; }
+.game { position: relative; flex: 1; width: 100%; min-height: 0; }
+.leave, .playing .ending { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 2rem; background: #1a2442ee; z-index: 20; }
+.playing .ending { flex-direction: column; gap: 1.4rem; }
+.ending .stars { font-size: 4.2rem; }
+.ending .me { width: 12rem; }
+.ending-buttons { display: flex; gap: 1.8rem; }
+
+@keyframes roll { to { transform: rotate(360deg); } }

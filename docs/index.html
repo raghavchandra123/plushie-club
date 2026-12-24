@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plushie Club</title>
+  <link rel="icon" href="art/icon.svg">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="screen.css">
+  <link rel="stylesheet" href="games/patchwork/style.css">
+  <link rel="stylesheet" href="games/oneword/style.css">
+  <link rel="stylesheet" href="games/seesaw/style.css">
+</head>
+<body class="tv">
+  <main id="stage"></main>
+  <div id="corner">
+    <button id="home" type="button" aria-label="Back to the games" hidden></button>
+    <button id="sound" type="button" aria-label="Sound"></button>
+    <button id="full" type="button" aria-label="Full screen"></button>
+  </div>
+  <div id="offline" class="notice" hidden>No internet</div>
+  <div id="elsewhere" hidden><button id="here" class="felt-button" type="button">Play in this tab</button></div>
+  <script type="module" src="screen.js"></script>
+</body>
+</html>
