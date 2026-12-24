@@ -10,12 +10,12 @@ html { font-size: min(1.25vw, 2.2222vh); }
 /* The bed */
 .lamp-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 75% at 50% 38%, #ffdf9a2e, transparent 70%), radial-gradient(ellipse 120% 100% at 50% 40%, transparent 55%, #141d3a88); }
 .bunting { position: absolute; top: 1.1rem; left: 0; right: 0; display: flex; justify-content: center; gap: .55rem; }
-.bunting::before { content: ''; position: absolute; left: 8%; right: 8%; top: -5.1rem; height: 5.6rem; border: solid #f3e3c7aa; border-width: 0 0 .16rem; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
-.bunting span { display: grid; place-items: start center; width: 3.7rem; height: 4.6rem; padding-top: .35rem; transform: translateY(calc(var(--drop) - 2.1rem)) rotate(var(--lean)); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.bunting::before { content: ''; position: absolute; left: 8%; right: 8%; top: -4.4rem; height: 5.7rem; border: solid #f3e3c7aa; border-width: 0 0 .16rem; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+.bunting span { display: grid; place-items: start center; width: 3.7rem; height: 4.6rem; padding-top: .35rem; transform: translateY(calc(var(--drop) - 1.1rem)) rotate(var(--lean)); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .bunting span b { display: grid; place-items: center; width: 1.45em; height: 1.45em; border-radius: 50%; background: var(--oat-light); color: var(--ink); font-size: 1.5rem; line-height: 1; }
 .bunting i { width: 1.6rem; }
 
-.hanging { position: absolute; top: 7.2rem; left: 0; right: 0; display: grid; place-items: start center; }
+.hanging { position: absolute; top: 7.7rem; left: 0; right: 0; display: grid; place-items: start center; }
 .join-card { display: flex; align-items: center; gap: 1.7rem; padding: 1.35rem 2.2rem 1.35rem 1.35rem; animation: sway 6s ease-in-out infinite; transform-origin: 50% -4rem; }
 .qr { width: 14.5rem; padding: 1rem; border-radius: 1rem; background: #fffdf7; }
 .qr svg { width: 100%; height: auto; }
@@ -31,14 +31,14 @@ html { font-size: min(1.25vw, 2.2222vh); }
 .game-card b { font-size: 1.9rem; line-height: 1; }
 .game-card .cover { width: 11rem; height: 9.5rem; }
 
-.bed-scene { position: absolute; left: 0; right: 0; bottom: 0; height: 18.5rem; }
-.headboard { position: absolute; left: 3rem; right: 3rem; bottom: 5rem; height: 9.5rem; border-radius: 3rem 3rem 0 0; background: repeating-linear-gradient(90deg, #00000014 0 .15rem, transparent .15rem 9.2rem), linear-gradient(#a96f47, #7e4d31); box-shadow: inset 0 .7rem 0 #c98a5b; }
-.sleepers { position: absolute; left: 4rem; right: 4rem; bottom: 3.8rem; display: flex; justify-content: space-between; }
+.bed-scene { position: absolute; left: 0; right: 0; bottom: 0; height: 20rem; }
+.headboard { position: absolute; left: 3rem; right: 3rem; bottom: 5rem; height: 11rem; border-radius: 3rem 3rem 0 0; background: repeating-linear-gradient(90deg, #00000014 0 .15rem, transparent .15rem 9.2rem), linear-gradient(#a96f47, #7e4d31); box-shadow: inset 0 .7rem 0 #c98a5b; }
+.sleepers { position: absolute; left: 4rem; right: 4rem; bottom: 5.4rem; display: flex; justify-content: space-between; }
 .sleeper { width: 10.6rem; margin: 0 -.9rem; transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); transform: translateY(2.6rem); transform-origin: 50% 100%; }
 .sleeper svg { width: 100%; height: auto; animation: breathe 3.4s ease-in-out infinite; transform-origin: 50% 100%; }
 .sleeper:nth-child(2n) svg { animation-delay: -1.3s; }
 .sleeper:nth-child(3n) svg { animation-delay: -2.2s; }
-.sleeper.picked { transform: translateY(-1.2rem) scale(1.1); z-index: 1; }
+.sleeper.picked { transform: translateY(-.6rem) scale(1.1); z-index: 1; }
 .sleeper.picked::after { content: ''; position: absolute; left: 50%; bottom: 19%; width: 3.2rem; height: 1.8rem; transform: translateX(-50%); background: var(--thread); clip-path: polygon(0 0, 42% 32%, 58% 32%, 100% 0, 100% 100%, 58% 68%, 42% 68%, 0 100%); }
 .sleeper.woke svg { animation: hop .55s ease-out; }
 .bed-quilt { position: absolute; left: 0; right: 0; bottom: 0; height: 6.6rem; z-index: 2; }
