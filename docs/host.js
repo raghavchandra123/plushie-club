@@ -39,7 +39,7 @@ export function hostClub({ onReady, onMessage, onOnline, onTakenOver }) {
       if (events.length) msgs.push({ type: 'events', events });
       link.toAll(phones.keys(), ...msgs);
       msgs.forEach(onMessage);
-      keep('club', club.save());
+      keep('evening', club.save());
     }
     for (const [cid, phone] of phones) {
       if (!phone.playerId) continue;
@@ -119,7 +119,7 @@ export function hostClub({ onReady, onMessage, onOnline, onTakenOver }) {
   async function run() {
     const code = cleanCode(saved('room')) ?? newCode();
     keep('room', code);
-    const last = saved('club');
+    const last = saved('evening');
     if (last && Date.now() - last.savedAt < STALE_MS) club.load(last, last.gameId && await logicOf(last.gameId));
     else if (last) club.remember(last);
     link = await hostRoom(code, {
