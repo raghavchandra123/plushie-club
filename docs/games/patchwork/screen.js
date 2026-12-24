@@ -12,7 +12,6 @@ const NEEDLE = `<svg viewBox="0 0 24 120" aria-hidden="true">
   <path class="pw-point" d="M10 63L11.6 58L14.1 62L12.3 119H11.7Z"/></svg>`;
 
 export function mount(root, { players, cast, play }) {
-  const seatOf = (id) => players.find((p) => p.id === id).seat;
   const each = (what) => players.forEach((p) => what(p.id));
   const timers = new Set();
   const later = (ms, what) => {
@@ -29,8 +28,8 @@ export function mount(root, { players, cast, play }) {
   }
 
   function build(state) {
-    const quilt = createQuilt(state, { seatOf });
-    const word = createWord(seatOf);
+    const quilt = createQuilt(state, { players });
+    const word = createWord(players);
     const gain = createGain();
     const rows = Array.from({ length: tally(state).cloths.length }, (_, i) => buildRow(i));
     const needles = Array.from({ length: NEEDLES }, () => h('div', { class: 'pw-needle', html: NEEDLE }, h('b', {}, `+${NEEDLE_POINTS}`)));
@@ -41,14 +40,15 @@ export function mount(root, { players, cast, play }) {
     const tape = h('div', { class: 'pw-tape' }, marks, h('div', { class: 'pw-strips' }, strips.toReversed(), steel),
       h('b', { class: 'pw-target display', style: `bottom:${(state.target * 100) / TAPE}%` }, String(state.target)));
     const frame = h('div', { class: 'pw-frame' }, quilt.node);
+    const hint = h('div', { class: 'pw-hint', hidden: true });
     const table = h('div', { class: 'pw-table' },
       h('div', { class: 'pw-wall' }),
-      h('div', { class: 'pw-rows' }, rows.map((row) => row.node)),
+      h('div', { class: 'pw-rows' }, rows.map((row) => row.node), hint),
       h('div', { class: 'pw-middle' }, h('div', { class: 'pw-line' }, word.node, gain.node), frame),
       tape,
       h('div', { class: 'pw-side' }, h('div', { class: 'card pw-card' }, total, h('span', { class: 'pw-of' }, 'of ', h('b', {}, String(state.target)))), h('div', { class: 'pw-needles' }, needles)));
     root.append(table);
-    return { table, frame, quilt, word, gain, rows, needles, total, strips, steel };
+    return { table, frame, quilt, word, gain, hint, rows, needles, total, strips, steel };
   }
 
   function drawScore(state) {
@@ -72,16 +72,30 @@ export function mount(root, { players, cast, play }) {
     ui.table.classList.toggle('reached', total >= state.target);
   }
 
-  function drawCast({ phase, path, turn, finishable, pieces, needles }) {
+  function drawCast({ phase, path, turn }) {
     cast.turn(phase === 'play' ? turn : null);
     each((id) => {
       if (phase === 'sewn') cast.mood(id, 'joy');
       else if (phase === 'snapped' || phase === 'cut') cast.mood(id, 'oops');
       else if (phase === 'play') cast.mood(id, id === turn ? 'think' : path.length ? 'shh' : 'happy');
-      const isNew = phase === 'play' && id === turn && !pieces.length && needles === NEEDLES;
-      const cue = isNew && !path.length ? ['One letter each.', 'No talking.'] : isNew && finishable ? ['Pick a cloth,', 'or go on.'] : null;
-      cast.say(id, cue && h('div', { class: 'pw-cue' }, h('div', {}, cue[0]), h('div', {}, cue[1])));
     });
+  }
+
+  function hintFor({ phase, path, finishable, pieces, needles }) {
+    if (phase !== 'play' || pieces.length || needles < NEEDLES) return null;
+    if (!path.length) return ['One letter each.', 'No talking.'];
+    return finishable ? ['Pick a cloth,', 'or go on.'] : null;
+  }
+
+  // One of two says it. In a larger company a bubble would cover whoever sits behind, so there it hangs under the cloths.
+  function drawHint(state) {
+    const lines = hintFor(state);
+    const hint = lines && h('div', { class: 'pw-cue' }, lines.map((line) => h('div', {}, line)));
+    if (players.length === 2) each((id) => cast.say(id, id === state.turn ? hint : null));
+    else {
+      ui.hint.hidden = !hint;
+      if (hint) ui.hint.replaceChildren(hint);
+    }
   }
 
   // Lifts the quilt off the table and hangs it on the wall.
@@ -109,6 +123,7 @@ export function mount(root, { players, cast, play }) {
       drawScore(state);
       ui.gain.update(state);
       drawCast(state);
+      drawHint(state);
       if (state.phase !== 'done' || ui.table.classList.contains('done')) return;
       if (isFirst) ui.table.classList.add('done');
       else hang();

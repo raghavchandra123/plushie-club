@@ -2,6 +2,7 @@ import { CLOTH_COUNT, cloth } from '../../shared/fabric.js';
 import { h, replay } from '../../shared/ui.js';
 import { outline } from './outline.js';
 import { gainOf, tally } from './score.js';
+import { inTurn } from './turns.js';
 
 const SHORTEST = 4;
 const EDGE = 0.03;
@@ -11,6 +12,7 @@ const LINK = 0.36;
 
 const svg = (size, body) => `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${body}</svg>`;
 const cellsOf = (path) => path.map((p) => p.at);
+const seatOf = (players, id) => players.find((p) => p.id === id).seat;
 
 // What shows as one shape: every sewn word, except that two words of a cloth that touch are one.
 function shapesOf(state) {
@@ -45,7 +47,7 @@ function drawShape(size, { cloth: i, words, joined }, id, isNew) {
 }
 
 // The quilt itself, the same on the TV and on the phones. Its font size is the width of one patch.
-export function createQuilt({ size, letters }, { seatOf, onTap = null }) {
+export function createQuilt({ size, letters }, { players, onTap = null }) {
   const tiles = letters.map((letter, at) => h(onTap ? 'button' : 'div', {
     class: 'pw-tile', type: onTap && 'button', 'data-at': at, onclick: onTap && (() => onTap(at)),
   }, h('i'), h('b', { class: letter.length > 1 && 'wide' }, letter)));
@@ -82,7 +84,7 @@ export function createQuilt({ size, letters }, { seatOf, onTap = null }) {
       const long = Math.hypot(bx - ax, by_ - ay);
       const [dx, dy] = [((bx - ax) / long) * LINK, ((by_ - ay) / long) * LINK];
       const line = `M${ax + dx} ${ay + dy}L${bx - dx} ${by_ - dy}`;
-      return `<g class="seat${seatOf(by)}" style="--i:${i}"><path class="pw-link-edge" d="${line}"/><path class="pw-link" d="${line}"/></g>`;
+      return `<g class="seat${seatOf(players, by)}" style="--i:${i}"><path class="pw-link-edge" d="${line}"/><path class="pw-link" d="${line}"/></g>`;
     }).join(''));
   }
 
@@ -99,7 +101,7 @@ export function createQuilt({ size, letters }, { seatOf, onTap = null }) {
         const i = step.get(at);
         const used = i !== undefined;
         if (used) tile.style.setProperty('--step', i);
-        tile.className = ['pw-tile', sewn.has(at) && 'sewn', used && `on seat${seatOf(path[i].by)}`, used && i === path.length - 1 && 'last', open.includes(at) && 'open'].filter(Boolean).join(' ');
+        tile.className = ['pw-tile', sewn.has(at) && 'sewn', used && `on seat${seatOf(players, path[i].by)}`, used && i === path.length - 1 && 'last', open.includes(at) && 'open'].filter(Boolean).join(' ');
       });
       node.dataset.phase = phase;
       linen.forEach((patch, at) => patch.classList.toggle('bare', !sewn.has(at)));
@@ -110,17 +112,20 @@ export function createQuilt({ size, letters }, { seatOf, onTap = null }) {
   };
 }
 
-// The letters so far, each in the colour of whoever added it, and a place for each one still needed.
-export function createWord(seatOf) {
+// The letters so far, each in the colour of whoever added it, and a place for each one still needed, in the colour of
+// whoever will add that one.
+export function createWord(players) {
   const node = h('div', { class: 'pw-word' });
   let shown = '';
   let last = [];
   return {
     node,
-    update({ letters, path, phase, finishable, turn }) {
+    update(state) {
+      const { letters, path, phase, finishable } = state;
+      const coming = inTurn(players, state).map((p) => p.seat);
       const long = path.reduce((sum, { at }) => sum + letters[at].length, 0);
       const missing = phase === 'play' ? Math.max(1, SHORTEST - long) : 0;
-      const print = [cellsOf(path), phase, finishable, turn].join();
+      const print = [cellsOf(path), phase, finishable, coming].join();
       if (print === shown) return;
       shown = print;
       const fresh = last.every((at, i) => at === path[i]?.at) ? last.length : 0;
@@ -129,8 +134,8 @@ export function createWord(seatOf) {
       node.classList.toggle('ready', finishable);
       node.style.setProperty('--long', long + missing);
       node.replaceChildren(
-        ...path.map(({ at, by }, i) => h('b', { class: `pw-letter seat${seatOf(by)}${i >= fresh ? ' new' : ''}`, style: `--i:${i}` }, letters[at])),
-        ...Array.from({ length: missing }, (_, i) => h('i', { class: `pw-blank seat${(seatOf(turn) + i) % 2}${i ? '' : ' next'}` })),
+        ...path.map(({ at, by }, i) => h('b', { class: `pw-letter seat${seatOf(players, by)}${i >= fresh ? ' new' : ''}`, style: `--i:${i}` }, letters[at])),
+        ...Array.from({ length: missing }, (_, i) => h('i', { class: `pw-blank seat${coming[i % coming.length]}${i ? '' : ' next'}` })),
       );
     },
   };

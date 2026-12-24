@@ -27,7 +27,7 @@ const PINE = [11, 10, 9, 8];
 const MATS = [12, 13, 14, 15];
 
 const on = (letters, extra = {}) => Game.load({ ...start().save(), size: Math.sqrt(letters.length), letters, target: 20, ...extra });
-const wait = (game) => { game.tick(1000); game.tick(20_000); };
+const wait = (game, here = game.state.players) => { game.tick(1000, here); game.tick(20_000, here); };
 const say = (game, who, what, rest = {}) => game.act(who, { do: what, n: game.publicState().moves, ...rest });
 const now = (game) => game.publicState();
 const turn = (game) => now(game).turn;
@@ -256,6 +256,115 @@ test('nonsense and late messages are ignored', () => {
   add(game, 'ann', 0);
   game.act('bob', { do: 'add', at: 1, n: 0 });
   assert.equal(word(game), 'C', 'meant for an earlier moment');
+});
+
+// ---- three or more ----
+
+const four = ['ann', 'bob', 'cat', 'dan'];
+const table = (extra = {}) => on(CARDS, { players: four, ...extra });
+const placers = (game) => now(game).path.map((p) => p.by).join();
+// Time goes by with only these phones there.
+const pass = (game, here, from = 0) => { for (let ms = from; ms <= from + 10_000; ms += 100) game.tick(ms, here); };
+
+test('with more players the turn goes round the table, and every letter remembers who placed it', () => {
+  const game = table({ turn: 2 });
+  addAll(game, [0, 1, 2]);
+  assert.equal(placers(game), 'cat,dan,ann');
+  assert.equal(turn(game), 'bob');
+  addAll(game, [3]);
+  say(game, 'cat', 'sew', { cloth: 0 });
+  assert.equal(now(game).phase, 'sewn');
+  assert.equal(turn(game), 'dan', 'whoever comes after the one who sewed starts the next word');
+});
+
+test('whoever is gone is skipped, but not at once, since a phone may only be loading its page again', () => {
+  const game = table();
+  addAll(game, [0]);
+  const here = ['ann', 'cat', 'dan'];
+  game.tick(0, four);
+  game.tick(1000, here);
+  assert.equal(turn(game), 'bob');
+  assert.deepEqual(now(game).skipped, []);
+  game.tick(10_000, here);
+  assert.equal(turn(game), 'cat');
+  assert.deepEqual(now(game).skipped, ['bob']);
+  addAll(game, [1, 2, 3]);
+  assert.equal(placers(game), 'ann,cat,dan,ann');
+  assert.equal(turn(game), 'cat', 'the next time nobody has to wait for him');
+});
+
+test('two in a row can be gone', () => {
+  const game = table();
+  pass(game, ['ann', 'dan']);
+  addAll(game, [0]);
+  assert.equal(turn(game), 'dan');
+  addAll(game, [1]);
+  assert.equal(turn(game), 'ann');
+});
+
+test('whoever comes back is in again, and a tap from before counts for nothing', () => {
+  const game = table({ turn: 1 });
+  const { moves } = now(game);
+  pass(game, ['ann', 'cat', 'dan']);
+  game.act('bob', { do: 'add', at: 0, n: moves });
+  assert.equal(word(game), '', 'meant for the turn that he missed');
+  game.tick(20_000, four);
+  assert.deepEqual(now(game).skipped, []);
+  addAll(game, [0, 1, 2]);
+  assert.equal(turn(game), 'bob');
+});
+
+test('with fewer than two phones left the game waits', () => {
+  for (const here of [[], ['ann'], ['bob']]) {
+    const game = table();
+    addAll(game, [0]);
+    pass(game, here);
+    assert.equal(turn(game), 'bob', `only ${here}`);
+    assert.deepEqual(now(game).skipped, []);
+  }
+});
+
+test('of two players nobody is ever skipped', () => {
+  for (const here of [[], ['ann'], ['bob']]) {
+    const game = on(CARDS);
+    pass(game, here);
+    assert.equal(turn(game), 'ann');
+    addAll(game, [0]);
+    pass(game, here, 20_000);
+    assert.equal(turn(game), 'bob');
+  }
+});
+
+test('nobody is skipped while the end of a word is still up', () => {
+  const game = table();
+  addAll(game, [0, 1, 2, 3]);
+  say(game, 'ann', 'sew', { cloth: 0 });
+  game.tick(0, four);
+  game.tick(10_000, ['ann', 'cat', 'dan']);
+  assert.equal(now(game).phase, 'play');
+  assert.equal(turn(game), 'bob');
+  game.tick(10_100, ['ann', 'cat', 'dan']);
+  assert.equal(turn(game), 'cat');
+});
+
+test('after the TV is loaded again, nobody is skipped for being the last to come back', () => {
+  const game = Game.load(JSON.parse(JSON.stringify(table({ turn: 3 }).save())));
+  game.tick(0, []);
+  game.tick(1500, ['ann', 'bob', 'cat']);
+  assert.equal(turn(game), 'dan');
+  game.tick(3000, four);
+  game.tick(20_000, four);
+  assert.equal(turn(game), 'dan');
+});
+
+test('everyone wins or loses together', () => {
+  const end = (target) => {
+    const game = on(CARDS, { players: four, target });
+    [CARD, SLOT, PINE, MATS].forEach((cells, i) => sew(game, cells, i));
+    return game.result.winners;
+  };
+  assert.deepEqual(end(25), four);
+  assert.deepEqual(end(26), []);
 });
 
 // ---- sewing ----
@@ -512,7 +621,7 @@ test('a saved game carries on from the same place in every phase', () => {
   };
   for (const [name, make] of Object.entries(moments)) {
     const game = make();
-    game.tick(1000);
+    game.tick(1000, players);
     const copy = copyOf(game);
     assert.deepEqual(now(copy), now(game), name);
     assert.equal(copy.over, game.over, name);
@@ -528,22 +637,31 @@ test('a saved game carries on from the same place in every phase', () => {
 
 test('nothing on the screens gives the way to a perfect quilt away', () => {
   const game = start();
-  assert.deepEqual(Object.keys(now(game)).sort(), ['finishable', 'letters', 'moves', 'needles', 'path', 'phase', 'pieces', 'size', 'target', 'turn']);
+  assert.deepEqual(Object.keys(now(game)).sort(), ['finishable', 'letters', 'moves', 'needles', 'path', 'phase', 'pieces', 'size', 'skipped', 'target', 'turn']);
   assert.deepEqual(game.privateState('ann'), {});
   assert.equal('words' in game.save(), false);
 });
 
 // ---- whole games ----
 
+const share = (kind, target, count = 2) => {
+  const points = Array.from({ length: 400 }, (_, seed) => playAs(kind, seed, count).points);
+  return points.filter((p) => p >= target).length / points.length;
+};
+
 test('a pair who plan their cloths win a little over half their first games, and a careless pair seldom', () => {
-  const share = (kind, target) => {
-    const points = Array.from({ length: 400 }, (_, seed) => playAs(kind, seed).points);
-    return points.filter((p) => p >= target).length / points.length;
-  };
   const planning = share('planning', targetFor(0));
   assert.ok(planning > 0.5 && planning < 0.65, `planning ${planning}`);
   const careless = share('careless', targetFor(0));
   assert.ok(careless < 0.25, `careless ${careless}`);
   const last = share('planning', targetFor(99));
   assert.ok(last > 0 && last < 0.1, `the last target ${last}`);
+});
+
+test('a larger company wins its first game about as often as a pair, even if everyone remembers what they had in mind', () => {
+  const pair = share('steady', targetFor(0));
+  for (const count of [3, 5, 8]) {
+    const group = share('steady', targetFor(0), count);
+    assert.ok(Math.abs(group - pair) < 0.1, `${count} players ${group}, and a pair ${pair}`);
+  }
 });

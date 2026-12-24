@@ -5,12 +5,12 @@ import { h, replay } from '../../shared/ui.js';
 import { neighbours } from './board.js';
 import { createGain, createQuilt, createWord } from './quilt.js';
 import { hasRoom, joins, PLACES, tally } from './score.js';
+import { inTurn } from './turns.js';
 
 const GIVE_UP_MS = 5000;
 const FACE = { sewn: 'joy', snapped: 'oops', cut: 'oops', done: 'happy' };
 
-export function mount(root, { me, partner, send, buzz }) {
-  const seatOf = (id) => (id === me.id ? me.seat : partner.seat);
+export function mount(root, { me, players, send, buzz }) {
   let ui = null;
   let near = null;
   let state = null;
@@ -22,6 +22,14 @@ export function mount(root, { me, partner, send, buzz }) {
   const shown = () => sent?.view ?? state;
   const isMyTurn = () => shown().phase === 'play' && shown().turn === me.id;
   const cells = () => state.path.map((p) => p.at);
+  // Whoever holds this phone is here, even if the TV has yet to notice that they are back.
+  const coming = (view) => inTurn(players, { ...view, skipped: view.skipped.filter((id) => id !== me.id) });
+
+  // Whose turn it is, everyone after that, and me at the end. Of two, only the other one.
+  function queueOf(view) {
+    const order = coming(view);
+    return players.length > 2 ? order.slice(0, order.findIndex((p) => p.id === me.id) + 1) : order.filter((p) => p.id !== me.id);
+  }
 
   function openPatches() {
     if (!isMyTurn()) return [];
@@ -32,7 +40,7 @@ export function mount(root, { me, partner, send, buzz }) {
 
   function act(what, change) {
     const timer = setTimeout(() => { sent = null; draw(); }, GIVE_UP_MS);
-    sent = { moves: state.moves, view: { ...state, finishable: false, turn: partner.id, ...change }, timer };
+    sent = { moves: state.moves, view: { ...state, finishable: false, turn: coming(state)[1].id, ...change }, timer };
     send({ ...what, n: state.moves });
     draw();
   }
@@ -45,7 +53,7 @@ export function mount(root, { me, partner, send, buzz }) {
   function tapPatch(at) {
     if (openPatches().includes(at)) act({ do: 'add', at }, { path: [...state.path, { at, by: me.id }] });
     else if (isMyTurn()) ui.quilt.refuse(at);
-    else replay(ui.head, 'shake');
+    else replay(ui.heads[queueOf(shown())[0].seat].node, 'shake');
   }
 
   function tapCloth(i) {
@@ -66,24 +74,29 @@ export function mount(root, { me, partner, send, buzz }) {
     return { node, places, gain };
   }
 
+  function buildHead({ id, seat }) {
+    const face = h('span');
+    return { face, node: h('div', { class: `pw-who seat${seat}` }, face, id === me.id && h('b', {}, 'You')), mood: '' };
+  }
+
   function build() {
-    const quilt = createQuilt(state, { seatOf, onTap: tapPatch });
-    const word = createWord(seatOf);
+    const quilt = createQuilt(state, { players, onTap: tapPatch });
+    const word = createWord(players);
     const gain = createGain();
     const banner = h('div', { class: 'pw-banner display' });
     const scissors = h('button', { class: 'pw-scissors', type: 'button', 'aria-label': 'Cut the thread', onclick: tapScissors },
       h('span', { html: ICONS.scissors }), h('b', {}, 'Cut, and break a needle'));
     const swatches = tally(state).cloths.map((_, i) => buildSwatch(i));
-    const head = h('div', { class: `pw-partner seat${partner.seat}` });
+    const heads = players.map(buildHead);
     root.addEventListener('pointerdown', (e) => { if (isArmed && !scissors.contains(e.target)) arm(false); });
     root.addEventListener('touchstart', () => {}, { passive: true });
     root.append(banner, h('div', { class: 'pw-line' }, word.node, gain.node, scissors), h('div', { class: 'pw-frame' }, quilt.node),
-      h('div', { class: 'pw-tray' }, h('div', { class: 'pw-swatches' }, swatches.map((s) => s.node)), head));
-    return { quilt, word, gain, banner, scissors, swatches, head, face: '' };
+      h('div', { class: 'pw-tray' }, h('div', { class: 'pw-swatches' }, swatches.map((s) => s.node)), h('div', { class: 'pw-queue' }, heads.map((one) => one.node))));
+    return { quilt, word, gain, banner, scissors, swatches, heads };
   }
 
   function bannerFor(view) {
-    if (view.phase === 'play') return view.turn === me.id ? 'Your letter' : `${nameOf(partner.plushie)}’s letter`;
+    if (view.phase === 'play') return view.turn === me.id ? 'Your letter' : `${nameOf(players.find((p) => p.id === view.turn).plushie)}’s letter`;
     return `${tally(view).total} of ${view.target}`;
   }
 
@@ -102,6 +115,19 @@ export function mount(root, { me, partner, send, buzz }) {
     });
   }
 
+  function drawQueue(view) {
+    const queue = queueOf(view);
+    ui.heads.forEach((head, seat) => {
+      const place = queue.indexOf(players[seat]);
+      const mood = FACE[view.phase] ?? (place ? 'happy' : view.path.length ? 'shh' : 'think');
+      head.node.hidden = place < 0;
+      head.node.style.order = place;
+      head.node.classList.toggle('now', !place);
+      if (mood !== head.mood) head.face.innerHTML = plushieHead(players[seat].plushie, mood);
+      head.mood = mood;
+    });
+  }
+
   function draw() {
     const view = shown();
     const { phase, path, finishable } = view;
@@ -112,12 +138,11 @@ export function mount(root, { me, partner, send, buzz }) {
     ui.word.update(view);
     ui.gain.update(view);
     ui.banner.textContent = bannerFor(view);
+    ui.banner.style.setProperty('--long', ui.banner.textContent.length);
     drawSwatches(view, going && finishable);
     ui.scissors.disabled = !going || !path.length;
     ui.scissors.classList.toggle('armed', isArmed && going);
-    const face = FACE[phase] ?? (path.length ? 'shh' : 'think');
-    if (face !== ui.face) ui.head.innerHTML = plushieHead(partner.plushie, face);
-    ui.face = face;
+    drawQueue(view);
     if (going && !wasMyTurn) buzz(40);
     wasMyTurn = going;
   }

@@ -7,27 +7,30 @@ import { check, sleep, start, until } from './kit.mjs';
 
 const lexicon = new Lexicon(WORDS);
 const shelf = { lexicon, rude: new Lexicon(RUDE), stock: stockOf(lexicon) };
-const { tv, inClub, pair, open, done } = await start();
+const { site, code, tv, inClub, phone, pair, open, done } = await start();
 const phones = await pair();
-const pages = [tv, ...phones];
 const ids = await inClub(({ club }) => club.players.map((p) => p.id));
+
+async function invite(...plushies) {
+  for (const plushie of plushies) phones.push(await phone(plushie));
+  ids.splice(0, ids.length, ...await inClub(({ club }) => club.players.map((p) => p.id)));
+}
 
 const game = () => inClub(({ club }) => club.game.publicState());
 const seat = (state) => ids.indexOf(state.turn);
 const mine = (state) => phones[seat(state)];
-const other = (state) => phones[1 - seat(state)];
+const other = (state) => phones[(seat(state) + 1) % phones.length];
 const patch = (at) => `.pw-tile[data-at="${at}"]`;
 const spelled = (page) => page.$$eval('.pw-letter', (all) => all.map((n) => n.textContent).join(''));
-const everywhere = (word) => until(async () => (await Promise.all(pages.map(spelled))).every((w) => w === word));
+const everywhere = (word) => until(async () => (await Promise.all([tv, ...phones].map(spelled))).every((w) => w === word));
 const countOn = (page, what) => page.$$eval(what, (all) => all.length);
-const onAll = async (what, n) => until(async () => (await Promise.all(pages.map((page) => countOn(page, what)))).every((k) => k === n));
+const onAll = async (what, n) => until(async () => (await Promise.all([tv, ...phones].map((page) => countOn(page, what)))).every((k) => k === n));
 const total = () => tv.$eval('.pw-total', (n) => Number(n.textContent));
 const playing = () => until(async () => (await game()).phase === 'play', 8000);
 const everyoneBack = () => until(() => inClub(({ club }) => club.players.every((p) => p.online)), 15_000);
 const shots = async (name) => {
   await tv.shot(`patchwork-${name}-tv.png`);
-  await phones[0].shot(`patchwork-${name}-seat0.png`);
-  await phones[1].shot(`patchwork-${name}-seat1.png`);
+  for (const [i, page] of phones.entries()) await page.shot(`patchwork-${name}-seat${i}.png`);
 };
 
 // The phone of the person whose turn it is, once it has heard so itself.
@@ -82,8 +85,54 @@ function deadPair({ size, letters, pieces }) {
   throw new Error('no dead pair on this board');
 }
 
+const boxes = (where, what) => where.evaluate((names) => names.flatMap((name) => [...document.querySelectorAll(name)].filter((n) => n.checkVisibility({ opacityProperty: true })).map((n) => {
+  const { left, right, top, bottom } = n.getBoundingClientRect();
+  return { name, left, right, top, bottom };
+})).filter((r) => r.right > r.left), what);
+const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+const clashes = (list) => list.flatMap((a, i) => list.slice(i + 1).filter((b) => !apart(a, b)).map((b) => `${a.name} on ${b.name}`));
+const outside = (list, width, height) => list.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > height + 1).map((r) => r.name);
+
+async function phonesFit(some, name) {
+  for (const [width, height] of [[390, 664], [360, 560], [430, 800]]) {
+    for (const page of some) await page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await sleep(500);
+    for (const page of some) {
+      const list = await boxes(page, ['.pw-banner', '.pw-word', '.pw-scissors', '.pw-quilt', '.pw-swatch', '.pw-who', '.pw-swatch .pw-twice', '.pw-who b']);
+      const faults = [...outside(list, width, height), ...clashes(list.filter((r) => !/ /.test(r.name)))];
+      if (await page.$eval('.pw-banner', (n) => n.scrollWidth > n.clientWidth)) faults.push('the banner is cut off');
+      const least = async (what) => Math.min(...(await boxes(page, [what])).map((r) => r.right - r.left));
+      const [patches, heads] = [await least('.pw-tile'), await least('.pw-who')];
+      check(`everything fits a ${width}x${height} phone${name}, with patches big enough to hit and heads big enough to know`, !faults.length && patches >= 48 && heads >= 30, [`${patches.toFixed(0)}px`, `${heads.toFixed(0)}px`, ...faults].join(', '));
+      await page.shot(`patchwork-18${name.replaceAll(' ', '-')}-${width}-seat${phones.indexOf(page)}.png`);
+    }
+  }
+}
+
+async function tvFits(name) {
+  for (const [width, height] of [[1920, 1080], [1024, 768], [1280, 720]]) {
+    await tv.setViewport({ width, height });
+    await sleep(400);
+    const list = await boxes(tv, ['.pw-row', '.pw-hint', '.pw-word', '.pw-frame', '.pw-tape', '.pw-card', '.pw-needles', '.cast-toy', '#corner']);
+    // A plushie's picture is a little larger than the plushie.
+    for (const toy of list.filter((r) => r.name === '.cast-toy')) {
+      toy.left += 5;
+      toy.right -= 5;
+    }
+    const faults = [...outside(list, width, height), ...clashes(list).filter((clash) => clash !== '.cast-toy on .cast-toy')];
+    check(`nothing is cut off or overlaps on a ${width}x${height} TV${name}`, !faults.length, faults.join(', '));
+    await tv.shot(`patchwork-18${name.replaceAll(' ', '-')}-${width}-tv.png`);
+  }
+}
+
+// A phone shows whoever comes before its owner, and the owner last. So it says how many letters it will take.
+const queues = () => Promise.all(phones.map((page) => boxes(page, ['.pw-who']).then((all) => all.length)));
+async function queuesAre(...lengths) {
+  return until(async () => (await queues()).join() === lengths.join());
+}
+
 // Each part starts from the menu and stands alone, so they can run side by side: node test/e2e/patchwork.mjs won
-const PARTS = { won, lost, sizes };
+const PARTS = { won, lost, sizes, group };
 for (const name of process.argv[2] ? [process.argv[2]] : Object.keys(PARTS)) {
   await inClub(({ club }) => { club.home(); });
   await phones[0].waitForSelector('.cards');
@@ -271,37 +320,100 @@ async function lost() {
 }
 
 async function sizes() {
-  const { plan: last } = await fixBoard(0.52);
+  const { plan } = await fixBoard(0.52);
   await open(phones, 'patchwork');
-  await sew(last[0][0]);
-  await sew(last[1][0]);
-  await spell(last[0][1].cells);
-  const boxes = (where, what) => where.evaluate((names) => names.flatMap((name) => [...document.querySelectorAll(name)].map((n) => {
-    const { left, right, top, bottom } = n.getBoundingClientRect();
-    return { name, left, right, top, bottom };
-  })).filter((r) => r.right > r.left), what);
-  const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
-  const clashes = (list) => list.flatMap((a, i) => list.slice(i + 1).filter((b) => !apart(a, b)).map((b) => `${a.name} on ${b.name}`));
+  await sew(plan[0][0]);
+  await sew(plan[1][0]);
+  await spell(plan[0][1].cells);
+  await phonesFit(phones, '');
+  await tvFits('');
+}
 
-  for (const [width, height] of [[390, 664], [360, 560], [430, 800]]) {
-    for (const phone of phones) await phone.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    await sleep(500);
-    for (const phone of phones) {
-      const list = await boxes(phone, ['.pw-banner', '.pw-word', '.pw-scissors', '.pw-quilt', '.pw-swatch', '.pw-swatch .pw-twice']);
-      const outside = list.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > height).map((r) => r.name);
-      const hits = clashes(list.filter((r) => r.name !== '.pw-swatch .pw-twice'));
-      const smallest = Math.min(...(await boxes(phone, ['.pw-tile'])).map((r) => r.right - r.left));
-      check(`everything fits a ${width}x${height} phone, with patches big enough to hit`, !outside.length && !hits.length && smallest >= 48, [`${smallest.toFixed(0)}px`, ...outside, ...hits].join(', '));
-    }
-    await phones[0].shot(`patchwork-18-${width}-seat0.png`);
-    await phones[1].shot(`patchwork-18-${width}-seat1.png`);
-  }
-  for (const [width, height] of [[1920, 1080], [1024, 768], [1280, 720]]) {
-    await tv.setViewport({ width, height });
+// Three play a whole game, and then five and eight the beginning of one.
+async function group() {
+  await invite('dino');
+  const { board, plan } = await fixBoard(0.31);
+  await open(phones, 'patchwork');
+  await sleep(600);
+  check('one of three has the turn, and the others see how soon they have it', await queuesAre(0, 2, 3), (await queues()).join());
+  await shots('20-three-start');
+  const [first, second] = plan[0];
+  await spell(first.cells.slice(0, 2));
+  check('the turn goes to the third', seat(await game()) === 2 && await queuesAre(2, 3, 0));
+  await sleep(300);
+  await shots('21-three-letters');
+  await spell(first.cells.slice(2));
+  const colours = (page) => page.$$eval('.pw-letter', (all) => all.map((n) => n.className.match(/seat\d/)[0].at(-1)).join(''));
+  check('every letter has the colour of whoever placed it', await until(async () => (await Promise.all([tv, ...phones].map(colours))).every((c) => c === '0120')));
+  check('a hint for everybody hangs under the cloths', await tv.$eval('.pw-hint:not([hidden])', (n) => n.textContent) === 'Pick a cloth,or go on.' && !await tv.$('.cast-bubble:not([hidden])'));
+  await tvFits(' for three');
+  await phonesFit(phones, ' for three');
+  await choose(first.cloth);
+  await sleep(700);
+  await shots('22-three-sewn');
+  await playing();
+
+  const state = await game();
+  const gone = mine(state);
+  const goneSeat = seat(state);
+  await gone.goto('about:blank');
+  check('the game waits a moment for a phone that is gone', !await until(async () => seat(await game()) !== goneSeat, 2500));
+  check('and then goes on without it', await until(async () => seat(await game()) === (goneSeat + 1) % 3, 6000));
+  await sleep(300);
+  await tv.shot('patchwork-23-three-gone-tv.png');
+  const [cat, ann] = [phones[(goneSeat + 1) % 3], phones[(goneSeat + 2) % 3]];
+  check('the others no longer see it in the queue', await until(async () => (await boxes(ann, ['.pw-who'])).length === 2));
+  await ann.shot('patchwork-23-three-gone-phone.png');
+  await add(second.cells[0]);
+  await add(second.cells[1]);
+  check('its turn passes at once from then on', mine(await game()) === cat);
+  await gone.goto(`${site}play#${code}`);
+  check('it is in again as soon as it is back', await until(async () => !(await game()).skipped.length, 12_000));
+  await spell(second.cells.slice(2, 3));
+  await gone.waitForSelector('.pw-quilt', { timeout: 8000 });
+  await spell(second.cells.slice(3));
+  check('and gets its turn', (await game()).path.some((p) => p.by === ids[goneSeat]));
+  await choose(second.cloth);
+  await playing();
+  const kept = await game();
+  await tv.reload();
+  await until(() => tv.$('.pw-quilt'), 12_000);
+  await everyoneBack();
+  await sleep(5000);
+  check('nobody loses their turn when the TV loads its page again', JSON.stringify(await game()) === JSON.stringify(kept));
+  for (const piece of plan.slice(1).flat()) await sew(piece);
+  check('the eighth word ends the game', await until(async () => (await game()).phase === 'done', 8000));
+  await sleep(1500);
+  await shots('24-three-hung');
+  check('all three have won', await until(async () => await tv.$('.ending') && (await inClub(({ club }) => club.game.result.winners.length)) === 3, 8000));
+  for (const page of phones) await page.waitForSelector('.ending-buttons', { timeout: 8000 });
+  await sleep(1000);
+  await shots('25-three-won');
+  check('with every patch sewn', (await game()).pieces.flatMap((piece) => piece.cells).length === board.letters.length);
+
+  for (const [name, plushies, dice] of [[' for five', ['pugly', 'brock'], 0.52], [' for eight', ['jasper', 'kenny', 'jeffrey'], 0.77]]) {
+    await inClub(({ club }) => { club.home(); });
+    await phones[0].waitForSelector('.cards');
+    await invite(...plushies);
+    const { plan: next } = await fixBoard(dice);
+    await open(phones, 'patchwork');
+    await sleep(600);
+    await tvFits(`${name} at the start`);
+    await sew(next[0][0]);
+    await sew(next[1][0]);
+    await spell(next[0][1].cells);
     await sleep(400);
-    const list = await boxes(tv, ['.pw-rows', '.pw-word', '.pw-frame', '.pw-tape', '.pw-card', '.pw-needles', '.cast', '#corner']);
-    const outside = list.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > height + 1).map((r) => r.name);
-    check(`nothing is cut off or overlaps on a ${width}x${height} TV`, !outside.length && !clashes(list).length, [...outside, ...clashes(list)].join(', '));
-    await tv.shot(`patchwork-18-${width}-tv.png`);
+    const [last, going] = [phones[(seat(await game()) + phones.length - 1) % phones.length], mine(await game())];
+    check(`the last in a queue${name} sees everybody`, (await boxes(last, ['.pw-who'])).length === phones.length);
+    await phonesFit([going, other(await game()), last], name);
+    await tvFits(name);
+    await choose(next[0][1].cloth);
+    await sleep(900);
+    await shots(`26${name.replaceAll(' ', '-')}-sewn`);
+    await playing();
+    await spell(deadPair(await game()));
+    await sleep(700);
+    await shots(`27${name.replaceAll(' ', '-')}-snapped`);
+    await playing();
   }
 }
