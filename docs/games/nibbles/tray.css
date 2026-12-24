@@ -1,0 +1,24 @@
+/* The tray of letter biscuits, on the TV and on the phones: 1em is one biscuit wide. */
+.nb-tray { position: relative; isolation: isolate; width: calc(var(--n) * 1em); height: calc(var(--n) * 1em); font-size: var(--bite); }
+.nb-places { display: grid; grid-template-columns: repeat(var(--n), 1em); grid-auto-rows: 1em; }
+.nb-place { position: relative; display: grid; place-items: center; width: 1em; height: 1em; --dough: #f3d9a4; --crust: #b9803a; }
+.nb-place > i { position: absolute; inset: 0; filter: drop-shadow(0 .03em .04em #0009); }
+.nb-place svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nb-dough { fill: var(--dough); stroke: var(--crust); stroke-width: 2.5; transition: fill .12s; }
+.nb-under { fill: var(--crust); }
+.nb-holes { fill: #a26d2f66; }
+.nb-place > b { position: relative; font-family: Yeseva, Georgia, serif; font-size: .56em; line-height: 1; color: #3a2112; text-shadow: 0 .03em 0 #fff6; }
+.nb-place > .wide { font-size: .46em; letter-spacing: -.02em; }
+.nb-place.on { z-index: 1; --dough: color-mix(in srgb, var(--thread) 72%, #fff); --crust: var(--deep); }
+.nb-place.on > * { transform: scale(1.07); }
+.nb-place.eaten { --dough: var(--thread); --crust: var(--deep); }
+.nb-place.eaten > * { animation: nb-eaten .55s .12s cubic-bezier(.5, -.4, .8, .6) forwards; }
+.nb-place.fresh > * { animation: nb-fresh .38s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+.nb-place.refused { animation: nb-refused .32s ease-in-out; }
+.nb-links { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.nb-links svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; }
+.nb-link-edge { stroke: #2a170c; stroke-width: .16; }
+.nb-link { stroke: var(--thread); stroke-width: .1; }
+@keyframes nb-eaten { 30% { transform: scale(1.12) rotate(-3deg); } to { transform: scale(0) rotate(14deg); opacity: 0; } }
+@keyframes nb-fresh { from { transform: translateY(-.7em) scale(.7); opacity: 0; } }
+@keyframes nb-refused { 25% { transform: translateX(-.06em); } 75% { transform: translateX(.06em); } }

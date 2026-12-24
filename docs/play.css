@@ -17,10 +17,10 @@ h1 { font-size: 2.1rem; line-height: 1.1; text-align: center; }
 .small-button { display: flex; align-items: center; gap: .5rem; min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: .5rem; font-size: 1.05rem; background: #0005; box-shadow: inset 0 0 0 1px #ffffff1f; }
 .tiny-head { display: block; width: 2.5rem; }
 
-.cards { width: 100%; max-width: 24rem; display: grid; gap: .8rem; }
-.game-card { width: 100%; height: min(8.3rem, 19vh); padding: .8rem; display: flex; align-items: center; gap: 1.2rem; text-align: left; }
+.cards { width: 100%; max-width: 24rem; display: grid; gap: .65rem; }
+.game-card { width: 100%; height: min(7.2rem, 15.4vh); padding: .65rem; display: flex; align-items: center; gap: 1.2rem; text-align: left; }
 .game-card:active { transform: scale(.98); }
-.game-card .cover { width: 8.2rem; height: 100%; font-size: .7rem; flex: none; border-radius: .35rem; }
+.game-card .cover { width: 8.2rem; height: 100%; font-size: .6rem; flex: none; border-radius: .35rem; }
 .game-card .about { display: grid; gap: .25rem; }
 .game-card b { font-family: Yeseva, serif; font-weight: 400; font-size: 1.6rem; line-height: 1.05; }
 .game-card small { font-size: .95rem; color: var(--leather); }

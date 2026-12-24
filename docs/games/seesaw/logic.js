@@ -1,11 +1,10 @@
-import { nameOf } from '../../art/plushies.js';
 import { shuffle } from '../../shared/rng.js';
+import { winTitle } from '../../shared/winners.js';
 import { FINISH, PATIENCE, chipsFor, cues } from './cues.js';
 import { TABLES, deal, route, sizesFor } from './deal.js';
 import { SLACK } from './trial.js';
 import { say, unitFor } from './weights.js';
 
-const NUMBERS = ['', '', '', 'Three', 'Four', 'Five', 'Six', 'Seven'];
 const sum = (things) => things.reduce((total, t) => total + t.kg, 0);
 const chips = (count) => `${count} ${count === 1 ? 'chip' : 'chips'}`;
 
@@ -49,11 +48,10 @@ export class Game {
   get result() {
     if (!this.over) return null;
     const { players, plushies, chips: left } = this.state;
-    const [first, second, third] = this.winners.map((seat) => nameOf(plushies[seat]));
-    const most = left[this.winners[0]];
-    const note = players.length === 2 ? `${chipsFor(2)}–${chipsFor(2) - most}` : `${chips(most)} ${second ? 'each' : 'left'}`;
-    const title = third ? `${NUMBERS[this.winners.length]} winners` : second ? `${first} and ${second} win` : `${first} wins`;
-    return { winners: this.winners.map((seat) => players[seat]), title, note };
+    const { winners } = this;
+    const most = left[winners[0]];
+    const note = players.length === 2 ? `${chipsFor(2)}–${chipsFor(2) - most}` : `${chips(most)} ${winners[1] === undefined ? 'left' : 'each'}`;
+    return { winners: winners.map((seat) => players[seat]), title: winTitle(winners.map((seat) => plushies[seat])), note };
   }
 
   // The seats with the most chips left.

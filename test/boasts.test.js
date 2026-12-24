@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { boast } from '../docs/games/boasts.js';
 
 test('nothing has been played yet', () => {
-  for (const id of ['patchwork', 'oneword', 'seesaw', 'afterhours']) assert.equal(boast(id, undefined, ['henry', 'peter']), '');
+  for (const id of ['patchwork', 'oneword', 'seesaw', 'afterhours', 'nibbles']) assert.equal(boast(id, undefined, ['henry', 'peter']), '');
 });
 
 test('two people see how they stand at Seesaw', () => {
@@ -24,6 +24,11 @@ test('a larger company sees who has won the most', () => {
 test('scores and levels', () => {
   assert.equal(boast('patchwork', { best: 51 }, []), 'Best 51');
   assert.equal(boast('oneword', { level: 1 }, []), 'Level 2');
+});
+
+test('the longest word anybody ate at Nibbles', () => {
+  assert.equal(boast('nibbles', { best: { word: 'sprinter', plushie: 'dino' } }, ['henry', 'peter']), 'Longest: sprinter');
+  assert.equal(boast('nibbles', { best: null }, ['henry', 'peter']), '');
 });
 
 test('every size of company has its own best at After Hours', () => {

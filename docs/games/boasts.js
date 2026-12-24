@@ -15,6 +15,7 @@ const BOASTS = {
     const score = best[plushies.length];
     return score ? `Best ${score.toLocaleString('en-GB')}` : '';
   },
+  nibbles: ({ best }) => (best ? `Longest: ${best.word}` : ''),
 };
 
 export const boast = (gameId, keepsake, plushies) => (keepsake ? BOASTS[gameId](keepsake, plushies) : '');

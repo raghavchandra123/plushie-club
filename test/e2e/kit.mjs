@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { GAMES } from '../../docs/games/index.js';
 
 if (!process.env.GUARDED) throw new Error('Run this through the memory guard: node tools/guard.mjs node <test>');
 
@@ -89,7 +90,7 @@ export async function start({ width = 1280, height = 720 } = {}) {
 
   // Opens a game from the first phone, and waits for all three pages to show it.
   async function open(phones, gameId) {
-    const n = ['patchwork', 'oneword', 'seesaw', 'afterhours'].indexOf(gameId);
+    const n = GAMES.findIndex((g) => g.id === gameId);
     await (await phones[0].$$('.game-card'))[n].tap();
     for (const page of [tv, ...phones]) await page.waitForSelector(`.game-${gameId} > *`, { timeout: 15_000 });
   }
