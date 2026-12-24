@@ -5,8 +5,8 @@ import { Club } from '../docs/club.js';
 const plushies = ['henry', 'dino', 'pugly'];
 
 class Tap {
-  constructor({ players, round, first }) {
-    Object.assign(this, { players, round, first, taps: 0, events: [], over: false, stars: 0 });
+  constructor({ players, round, first, keepsake }) {
+    Object.assign(this, { players, round, first, last: keepsake, taps: 0, events: [], over: false, stars: 0 });
   }
   act(id, msg) {
     if (msg.do !== 'tap') return;
@@ -105,6 +105,7 @@ test('playing again is the next round, and the other person starts', () => {
   for (let i = 0; i < 3; i++) club.act(a.id, { do: 'tap' });
   club.open('tap', Tap);
   assert.deepEqual([club.game.round, club.game.first], [1, 1]);
+  assert.equal(club.game.last.taps, 3);
   assert.equal(club.publicState().over, false);
   club.home();
   assert.equal(club.scene, 'menu');

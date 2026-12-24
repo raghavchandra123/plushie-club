@@ -73,7 +73,7 @@ export class Club {
     const round = this.rounds[gameId] ?? 0;
     this.close();
     this.gameId = gameId;
-    this.game = new Logic({ players: this.players.map((p) => p.id), round, first: round % SEATS, rng: this.rng });
+    this.game = new Logic({ players: this.players.map((p) => p.id), round, first: round % SEATS, rng: this.rng, keepsake: this.keepsakes[gameId] ?? null });
     this.scene = 'game';
     this.opened++;
   }
