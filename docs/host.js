@@ -7,6 +7,8 @@ import { cleanCode, newCode } from './net/room.js';
 const BEAT_MS = 2000;
 const GONE_MS = 7000;
 const STALE_MS = 12 * 60 * 60_000;
+// Goes up whenever a game in progress is saved in a new shape, because an older one could not go on then.
+const SHAPE = 2;
 
 export const club = new Club({ plushies: PLUSHIES.map((p) => p.id) });
 export const phones = new Map();
@@ -39,7 +41,7 @@ export function hostClub({ onReady, onMessage, onOnline, onTakenOver }) {
       if (events.length) msgs.push({ type: 'events', events });
       link.toAll(phones.keys(), ...msgs);
       msgs.forEach(onMessage);
-      keep('evening', club.save());
+      keep('evening', { ...club.save(), shape: SHAPE });
     }
     for (const [cid, phone] of phones) {
       if (!phone.playerId) continue;
@@ -120,7 +122,7 @@ export function hostClub({ onReady, onMessage, onOnline, onTakenOver }) {
     const code = cleanCode(saved('room')) ?? newCode();
     keep('room', code);
     const last = saved('evening');
-    if (last && Date.now() - last.savedAt < STALE_MS) club.load(last, last.gameId && await logicOf(last.gameId));
+    if (last?.shape === SHAPE && Date.now() - last.savedAt < STALE_MS) club.load(last, last.gameId && await logicOf(last.gameId));
     else if (last) club.remember(last);
     link = await hostRoom(code, {
       onOnline,

@@ -252,9 +252,9 @@ export function mount(root, { me, players, send, buzz }) {
   };
 
   return {
-    update(next, mine) {
+    update(next, own) {
       state = next;
-      map = mine.map;
+      map = own.map;
       if (!board) {
         board = createBoard(state.words, 'button');
         board.cards.forEach((card, i) => card.addEventListener('click', () => { if (role === 'give') link(i); else if (picking()) lift(i); }));
