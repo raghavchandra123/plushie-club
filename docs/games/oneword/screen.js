@@ -1,13 +1,14 @@
 import { nameOf, plushieHead } from '../../art/plushies.js';
 import { h, replay } from '../../shared/ui.js';
-import { capital, clueNumber, createBoard, drawStakes, fit, fitDisplay, pips } from './parts.js';
+import { capital, clueNumber, createBoard, drawStakes, fit, fitDisplay, pips, sideOf } from './parts.js';
 
 const DARK_MS = 2500;
 
 export function mount(root, { players, cast, play }) {
   const top = h('div', { class: 'ow-top' });
   const stakes = h('div', { class: 'ow-stakes' });
-  const lists = players.map((p) => h('div', { class: `card ow-list seat${p.seat}` }));
+  const sides = [0, 1].map((side) => players.filter((p) => sideOf(p) === side));
+  const lists = sides.map((_, side) => h('div', { class: `card ow-list ow-side${side}${players.length > 4 ? ' ow-high' : ''}` }));
   let state = null;
   let board = null;
   let shown = '';
@@ -19,18 +20,19 @@ export function mount(root, { players, cast, play }) {
   function look(i) {
     const { found, misses, held, miss, trap, maps } = state;
     if (maps) {
-      const kinds = players.map((p) => [maps[p.id][i] === 'blank' && i === miss && misses[p.id].includes(i) ? 'missed' : maps[p.id][i], p]).filter(([kind]) => kind !== 'blank');
+      const kinds = sides.map(([first], side) => (i === miss && misses[side][i] ? ['missed', on(misses[side][i])] : [maps[side][i], first])).filter(([kind]) => kind !== 'blank');
       return {
         classes: [i === trap && 'sprung', i === miss && 'missed', found[i] ? 'found' : !kinds.length && 'dead'].filter(Boolean),
         signs: i === trap ? [['sprung', players[0]], ...kinds] : kinds,
       };
     }
     if (found[i]) return { classes: ['found'], signs: [['found', on(found[i])]] };
-    const not = players.filter((p) => misses[p.id].includes(i));
-    const hands = players.filter((p) => held[p.id] === i);
+    const not = misses.map((side) => side[i]).filter(Boolean).map(on);
+    const hands = sides.flat().filter((p) => held[p.id] === i);
     return {
       classes: [i === miss && 'missed', hands.length && `held seat${hands[0].seat}`, not.length === 2 && 'dead'].filter(Boolean),
-      signs: [...not.map((p) => ['missed', p]), ...hands.map((p) => ['held', p])],
+      signs: not.map((p) => ['missed', p]),
+      hands,
     };
   }
 
@@ -48,29 +50,34 @@ export function mount(root, { players, cast, play }) {
     top.replaceChildren(head, h('b', { class: 'display brass-text', style: fitDisplay(word, 8.4) }, capital(word)), clueNumber(n));
   }
 
-  function drawList(list, player) {
+  function drawList(list, side) {
     const { clues, phase } = state;
-    const theirs = clues.filter((c) => c.by === player.id);
+    const theirs = clues.filter((c) => sideOf(on(c.by)) === side);
     const now = ['guess', 'rest'].includes(phase) ? clues.at(-1) : null;
     const key = JSON.stringify([theirs, now?.by]);
     if (list.dataset.key === key) return;
     list.dataset.key = key;
     list.hidden = !theirs.length;
-    list.replaceChildren(...theirs.map((c) => h('div', { class: c === now ? 'now' : '' }, h('b', { style: fit(c.word, 5) }, c.word), pips(c.n, c.got))));
+    list.replaceChildren(...theirs.map((c) => h('div', { class: `seat${on(c.by).seat}${c === now ? ' now' : ''}` }, h('b', { style: fit(c.word, 5) }, c.word), pips(c.n, c.got))));
   }
 
   function drawCast() {
-    const { phase, giver, guesser, held, miss, trap } = state;
+    const { phase, side, giver, held, miss, trap } = state;
     const lost = miss !== null || trap !== null;
     const mood = {
-      clue: (id) => (id === giver ? 'think' : 'happy'),
-      guess: (id) => (id === giver ? 'shh' : held[id] === null ? 'happy' : 'think'),
+      clue: ({ id }) => (id === giver ? 'think' : 'happy'),
+      guess: (p) => (sideOf(p) === side ? 'shh' : held[p.id] === null ? 'happy' : 'think'),
       last: () => 'think',
       rest: () => (lost ? 'oops' : 'joy'),
       over: () => (lost ? 'oops' : 'joy'),
     }[phase];
-    for (const { id } of players) cast.mood(id, mood(id));
-    cast.turn({ clue: giver, guess: guesser }[phase] ?? null);
+    const lit = { clue: ({ id }) => id === giver, guess: (p) => sideOf(p) !== side }[phase];
+    const dimmed = { clue: (p) => sideOf(p) !== side, guess: (p) => sideOf(p) === side }[phase];
+    for (const p of players) {
+      cast.mood(p.id, mood(p));
+      cast.el(p.id).classList.toggle('on', Boolean(lit?.(p)));
+      cast.el(p.id).classList.toggle('off', Boolean(dimmed?.(p)));
+    }
   }
 
   function deal() {
@@ -129,7 +136,7 @@ export function mount(root, { players, cast, play }) {
       board.draw(look);
       drawTop();
       drawStakes(stakes, state);
-      players.forEach((p, k) => drawList(lists[k], p));
+      lists.forEach(drawList);
       drawCast();
     },
     event(e) { EVENTS[e.type](e); },

@@ -2,10 +2,13 @@ import { plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
 import { h } from '../../shared/ui.js';
 
+// Even seats are on the left of the TV, odd seats on the right.
+export const sideOf = (player) => player.seat % 2;
+
 const MOODS = { found: 'joy', missed: 'oops', held: 'think', own: 'happy' };
 
 // A round sign on a card: whose hand is on it, who found it, whose word it is not, and at the end whose it was.
-const sign = (what, player) => h('span', { class: `ow-sign ow-${what} seat${player.seat}`, html: MOODS[what] ? plushieHead(player.plushie, MOODS[what]) : ICONS[what] ?? ICONS.skull });
+const sign = (what, player) => h('span', { class: `ow-sign ow-${what} ow-side${sideOf(player)} seat${player.seat}`, html: MOODS[what] ? plushieHead(player.plushie, MOODS[what]) : ICONS[what] ?? ICONS.skull });
 
 export const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
@@ -44,15 +47,16 @@ export function createBoard(words, tag) {
   return {
     node: h('div', { class: 'ow-board' }, cards),
     cards,
-    // look(i) gives the card's classes, and its signs as [what, player].
+    // look(i) gives the card's classes, its signs as [what, player], and the players whose hands are on it.
     draw(look) {
       cards.forEach((card, i) => {
-        const { classes, signs } = look(i);
-        const key = JSON.stringify([classes, signs.map(([what, player]) => [what, player.seat])]);
+        const { classes, signs, hands = [] } = look(i);
+        const key = JSON.stringify([classes, signs.map(([what, player]) => [what, player.seat]), hands.map((player) => player.seat)]);
         if (drawn[i] === key) return;
         drawn[i] = key;
         card.className = ['card ow-card', ...classes].join(' ');
         card.replaceChildren(card.querySelector('b'), ...signs.map((s) => sign(...s)));
+        if (hands.length) card.append(h('span', { class: 'ow-hands' }, hands.map((player) => h('i', { class: `ow-side${sideOf(player)}` }, sign('held', player)))));
       });
     },
   };
