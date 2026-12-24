@@ -6,7 +6,7 @@ export function createCast(players) {
   const all = new Map(players.map((p) => {
     const toy = h('div', { class: 'cast-toy' });
     const bubble = h('div', { class: 'cast-bubble', hidden: true });
-    const node = h('div', { class: `cast cast-${p.seat ? 'right' : 'left'} seat${p.seat}` }, bubble, toy, h('div', { class: 'cast-cushion' }));
+    const node = h('div', { class: `cast cast-${p.seat ? 'right' : 'left'} seat${p.seat}` }, bubble, toy, h('div', { class: 'cast-stool' }));
     warm(p.plushie);
     return [p.id, { ...p, toy, bubble, node, mood: 'happy', shown: '' }];
   }));

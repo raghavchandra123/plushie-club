@@ -9,8 +9,8 @@ await picker.shot('phone-pick.png');
 await picker.close();
 
 const a = await phone('henry');
-await a.waitForSelector('.dotted');
-check('the plushie wakes up on the TV', await until(() => tv.$eval('.sleeper.picked', (n) => n.dataset.mood === 'happy').catch(() => false)));
+await a.waitForSelector('.waiting-for');
+check('the plushie wakes up on the TV', await until(() => tv.$eval('.sitter.picked', (n) => n.dataset.mood === 'happy').catch(() => false)));
 await sleep(700);
 await a.shot('phone-wait.png');
 await tv.shot('lobby-one.png');
@@ -49,6 +49,6 @@ const typed = await (await browser.createBrowserContext()).newPage();
 await typed.setViewport({ width: 390, height: 664, isMobile: true, hasTouch: true });
 await typed.goto(`${site}play`);
 await typed.type('#code', code.toLowerCase());
-await typed.tap('.felt-button');
+await typed.tap('.plate');
 check('typing the code works too', await until(async () => Boolean(await typed.$('.pick')), 12_000));
 await done();

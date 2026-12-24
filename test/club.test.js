@@ -5,14 +5,14 @@ import { Club } from '../docs/club.js';
 const plushies = ['henry', 'dino', 'pugly'];
 
 class Tap {
-  constructor({ players, round, first, keepsake }) {
-    Object.assign(this, { players, round, first, last: keepsake, taps: 0, events: [], over: false, stars: 0 });
+  constructor({ players, plushies: toys, round, first, keepsake }) {
+    Object.assign(this, { players, toys, round, first, last: keepsake, taps: 0, events: [], over: false, result: null });
   }
   act(id, msg) {
     if (msg.do !== 'tap') return;
     this.taps++;
     this.events.push({ type: 'tapped', by: id });
-    if (this.taps === 3) { this.over = true; this.stars = 2; this.keepsake = { taps: 3 }; }
+    if (this.taps === 3) { this.over = true; this.result = { winners: [id], title: 'Tapped', note: '3 taps' }; this.keepsake = { taps: 3 }; }
   }
   tick() {}
   publicState() { return { taps: this.taps }; }
@@ -86,13 +86,17 @@ test('a game runs, ends, and is remembered', () => {
   club.open('tap', Tap);
   assert.equal(club.scene, 'game');
   assert.deepEqual(club.game.players, [a.id, b.id]);
+  assert.deepEqual(club.game.toys, ['henry', 'dino']);
+  assert.equal(club.publicState().result, null);
   for (const id of [a.id, b.id, a.id]) club.act(id, { do: 'tap' });
   const state = club.publicState();
   assert.equal(state.game.taps, 3);
   assert.equal(state.over, true);
-  assert.equal(state.stars, 2);
+  assert.deepEqual(state.result, { winners: [a.id], title: 'Tapped', note: '3 taps' });
   assert.equal(state.keepsakes.tap.taps, 3);
-  assert.deepEqual(club.drain().map((e) => e.type), ['tapped', 'tapped', 'tapped', 'over']);
+  const events = club.drain();
+  assert.deepEqual(events.map((e) => e.type), ['tapped', 'tapped', 'tapped', 'over']);
+  assert.deepEqual(events.at(-1).winners, [a.id]);
   assert.deepEqual(club.drain(), []);
   club.act(a.id, { do: 'tap' });
   assert.equal(club.publicState().game.taps, 3);

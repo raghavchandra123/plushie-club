@@ -1,4 +1,5 @@
 import { MOODS, PLUSHIES, plushie, plushieHead, warm } from './art/plushies.js';
+import { boast } from './games/boasts.js';
 import { cover } from './games/covers.js';
 import { GAMES, phoneOf } from './games/index.js';
 import { joinRoom } from './net/link.js';
@@ -80,7 +81,7 @@ function render() {
 function askForCode() {
   show('code', () => {
     const input = h('input', { id: 'code', maxlength: 8, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go', 'aria-label': 'Code on the TV' });
-    const go = h('button', { class: 'felt-button', type: 'submit', disabled: true }, 'Join');
+    const go = h('button', { class: 'plate', type: 'submit', disabled: true }, 'Join');
     input.addEventListener('input', () => { go.disabled = !cleanCode(input.value); });
     app.append(h('form', { onsubmit: (e) => { e.preventDefault(); location.hash = cleanCode(input.value); } }, h('h1', {}, 'Code on the TV'), input, go));
   });
@@ -88,7 +89,7 @@ function askForCode() {
 
 function renderJoin() {
   show('join', () => {
-    ui.picks = PLUSHIES.map((p) => h('button', { type: 'button', class: 'felt pick', 'data-id': p.id, 'aria-label': p.name, onclick: () => net.send('join', { plushie: p.id }) }, h('span', { html: plushie(p.id) })));
+    ui.picks = PLUSHIES.map((p) => h('button', { type: 'button', class: 'pick', 'data-id': p.id, 'aria-label': p.name, onclick: () => net.send('join', { plushie: p.id }) }, h('span', { html: plushie(p.id) })));
     app.append(h('h1', {}, 'Pick your plushie'), h('div', { class: 'picks' }, ui.picks));
   });
   const full = state.players.length === 2;
@@ -102,7 +103,7 @@ function renderWait(mine) {
   show(`wait-${mine.plushie}`, () => {
     app.append(
       h('div', { class: 'me', html: plushie(mine.plushie, 'joy') }),
-      h('p', { class: 'dotted' }, h('span', { html: ICONS.phone }), 'One more to go'),
+      h('p', { class: 'waiting-for' }, 'Waiting for company…'),
       h('button', { class: 'small-button', type: 'button', onclick: () => net.send('leave') }, 'Swap plushie'),
     );
   });
@@ -111,7 +112,8 @@ function renderWait(mine) {
 function renderMenu(mine) {
   show('menu', () => {
     app.append(
-      h('div', { class: 'cards' }, GAMES.map((g) => h('button', { class: 'felt game-card', type: 'button', onclick: () => net.send('open', { game: g.id }) }, cover(g.id), h('b', {}, g.name)))),
+      h('div', { class: 'cards' }, GAMES.map((g) => h('button', { class: 'card game-card', type: 'button', onclick: () => net.send('open', { game: g.id }) },
+        cover(g.id), h('span', { class: 'about' }, h('b', {}, g.name), h('small', {}, boast(g.id, state.keepsakes[g.id], state.players.map((p) => p.plushie))))))),
       h('button', { class: 'small-button', type: 'button', onclick: () => net.send('leave') }, h('span', { class: 'tiny-head', html: plushieHead(mine.plushie) }), 'Swap plushie'),
     );
   });
@@ -121,8 +123,8 @@ async function buildGame(key, mine) {
   const { gameId } = state;
   const root = h('div', { class: `game game-${gameId}` });
   const leave = h('div', { class: 'leave', hidden: true },
-    h('button', { class: 'sew-button', type: 'button', 'aria-label': 'Leave this game', html: ICONS.home, onclick: () => net.send('home') }),
-    h('button', { class: 'sew-button quiet', type: 'button', 'aria-label': 'Keep playing', html: ICONS.cross, onclick: () => { leave.hidden = true; } }));
+    h('button', { class: 'chip', type: 'button', 'aria-label': 'Leave this game', html: ICONS.home, onclick: () => net.send('home') }),
+    h('button', { class: 'chip quiet', type: 'button', 'aria-label': 'Keep playing', html: ICONS.cross, onclick: () => { leave.hidden = true; } }));
   app.append(
     h('header', {},
       h('span', { class: 'tiny-head', html: plushieHead(mine.plushie) }),
@@ -131,7 +133,7 @@ async function buildGame(key, mine) {
     leave,
   );
   for (const p of state.players) warm(p.plushie, MOODS, '-head');
-  warm(mine.plushie, ['joy']);
+  warm(mine.plushie, ['joy', 'oops']);
   waiting = [];
   const mount = await phoneOf(gameId);
   if (view !== key) return;
@@ -141,15 +143,16 @@ async function buildGame(key, mine) {
   waiting.splice(0).forEach((e) => ui.game.event(e));
 }
 
-async function finale(key, mine, stars) {
+async function finale(key, mine, { winners, title, note }) {
   await wait(FINALE_MS);
   if (view !== key) return;
   app.append(h('div', { class: 'ending' },
-    h('div', { class: 'stars', role: 'img', 'aria-label': `${stars} stars out of 3` }, [0, 1, 2].map((i) => h('i', { class: i < stars ? 'won' : '', style: `--i:${i}` }))),
-    h('div', { class: 'me', html: plushie(mine.plushie, 'joy') }),
+    h('div', { class: 'me', html: plushie(mine.plushie, winners.includes(mine.id) ? 'joy' : 'oops') }),
+    h('h1', { class: 'brass-text' }, title),
+    note && h('p', {}, note),
     h('div', { class: 'ending-buttons' },
-      h('button', { class: 'sew-button', type: 'button', 'aria-label': 'Play again', html: ICONS.again, onclick: () => net.send('again') }),
-      h('button', { class: 'sew-button quiet', type: 'button', 'aria-label': 'Other games', html: ICONS.home, onclick: () => net.send('home') }))));
+      h('button', { class: 'chip', type: 'button', 'aria-label': 'Play again', html: ICONS.again, onclick: () => net.send('again') }),
+      h('button', { class: 'chip quiet', type: 'button', 'aria-label': 'Other games', html: ICONS.home, onclick: () => net.send('home') }))));
 }
 
 function renderGame(mine) {
@@ -158,11 +161,11 @@ function renderGame(mine) {
   ui.game?.update(state.game, you.game);
   if (state.over && !ui.ended) {
     ui.ended = true;
-    finale(key, mine, state.stars);
+    finale(key, mine, state.result);
   }
 }
 
 if (code) {
   keepAwake();
-  show('finding', () => app.append(h('div', { class: 'spool' })));
+  show('finding', () => app.append(h('div', { class: 'finding-ring' })));
 } else askForCode();

@@ -1,10 +1,11 @@
-import { PLUSHIES, plushie, warm } from './art/plushies.js';
+import { PLUSHIES, plushie, plushieHead, warm } from './art/plushies.js';
+import { boast } from './games/boasts.js';
 import { cover } from './games/covers.js';
 import { GAMES, screenOf } from './games/index.js';
+import { framedQuilt } from './games/patchwork/frame.js';
 import { hostClub } from './host.js';
 import { createAudio } from './shared/audio.js';
 import { createCast } from './shared/cast.js';
-import { fabric, quiltFabrics } from './shared/fabric.js';
 import { ICONS } from './shared/icons.js';
 import { h, keepAwake, picture, replay, wait } from './shared/ui.js';
 import qrcode from './vendor/qrcode.js';
@@ -81,52 +82,43 @@ setInterval(() => {
 }, 100);
 const play = (name, ...args) => { if (audio?.ctx.state === 'running') audio.sounds[name](...args); };
 
-// ---- the bed: joining, and choosing a game ----
+// ---- the lounge: joining, and choosing a game ----
 
-function bunting(text) {
-  const letters = [...text];
-  const middle = (letters.length - 1) / 2;
-  return h('div', { class: 'bunting', role: 'img', 'aria-label': text }, letters.map((letter, i) => {
-    const far = (i - middle) / middle;
-    const drop = `--drop:${(1 - far * far) * 2.2}rem;--lean:${-far * 9}deg`;
-    return letter === ' ' ? h('i', { style: drop }) : h('span', { style: `${drop};background:${fabric(i * 3)}` }, h('b', {}, letter));
-  }));
-}
+const frame = (side, inside) => h('div', { class: `frame frame-${side}` }, inside);
+const portrait = (id) => h('div', { class: 'canvas', html: plushieHead(id, 'think') });
 
-function bedQuilt(made) {
-  const across = 14;
-  const letters = made?.letters ?? [];
-  const cloth = quiltFabrics(across * 2, across, letters.length);
-  return h('div', { class: 'bed-quilt' },
-    h('div', { class: 'bed-fold' }),
-    h('div', { class: 'bed-patches' }, cloth.map((f, i) => {
-      const letter = letters.length && letters[(i * 5) % letters.length];
-      return h('span', { style: `background:${fabric(f)}` }, letter ? h('b', {}, letter) : null);
-    })));
-}
-
-function buildBed() {
+function buildLounge() {
   PLUSHIES.forEach((p) => warm(p.id, ['sleepy', 'happy']));
-  ui.toys = new Map(PLUSHIES.map((p) => [p.id, h('div', { class: 'sleeper', 'data-mood': '', 'aria-label': p.name })]));
+  ui.toys = new Map(PLUSHIES.map((p) => [p.id, h('div', { class: 'sitter', 'data-mood': '', 'aria-label': p.name })]));
   ui.hanging = h('div', { class: 'hanging' });
+  const quilt = state.keepsakes.patchwork;
   stage.append(
-    h('div', { class: 'lamp-glow' }),
-    bunting('PLUSHIE CLUB'),
+    h('div', { class: 'lounge' }, h('div', { class: 'panels' }, h('i'), h('i'), h('i')), h('div', { class: 'floor' })),
+    h('div', { class: 'sign' }, h('h1', { class: 'brass-text' }, 'Plushie Club'), h('p', {}, 'Members only')),
+    frame('left', portrait('henry')),
+    frame('right', quilt ? framedQuilt(quilt) : portrait('jeffrey')),
     ui.hanging,
-    h('div', { class: 'bed-scene' }, h('div', { class: 'headboard' }), h('div', { class: 'sleepers' }, [...ui.toys.values()]), bedQuilt(state.keepsakes.patchwork)),
+    h('div', { class: 'sofa' },
+      h('div', { class: 'sofa-back' }),
+      h('div', { class: 'sitters' }, [...ui.toys.values()]),
+      h('div', { class: 'sofa-seat' }),
+      h('span', { class: 'sofa-arm' }),
+      h('i', { class: 'sofa-foot', style: 'left:4rem' }), h('i', { class: 'sofa-foot', style: 'right:4rem' }),
+      h('span', { class: 'sofa-arm' })),
   );
 }
 
-const joinCard = () => h('div', { class: 'felt join-card' },
+const joinCard = () => h('div', { class: 'card join-card' },
   h('div', { class: 'qr', html: join.svg }),
-  h('div', { class: 'join-how' }, h('span', { html: ICONS.phone }), h('b', {}, 'Scan me'), h('code', {}, join.code)));
+  h('div', { class: 'join-how' }, h('span', { html: ICONS.phone }), h('b', {}, 'Scan to join'), h('code', {}, join.code)));
 
 const gameCards = () => h('div', { class: 'game-cards' }, GAMES.map((g) => (
-  h('button', { class: 'felt game-card', type: 'button', onclick: () => net.open(g.id) }, cover(g.id), h('b', {}, g.name))
+  h('button', { class: 'card game-card', type: 'button', onclick: () => net.open(g.id) },
+    cover(g.id), h('b', {}, g.name), h('small', {}, boast(g.id, state.keepsakes[g.id], state.players.map((p) => p.plushie))))
 )));
 
-function renderBed() {
-  show('bed', buildBed);
+function renderLounge() {
+  show('lounge', buildLounge);
   const hanging = state.scene === 'menu' ? 'menu' : 'join';
   if (ui.hanging.dataset.what !== hanging) {
     ui.hanging.dataset.what = hanging;
@@ -135,7 +127,7 @@ function renderBed() {
   for (const [id, toy] of ui.toys) {
     const player = state.players.find((p) => p.plushie === id);
     const mood = player?.online ? 'happy' : 'sleepy';
-    toy.className = `sleeper${player ? ` picked seat${player.seat}` : ''}`;
+    toy.className = `sitter${player ? ` picked seat${player.seat}` : ''}`;
     if (toy.dataset.mood === mood) continue;
     toy.dataset.mood = mood;
     toy.innerHTML = plushie(id, mood);
@@ -158,16 +150,18 @@ async function buildGame(key) {
   waiting.splice(0).forEach((e) => ui.game.event(e));
 }
 
-async function finale(key, stars) {
+async function finale(key, { winners, title, note }) {
   await wait(FINALE_MS);
   if (view !== key) return;
-  const row = h('div', { class: 'stars', role: 'img', 'aria-label': `${stars} stars out of 3` }, [0, 1, 2].map((i) => h('i', { class: i < stars ? 'won' : '', style: `--i:${i}` })));
-  stage.append(h('div', { class: 'ending' }, row));
-  for (let i = 0; i < stars; i++) {
-    await wait(420);
-    if (view === key) play('star', i);
+  stage.append(h('div', { class: 'ending' }, h('div', { class: 'plaque' }, h('h1', { class: 'brass-text' }, title), note && h('p', {}, note))));
+  play(winners.length ? 'win' : 'lose');
+  for (const { id } of state.players) {
+    const won = winners.includes(id);
+    ui.cast.turn(null);
+    ui.cast.mood(id, won ? 'joy' : 'oops');
+    if (won) ui.cast.hop(id);
+    else ui.cast.shake(id);
   }
-  state.players.forEach((p) => { ui.cast?.mood(p.id, 'joy'); ui.cast?.hop(p.id); });
 }
 
 function renderGame() {
@@ -177,7 +171,7 @@ function renderGame() {
   ui.game?.update(state.game);
   if (state.over && !ui.ended) {
     ui.ended = true;
-    finale(key, state.stars);
+    finale(key, state.result);
   }
 }
 
@@ -185,10 +179,10 @@ function onEvent(e) {
   if (e.type === 'joined') {
     const player = state.players.find((p) => p.id === e.id);
     play('wake', player?.seat * 2);
-    if (view === 'bed') replay(ui.toys.get(player.plushie), 'woke');
+    if (view === 'lounge') replay(ui.toys.get(player.plushie), 'woke');
     return;
   }
-  if (e.type === 'over') return play('win');
+  if (e.type === 'over') return;
   if (ui.game) ui.game.event(e);
   else waiting.push(e);
 }
@@ -207,5 +201,5 @@ function render() {
   if (!state || !join) return;
   homeButton.hidden = state.scene !== 'game';
   if (state.scene === 'game') renderGame();
-  else renderBed();
+  else renderLounge();
 }

@@ -1,28 +1,32 @@
-const dots = (dot, cloth) => `radial-gradient(circle at 25% 25%, ${dot} 13%, transparent 14.5%) 0 0/.9em .9em, radial-gradient(circle at 75% 75%, ${dot} 13%, transparent 14.5%) 0 0/.9em .9em, ${cloth}`;
-const stripes = (line, cloth, angle) => `repeating-linear-gradient(${angle}deg, ${line} 0 .22em, transparent .22em .62em), ${cloth}`;
-const gingham = (line, cloth) => `repeating-linear-gradient(0deg, ${line} 0 .35em, transparent .35em .7em), repeating-linear-gradient(90deg, ${line} 0 .35em, transparent .35em .7em), ${cloth}`;
+// Four suit cloths, woven thread by thread the way a loom would, so they look like cloth and not like clip art.
+// A thread runs over or under the one it crosses, and each crossing takes the colour of the thread on top.
+function weave(size, colourAt) {
+  const runs = {};
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size;) {
+      const colour = colourAt(x, y);
+      let end = x;
+      while (end < size && colourAt(end, y) === colour) end++;
+      runs[colour] = `${runs[colour] ?? ''}M${x} ${y}h${end - x}v1h${x - end}z`;
+      x = end;
+    }
+  }
+  const paths = Object.entries(runs).map(([colour, d]) => `<path fill="${colour}" d="${d}"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">${paths}</svg>`;
+}
+const twill = (x, y) => (((x + y) % 4) + 4) % 4 < 2;
 
-const FABRICS = [
-  dots('#fff1cf', '#f3a72b'),
-  gingham('#ffffff55', '#e85f7c'),
-  stripes('#dff0c9', '#74a95c', 90),
-  dots('#ffffff', '#5aa9cf'),
-  gingham('#ffffff4a', '#8a63a8'),
-  stripes('#ffd9c4', '#e0603f', 45),
-  gingham('#ffffff55', '#3f9a92'),
-  dots('#e85f7c', '#f9ead0'),
+const SETT = [...'rrrrrrggggggkkrrckkrrrrr'];
+const TARTAN = { r: ['#8e2338', '#7c1d30'], g: ['#24493f', '#1c3b33'], k: ['#241a22', '#1b131a'], c: ['#ecdcb4', '#d9c698'] };
+
+const CLOTHS = [
+  { name: 'Tartan', size: 2.6, svg: weave(24, (x, y) => TARTAN[twill(x, y) ? SETT[x] : SETT[y]][twill(x, y) ? 0 : 1]) },
+  { name: 'Houndstooth', size: 0.95, svg: weave(8, (x, y) => ((twill(x, y) ? x : y) < 4 ? '#2a272d' : '#efe6d2')) },
+  { name: 'Pinstripe', size: 0.95, svg: weave(12, (x, y) => (x === 5 ? (y % 3 ? '#a9b8d6' : '#8496bd') : twill(x, y) ? '#29406e' : '#233860')) },
+  { name: 'Herringbone', size: 1.5, svg: weave(16, (x, y) => (twill(x < 8 ? x : 15 - x, y) ? '#d29a34' : '#a87420')) },
 ];
 
-export const FABRIC_COUNT = FABRICS.length;
-export const fabric = (i) => FABRICS[((i % FABRICS.length) + FABRICS.length) % FABRICS.length];
-
-// A fabric for each patch of a quilt, so that no two neighbours match.
-export function quiltFabrics(count, across, seed = 0) {
-  const out = [];
-  for (let i = 0; i < count; i++) {
-    let pick = (i * 3 + Math.floor(i / across) * 2 + seed) % FABRICS.length;
-    while (pick === out[i - across] || (i % across && pick === out[i - 1])) pick = (pick + 1) % FABRICS.length;
-    out.push(pick);
-  }
-  return out;
-}
+export const CLOTH_COUNT = CLOTHS.length;
+export const clothName = (i) => CLOTHS[i].name;
+const looks = CLOTHS.map(({ size, svg }) => `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0/${size}em ${size}em`);
+export const cloth = (i) => looks[i];

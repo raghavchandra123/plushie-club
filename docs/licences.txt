@@ -31,11 +31,15 @@ SOFTWARE.
 MIT License, with the same terms as above.
 
 
-==== Letters (fonts/daruma.woff2): Darumadrop One ====
+==== Letters (fonts/yeseva.woff2): Yeseva One ====
 
-Copyright 2020 The Darumadrop Project Authors (https://github.com/ManiackersDesign/darumadrop), all rights reserved.
+Copyright 2012 The Yeseva One Project Authors (lemonad@jovanny.ru), with Reserved Font Name "Yeseva".
 
-This Font Software is licensed under the SIL Open Font License, Version 1.1.
+==== Letters (fonts/archivo.woff2): Archivo ====
+
+Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+
+Both are licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 http://scripts.sil.org/OFL
 

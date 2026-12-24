@@ -9,6 +9,8 @@ export const PLUSHIES = [
   { id: 'peter', name: 'Peter', kind: 'pig' },
 ];
 
+export const nameOf = (id) => PLUSHIES.find((p) => p.id === id).name;
+
 export const MOODS = ['happy', 'joy', 'oops', 'sleepy', 'think', 'shh'];
 
 const photo = (name) => new URL(`./plush/${name}.webp`, import.meta.url).href;

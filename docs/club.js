@@ -1,7 +1,7 @@
 const SEATS = 2;
 const id = () => crypto.randomUUID();
 
-// Who is here, what they are playing, and what they have made together.
+// Who is here, what they are playing, and what the club's book says about earlier games.
 export class Club {
   constructor({ plushies, rng = Math.random }) {
     this.plushies = plushies;
@@ -73,7 +73,7 @@ export class Club {
     const round = this.rounds[gameId] ?? 0;
     this.close();
     this.gameId = gameId;
-    this.game = new Logic({ players: this.players.map((p) => p.id), round, first: round % SEATS, rng: this.rng, keepsake: this.keepsakes[gameId] ?? null });
+    this.game = new Logic({ players: this.players.map((p) => p.id), plushies: this.players.map((p) => p.plushie), round, first: round % SEATS, rng: this.rng, keepsake: this.keepsakes[gameId] ?? null });
     this.scene = 'game';
     this.opened++;
   }
@@ -96,7 +96,7 @@ export class Club {
     this.counted = true;
     this.rounds[this.gameId] = (this.rounds[this.gameId] ?? 0) + 1;
     if (this.game.keepsake) this.keepsakes[this.gameId] = this.game.keepsake;
-    this.events.push({ type: 'over', stars: this.game.stars });
+    this.events.push({ type: 'over', winners: this.game.result.winners });
   }
 
   drain() {
@@ -111,7 +111,7 @@ export class Club {
       opened: this.opened,
       game: this.game?.publicState() ?? null,
       over: this.game?.over ?? false,
-      stars: this.game?.stars ?? 0,
+      result: this.game?.result ?? null,
       keepsakes: this.keepsakes,
     };
   }
