@@ -1,0 +1,852 @@
+{
+  "mosquito": {
+    "source": "Powell Lab, Yale",
+    "url": "https://powelllab.yale.edu/fun",
+    "says": "An adult mosquito weighs about 1/15,000 of an ounce, roughly 2 mg; other pages say 2 to 2.5 mg"
+  },
+  "drop-of-water": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Drop_(unit)",
+    "says": "A standard drip set gives 10, 15 or 20 drops per millilitre; 20 per millilitre is 0.05 g each"
+  },
+  "honeybee": {
+    "source": "Wikipedia; Apidologie 2005",
+    "url": "https://www.apidologie.org/10.1051/apido:2005015/pdf",
+    "says": "New worker bees were measured at 116 to 123 mg; Wikipedia rounds a worker to nearly 100 mg"
+  },
+  "monarch": {
+    "source": "Monarch Watch",
+    "url": "https://monarchwatch.org/read/faq2.htm",
+    "says": "Monarch butterflies span 0.25 to 0.75 g, with means of 0.56 g for males and 0.53 g for females"
+  },
+  "paperclip": {
+    "source": "On Time Supplies",
+    "url": "https://www.ontimesupplies.com/answers/5923254/How-much-do-paper-clips-weigh",
+    "says": "A standard clip weighs about 1 g and a jumbo clip 1.5 to 2 g"
+  },
+  "tooth": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "All 32 adult teeth together weigh 45 to 50 g, so about 1.5 g each"
+  },
+  "playing-card": {
+    "source": "Denny Magic",
+    "url": "https://dennymagic.com/?p=2900",
+    "says": "A standard deck weighs about 96 g, so each card is about 1.8 g"
+  },
+  "sheet-of-paper": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Grammage",
+    "says": "An 80 gsm A4 sheet is one sixteenth of a square metre and weighs 5 g"
+  },
+  "credit-card": {
+    "source": "Thales",
+    "url": "https://www.thalesgroup.com/sites/default/files/2025-09/METAL%20CARDS%20PORTFOLIO%20BROCHURE.pdf",
+    "says": "A plastic card is about 5 to 6 g; metal cards weigh 10 to 22 g"
+  },
+  "pipistrelle": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Common_pipistrelle",
+    "says": "Body mass 3.5 to 8.5 g"
+  },
+  "pencil": {
+    "source": "BrainBound",
+    "url": "https://brainbound.blog/pencil-mass-standard-weight",
+    "says": "A new wooden pencil is about 6 to 7 g, some as light as 4.5 g"
+  },
+  "eyeball": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "Both adult eyes together weigh 15 g"
+  },
+  "fortune-cookie": {
+    "source": "USDA via MyFoodData",
+    "url": "https://tools.myfooddata.com/nutrition-facts/172722/wt2",
+    "says": "One fortune cookie is 8 g"
+  },
+  "pound-coin": {
+    "source": "The Royal Mint",
+    "url": "https://royalmint.com/discover/uk-coins/coin-design-and-specifications/one-pound-coin",
+    "says": "The 12-sided £1 coin weighs 8.75 g"
+  },
+  "hope-diamond": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Hope_Diamond",
+    "says": "Weighs 45.52 carats, which is 9.104 g"
+  },
+  "garden-snail": {
+    "source": "Dimensions.com",
+    "url": "https://dimensions.com/element/garden-snail-cornu-aspersum",
+    "says": "Cornu aspersum weighs 7 to 15 g"
+  },
+  "strawberry": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/167762/nutrients",
+    "says": "Small 7 g, medium 12 g, large 18 g"
+  },
+  "cd": {
+    "source": "New World Encyclopedia",
+    "url": "https://www.newworldencyclopedia.org/entry/Compact_Disc",
+    "says": "A bare 12 cm disc weighs about 16 g"
+  },
+  "two-cherries": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/171719/nutrients",
+    "says": "One cherry is 8.2 g without its stone"
+  },
+  "toothbrush": {
+    "source": "Discover Environment 2024",
+    "url": "https://link.springer.com/article/10.1007/s44274-024-00119-0",
+    "says": "An average manual toothbrush weighs about 17 g"
+  },
+  "mushroom": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/169251/nutrients",
+    "says": "Small 10 g, medium 18 g, large 23 g"
+  },
+  "house-mouse": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/House_mouse",
+    "says": "Adults typically weigh 11 to 30 g"
+  },
+  "aa-battery": {
+    "source": "Energizer",
+    "url": "https://courses.egr.uh.edu/ECE/ECE2100/Archive/Spring%202024%20Honors/E91.pdf",
+    "says": "An alkaline AA cell weighs 23 g"
+  },
+  "glasses": {
+    "source": "Lenskart; Aoolia",
+    "url": "https://www.lenskart.sg/what_does_eye",
+    "says": "Average frames weigh 20 to 40 g, plus lenses"
+  },
+  "light-bulb": {
+    "source": "Philips UK",
+    "url": "https://lighting.philips.co.uk/consumer/p/led-bulb-60-w-a60-b22/8720169324350/specifications",
+    "says": "Single 60 W equivalent bulbs have a net weight of 20 to 30 g"
+  },
+  "day-old-chick": {
+    "source": "University of Florida IFAS",
+    "url": "https://ask.ifas.ufl.edu/publication/VM099",
+    "says": "A 50 g egg gives a 35 g chick, a 56 g egg a 40 g chick and a 63 g egg a 43 g chick; broilers 45 g on day one"
+  },
+  "garlic-bulb": {
+    "source": "Garlics.com; Keene Garlic",
+    "url": "https://garlics.com/?p=6737",
+    "says": "A typical bulb is 40 to 70 g; Keene counts 8 large or 10 cooking bulbs to the pound, 45 to 57 g each"
+  },
+  "doughnut": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/174990/nutrients",
+    "says": "Medium 52 to 54 g, large 71 g"
+  },
+  "croissant": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/174987/nutrients",
+    "says": "Small 42 g, medium 57 g, large 67 g"
+  },
+  "egg": {
+    "source": "British Egg Information Service",
+    "url": "https://egginfo.co.uk/egg-facts-and-figures/industry-information/egg-sizes",
+    "says": "UK medium eggs are 53 to 63 g and large eggs 63 to 73 g, in the shell"
+  },
+  "carrot": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/170393/nutrients",
+    "says": "Small 50 g, medium 61 g, large 72 g"
+  },
+  "tongue": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "Reference adult tongue: 73 g in men, 60 g in women"
+  },
+  "badminton-racket": {
+    "source": "Central Sports",
+    "url": "https://centralsports.co.uk/blogs/badminton-blog/badminton-racket-weight-guide-uk-3u-vs-4u-vs-5u",
+    "says": "Frames weigh 80 to 84 g (4U) or 85 to 89 g (3U) before stringing"
+  },
+  "soap": {
+    "source": "Dove UK",
+    "url": "https://www.dove.com/uk/p/dove-original-beauty-cream-soap-bar-90g.html/08720181218224",
+    "says": "The standard UK bar is 90 g"
+  },
+  "chipmunk": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Eastern_chipmunk",
+    "says": "The eastern chipmunk weighs 66 to 150 g"
+  },
+  "bagel": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/174899/nutrients",
+    "says": "Medium 99 to 105 g, large 131 g"
+  },
+  "pizza-slice": {
+    "source": "USDA via MyFoodData",
+    "url": "https://tools.myfooddata.com/nutrition-facts/173292/wt1",
+    "says": "One slice of a regular 14 inch pizza is 107 g"
+  },
+  "lemon": {
+    "source": "USDA via UH Hospitals",
+    "url": "https://www.uhhospitals.org/health-information/health-and-wellness-library/nutrition-facts/article/nutritionfacts-v1/lemons-raw-with-peel-1-fruit-without-seeds",
+    "says": "One whole lemon with peel, without pips, is 108 g"
+  },
+  "onion": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/170000/nutrients",
+    "says": "Small 70 g, medium 110 g, large 150 g"
+  },
+  "medium-fries": {
+    "source": "McDonald's UK",
+    "url": "https://mcdonalds.com/gb/en-gb/help/faq/how-much-do-small--medium-and-large-fries-weigh.html",
+    "says": "A medium portion of fries is about 114 g"
+  },
+  "tomato": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/170457/nutrients",
+    "says": "Small 91 g, medium 123 g, large 182 g"
+  },
+  "toilet-roll": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Toilet_paper",
+    "says": "A modern roll weighs between 85 and 196 g"
+  },
+  "pepper": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/170427/nutrients",
+    "says": "Medium 119 g and large 164 g, core removed"
+  },
+  "syrian-hamster": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Golden_hamster",
+    "says": "About 100 to 150 g, with bred pets at 175 to 225 g"
+  },
+  "baseball": {
+    "source": "Topend Sports",
+    "url": "https://www.topendsports.com/resources/equipment/ball-weight.htm",
+    "says": "Weighs 142 to 149 g"
+  },
+  "kidney": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "Reference adult pair: 310 g in men, 275 g in women, so 155 g and 138 g each"
+  },
+  "t-shirt": {
+    "source": "Printful",
+    "url": "https://www.printful.com/blog/t-shirt-weight-guide",
+    "says": "A cotton T-shirt weighs about 130 to 200 g, around 150 g on average"
+  },
+  "peach": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/169928/nutrients",
+    "says": "Small 130 g, medium 150 g, large 175 g"
+  },
+  "stethoscope": {
+    "source": "3M Littmann",
+    "url": "https://3m.com/3M/en_US/p/d/b00037563",
+    "says": "The Classic III weighs 150 g and the Cardiology IV 167 to 177 g"
+  },
+  "orange": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/169919/nutrients",
+    "says": "One orange with peel, without pips, is 159 g"
+  },
+  "us-pool-ball": {
+    "source": "Topend Sports",
+    "url": "https://www.topendsports.com/resources/equipment/ball-weight.htm",
+    "says": "Weighs 156 to 170 g"
+  },
+  "ultimate-frisbee": {
+    "source": "Dick's Sporting Goods",
+    "url": "https://www.dickssportinggoods.com/p/discraft-ultra-star-175g-disc/16dcfultrstr175gdstg",
+    "says": "The official ultimate disc weighs 175 g"
+  },
+  "pear": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/169118/nutrients",
+    "says": "Small 148 g, medium 178 g, large 230 g"
+  },
+  "table-tennis-bat": {
+    "source": "Decathlon UK",
+    "url": "https://www.decathlon.co.uk/p/club-table-tennis-bat-ttr-900-all/_/R-p-305949",
+    "says": "Finished bats weigh 162 to 195 g, most between 170 and 190 g"
+  },
+  "banana": {
+    "source": "USDA; CalorieKing",
+    "url": "https://fdc.nal.usda.gov/food-details/173944/nutrients",
+    "says": "A medium banana is 118 g peeled; skin is about 35 per cent of the whole, giving 180 g in its skin"
+  },
+  "apple": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/171688/nutrients",
+    "says": "Small 149 g, medium 182 g, large 223 g"
+  },
+  "softball": {
+    "source": "Topend Sports",
+    "url": "https://www.topendsports.com/resources/equipment/ball-weight.htm",
+    "says": "Weighs 178 to 198.4 g"
+  },
+  "chefs-knife": {
+    "source": "Reviewed; Victorinox",
+    "url": "https://www.reviewed.com/cooking/features/wusthof-vs-victorinox-vs-zwilling-chefs-knives-which-is-best",
+    "says": "The Fibrox 20 cm knife is 6.7 oz, about 190 g; Victorinox lists the Swiss Classic at 160 g"
+  },
+  "smartphone": {
+    "source": "PhoneArena",
+    "url": "https://www.phonearena.com/news/galaxy-s26-vs-iphone-17-weight-thickness_id175773",
+    "says": "Current phones run from 162 g (Galaxy S25) and 177 g (iPhone 17) to about 233 g (Pro Max)"
+  },
+  "medium-potato": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/170026/nutrients",
+    "says": "Small 170 g, medium 213 g, large 369 g"
+  },
+  "baguette": {
+    "source": "France.fr; Wikipedia",
+    "url": "https://www.france.fr/en/article/object-of-desire-the-baguette/",
+    "says": "A traditional baguette weighs about 250 g, up to 300 g"
+  },
+  "butter": {
+    "source": "Tesco",
+    "url": "https://www.tesco.com/shop/en-GB/products/290920510",
+    "says": "The standard UK block is 250 g"
+  },
+  "headphones": {
+    "source": "Sony; MacRumors",
+    "url": "https://www.macrumors.com/2022/05/20/sony-1000xm5-vs-airpods-max",
+    "says": "Sony over-ear headphones weigh 250 g and AirPods Max 385 g"
+  },
+  "volleyball": {
+    "source": "Topend Sports",
+    "url": "https://www.topendsports.com/resources/equipment/ball-weight.htm",
+    "says": "Weighs 260 to 280 g"
+  },
+  "games-controller": {
+    "source": "TechPowerUp",
+    "url": "https://techpowerup.com/review/microsoft-xbox-wireless-controller-2020",
+    "says": "The Xbox wireless controller weighs about 280 g"
+  },
+  "running-shoe": {
+    "source": "Nike",
+    "url": "https://www.nike.com/t/pegasus-41-mens-road-running-shoes-LMhfRGdO/FD2722-009",
+    "says": "One men's Pegasus 41 weighs about 297 g; other Pegasus models are 245 g and 325 g"
+  },
+  "heart": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "Reference heart tissue without blood: 330 g in men, 250 g in women"
+  },
+  "cucumber": {
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/168409/nutrients",
+    "says": "One whole cucumber is 301 g"
+  },
+  "tennis-racket": {
+    "source": "Tennisnerd",
+    "url": "https://www.tennisnerd.net/racquet-weights",
+    "says": "Typical frames are around 300 g unstrung and 320 g strung"
+  },
+  "boxing-glove": {
+    "source": "Nevada State Athletic Commission",
+    "url": "https://boxing.nv.gov/faq/sections/Glove_Questions/",
+    "says": "Gloves are 8 or 10 oz in matches (227 or 284 g) and up to 16 oz (454 g) in training"
+  },
+  "american-football": {
+    "source": "Topend Sports",
+    "url": "https://www.topendsports.com/resources/equipment/ball-weight.htm",
+    "says": "Weighs 397 to 425 g"
+  },
+  "hand": {
+    "source": "Winter segment table; ICRP 89",
+    "url": "https://nbviewer.jupyter.org/github/demotu/BMC/blob/master/notebooks/BodySegmentParameters.ipynb",
+    "says": "A hand is 0.6 per cent of body mass, which is 440 g at 73 kg and 360 g at 60 kg"
+  },
+  "football": {
+    "source": "The FA, Law 2",
+    "url": "https://www.thefa.com/football-rules-governance/lawsandrules/laws/football-11-11/law-2---the-ball",
+    "says": "Must weigh 410 to 450 g at the start of the match"
+  },
+  "rugby-ball": {
+    "source": "World Rugby, Law 2",
+    "url": "https://passport.world.rugby/laws-of-the-game/laws-by-number/2-ball/",
+    "says": "Must weigh 410 to 460 g"
+  },
+  "tawny-owl": {
+    "source": "British Trust for Ornithology",
+    "url": "https://bto.org/learn/about-birds/birdfacts/tawny-owl",
+    "says": "All adults average 474 g; males 396 g, females 502 g; middle 90 per cent 365 to 587 g"
+  },
+  "violin": {
+    "source": "Violinspiration",
+    "url": "https://violinspiration.com/how-much-does-a-violin-weigh/",
+    "says": "A violin weighs 400 to 500 g and its bow about 60 g"
+  },
+  "olympic-gold": {
+    "source": "Olympics.com",
+    "url": "https://olympics.com/en/news/paris-2024-olympic-paralympic-medals-reveal-eiffel-tower",
+    "says": "The Paris 2024 gold weighs 529 g, 6 g of it gold; Tokyo 2020 golds were about 556 g and Salt Lake City 2002 golds 567 g"
+  },
+  "elbow-crutch": {
+    "source": "Essential Aids",
+    "url": "https://www.essentialaids.com/mobility/crutches-crutch-accessories/adjustable-elbow-crutches.html",
+    "says": "An adjustable aluminium elbow crutch is 600 g; other sellers list 399 g to 730 g"
+  },
+  "basketball": {
+    "source": "Sportskeeda, FIBA size 7",
+    "url": "https://sportskeeda.com/basketball/news-fiba-vs-nba-ball-dimensions-weight-compared",
+    "says": "A size 7 ball must weigh 567 to 650 g"
+  },
+  "jeans": {
+    "source": "ParcelPath",
+    "url": "https://parcelpath.com/shipping-terms-glossary/glossary-weights-and-measurements/how-much-do-jeans-weigh/",
+    "says": "Most adult jeans weigh 590 to 770 g, from 450 to 850 g overall"
+  },
+  "claw-hammer": {
+    "source": "Klein Tools",
+    "url": "https://www.kleintools.com/product/H80916HS",
+    "says": "A hammer with a 16 oz (454 g) head weighs about 1.6 lb, 0.73 kg, in total"
+  },
+  "hedgehog": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/European_hedgehog",
+    "says": "Adults average about 800 g in summer, commonly from 500 g to over 1,100 g"
+  },
+  "large-loaf": {
+    "source": "Tesco",
+    "url": "https://www.tesco.com/shop/en-GB/products/254550817",
+    "says": "A large sliced loaf is 800 g"
+  },
+  "foot": {
+    "source": "Winter segment table; ICRP 89",
+    "url": "https://nbviewer.jupyter.org/github/demotu/BMC/blob/master/notebooks/BodySegmentParameters.ipynb",
+    "says": "A foot is 1.45 per cent of body mass, which is 1.06 kg at 73 kg and 0.87 kg at 60 kg"
+  },
+  "scarlet-macaw": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Scarlet_macaw",
+    "says": "Average weight about 1 kg"
+  },
+  "lungs": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "Reference adult lungs with their blood: 1,200 g in men, 950 g in women"
+  },
+  "trumpet": {
+    "source": "Bach Loyalist",
+    "url": "https://bachloyalist.com/bach-trumpet-weights/",
+    "says": "Bach Stradivarius trumpets weigh about 980 to 1,080 g; other makers run up to 1.15 kg or so"
+  },
+  "mallard": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Mallard",
+    "says": "Weighs 0.7 to 1.6 kg"
+  },
+  "cricket-bat": {
+    "source": "Kibi Sports",
+    "url": "https://shop.kibisports.com/blogs/news/cricket-bat-weight-guide-how-to-pick-the-right-weight-for-your-game",
+    "says": "Adult bats weigh about 1.1 to 1.36 kg"
+  },
+  "brain": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "Reference adult brain: 1,450 g in men, 1,300 g in women"
+  },
+  "laptop": {
+    "source": "Apple",
+    "url": "https://support.apple.com/en-gb/121554",
+    "says": "MacBooks run from 1.24 kg (13 inch Air) to 2.14 kg (16 inch Pro)"
+  },
+  "pineapple": {
+    "source": "BrainBound; USDA",
+    "url": "https://www.brainbound.blog/average-pineapple-weight-size",
+    "says": "Whole fruit weigh about 0.9 to 2.2 kg, medium ones 1.5 kg or more; USDA gives 905 g of flesh from one fruit"
+  },
+  "liver": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "Reference adult liver: 1,800 g in men, 1,400 g in women"
+  },
+  "champagne": {
+    "source": "Vinovest",
+    "url": "https://www.vinovest.co/blog/how-much-does-a-bottle-of-wine-weigh",
+    "says": "A full 750 ml champagne bottle is about 1.6 kg, of which 835 to 900 g is glass"
+  },
+  "wild-rabbit": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/European_rabbit",
+    "says": "Adults 1.5 to 3 kg, over 2.3 kg uncommon; the smaller Iberian form is 0.9 to 1.4 kg"
+  },
+  "laying-hen": {
+    "source": "Hy-Line Brown guide",
+    "url": "https://www.hyline.com/filesimages/Hy-Line-Products/Hy-Line-Product-PDFs/Brown/BRN%20STD%20ENG.pdf",
+    "says": "Adult Hy-Line Brown hens weigh about 1.9 to 2.2 kg"
+  },
+  "coronation-crown": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/St_Edward's_Crown",
+    "says": "St Edward's Crown weighs 2.23 kg"
+  },
+  "alto-sax": {
+    "source": "Dynamic Music Room",
+    "url": "https://dynamicmusicroom.com/how-much-does-a-saxophone-weigh/",
+    "says": "An alto saxophone weighs about 2.2 to 2.4 kg"
+  },
+  "flamingo": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Greater_flamingo",
+    "says": "The greater flamingo weighs 2 to 4 kg"
+  },
+  "skateboard": {
+    "source": "Stoked Ride Shop",
+    "url": "https://stokedrideshop.com/blogs/stoked-school/how-much-does-a-skateboard-weigh",
+    "says": "A complete skateboard weighs about 2 to 3.6 kg"
+  },
+  "greylag-goose": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Greylag_goose",
+    "says": "Weighs 2.16 to 4.56 kg with a mean of about 3.3 kg"
+  },
+  "newborn-baby": {
+    "source": "BMJ Open birthweight study; ICRP 89",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5916100",
+    "says": "Mean birth weight 3,316 g for girls and 3,436 g for boys; the ICRP reference newborn is 3.5 kg"
+  },
+  "arm": {
+    "source": "Winter segment table; ICRP 89",
+    "url": "https://nbviewer.jupyter.org/github/demotu/BMC/blob/master/notebooks/BodySegmentParameters.ipynb",
+    "says": "An arm with its hand is 5 per cent of body mass, which is 3.65 kg at 73 kg and 3.0 kg at 60 kg"
+  },
+  "electric-guitar": {
+    "source": "ParcelPath",
+    "url": "https://parcelpath.com/shipping-terms-glossary/glossary-weights-and-measurements/how-much-does-an-electric-guitar-weigh/",
+    "says": "About 3.6 kg on average, with most between 2.7 and 5.4 kg"
+  },
+  "cat": {
+    "source": "PetSafe",
+    "url": "https://www.petsafe.com/blog/how-much-should-my-cat-weigh/",
+    "says": "Most adult pet cats weigh about 3.6 to 5.4 kg, around 4.5 kg being typical"
+  },
+  "peacock": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Indian_peafowl",
+    "says": "Males weigh 4.1 to 5.2 kg"
+  },
+  "bald-eagle": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Bald_eagle",
+    "says": "Normally 3 to 6.3 kg; females average up to 5.6 kg and males 4.1 kg"
+  },
+  "dining-chair": {
+    "source": "IKEA",
+    "url": "https://www.ikea.com/es/en/p/stefan-chair-brown-black-00211088/",
+    "says": "Wooden chairs weigh 3.75 kg (Stefan), 4.64 kg (Idolf), 6.26 kg (Karskär) and 6.6 kg (Rönninge)"
+  },
+  "blood": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "Reference adult blood: 5,600 g in men, 4,100 g in women"
+  },
+  "sloth": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Sloth",
+    "says": "Weighs 3.6 to 7.7 kg depending on the species"
+  },
+  "red-fox": {
+    "source": "Mammal Society",
+    "url": "https://mammal.org.uk/british-mammals/red-fox",
+    "says": "British males weigh about 6 to 7 kg and females 5 to 6 kg"
+  },
+  "raccoon": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Raccoon",
+    "says": "Usually between 5 and 12 kg"
+  },
+  "skeleton": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "Reference skeleton in life, with marrow and cartilage: 10.5 kg in men, 7.8 kg in women"
+  },
+  "badger": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/European_badger",
+    "says": "Commonly 7 to 13 kg, up to 15 to 17 kg in autumn; one English study averaged 7.9 kg in spring and 9.5 kg in autumn"
+  },
+  "mute-swan": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Mute_swan",
+    "says": "British males average 10.6 to 11.9 kg and females 8.5 to 9.7 kg; full range about 7.6 to 14.3 kg"
+  },
+  "piano-accordion": {
+    "source": "Thomann",
+    "url": "https://thomann.co.uk/startone_piano_accordion_120_black_mkii.htm",
+    "says": "120-bass models weigh 9.9 to 12.1 kg (Startone 10.3 kg); a 96-bass Hohner is 8.6 kg"
+  },
+  "leg": {
+    "source": "Winter segment table; ICRP 89",
+    "url": "https://nbviewer.jupyter.org/github/demotu/BMC/blob/master/notebooks/BodySegmentParameters.ipynb",
+    "says": "A leg with its foot is 16.1 per cent of body mass, which is 11.8 kg at 73 kg and 9.7 kg at 60 kg"
+  },
+  "bicycle": {
+    "source": "Bicycle Warehouse",
+    "url": "https://bicyclewarehouse.com/blogs/news/how-much-does-a-bicycle-weigh",
+    "says": "Road bikes are about 8 kg, hybrids 11.8 to 14.3 kg and roadsters 16 kg or more"
+  },
+  "dodo": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Dodo",
+    "says": "Estimates vary: 10.2 kg (2011), 10.6 to 14.3 kg (2016), 10.6 to 17.5 kg in the wild and 17 to 21 kg (both 1993)"
+  },
+  "wheelchair": {
+    "source": "Mobility Smart",
+    "url": "https://www.mobilitysmart.co.uk/steel-self-propelled-wheelchair.html",
+    "says": "Steel self-propelled chairs weigh 17.6 to 21 kg; an Invacare Action 3 NG starts at 14.2 kg"
+  },
+  "empty-oil-drum": {
+    "source": "Repackify",
+    "url": "https://www.repackify.com/blog/55-gallon-drum-dimensions",
+    "says": "An empty 200 litre steel drum weighs about 14 to 25 kg, most often 18 to 23 kg"
+  },
+  "curling-stone": {
+    "source": "Curling Canada",
+    "url": "https://www.curling.ca/rules/",
+    "says": "With handle and bolt it must weigh 17.24 to 19.96 kg"
+  },
+  "beaver": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Eurasian_beaver",
+    "says": "The Eurasian beaver weighs around 11 to 30 kg"
+  },
+  "standard-poodle": {
+    "source": "Purina UK",
+    "url": "https://purina.co.uk/find-a-pet/dog-breeds/poodle-standard",
+    "says": "Standard poodles weigh 20 to 32 kg"
+  },
+  "emperor-penguin": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Emperor_penguin",
+    "says": "Weighs 22 to 45 kg, changing through the breeding season"
+  },
+  "ten-year-old": {
+    "source": "ICRP Publication 89",
+    "url": "https://lappd.uchicago.edu/Simulation/icrpp89.pdf",
+    "says": "The reference ten-year-old weighs 32 kg"
+  },
+  "labrador": {
+    "source": "VetCompass, UK (2018)",
+    "url": "https://link.springer.com/10.1186/s40575-018-0064-x",
+    "says": "UK adults average 33.0 kg (SD 6.1); males 35.2 kg, females 30.4 kg"
+  },
+  "toilet": {
+    "source": "Wickes",
+    "url": "https://www.wickes.co.uk/Wickes-Portland-Toilet-Pan-Close-Coupled-Cistern+Seat/p/223115",
+    "says": "A close-coupled toilet with cistern and seat is about 35 kg"
+  },
+  "grey-wolf": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Wolf",
+    "says": "Average about 40 kg, European wolves about 38.5 kg, rarely above 54 kg"
+  },
+  "fridge-freezer": {
+    "source": "Bosch UK",
+    "url": "https://www.bosch-home.co.uk/en/product/cooling-and-freezing/fridge-freezers/freestanding-fridge-freezers-with-freezer-at-bottom/KGN36NWEAG",
+    "says": "A 60 cm wide fridge freezer weighs 62.3 kg"
+  },
+  "washing-machine": {
+    "source": "Samsung UK",
+    "url": "https://www.samsung.com/uk/washers-and-dryers/washing-machines/front-load-9kg-white-ww90ta046ah-eu",
+    "says": "A 9 kg front loader weighs 65 kg"
+  },
+  "ewe": {
+    "source": "AHDB",
+    "url": "https://ahdb.org.uk/knowledge-library/selecting-ewe-lambs-for-breeding",
+    "says": "Average mature ewe weights run from 55 kg for hill breeds through 70 kg for Mules to 80 kg for Texels"
+  },
+  "male-orangutan": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Bornean_orangutan",
+    "says": "Bornean males average 75 kg, ranging from 50 to 100 kg"
+  },
+  "common-seal": {
+    "source": "University of St Andrews; NatureScot",
+    "url": "https://harbourseals.wp.st-andrews.ac.uk/about-harbour-seals/",
+    "says": "Males are around 85 kg and females 75 kg; NatureScot says 80 to 100 kg, MarLIN 65 to 140 kg"
+  },
+  "adult-man": {
+    "source": "Health Survey for England 2022",
+    "url": "https://digital.nhs.uk/data-and-information/publications/statistical/health-survey-for-england/2022-part-2/adult-overweight-and-obesity",
+    "says": "Mean weight of men in England was 85.8 kg"
+  },
+  "giant-panda": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Giant_panda",
+    "says": "Adults usually weigh about 100 to 115 kg; females can be 70 kg and males up to 125 kg"
+  },
+  "vespa": {
+    "source": "1000PS",
+    "url": "https://www.1000ps.com/en-gb/model/9433/vespa-primavera-125-s/2025",
+    "says": "The Primavera 125 weighs 126 to 132 kg"
+  },
+  "cast-iron-bath": {
+    "source": "Prudent Reviews",
+    "url": "https://prudentreviews.com/cast-iron-bathtub-weight/",
+    "says": "Empty cast-iron baths weigh about 100 to 245 kg; freestanding ones average 175 kg"
+  },
+  "llama": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Llama",
+    "says": "Adults weigh 130 to 272 kg"
+  },
+  "male-gorilla": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Gorilla",
+    "says": "Wild males weigh 136 to 227 kg"
+  },
+  "bengal-tiger": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Bengal_tiger",
+    "says": "Males reach 200 to 260 kg and females 110 to 180 kg; one set of 42 males averaged 190 kg"
+  },
+  "donkey": {
+    "source": "The Donkey Sanctuary",
+    "url": "https://www.thedonkeysanctuary.org.uk/media/984/download",
+    "says": "The average UK donkey weighs about 180 kg"
+  },
+  "male-lion": {
+    "source": "San Diego Zoo",
+    "url": "https://ielc.libguides.com/sdzg/factsheets/lions/characteristics",
+    "says": "Adult males average about 190 kg, from 150 to 225 kg or a little more"
+  },
+  "motorbike": {
+    "source": "Triumph; Honda; Motoryk",
+    "url": "https://motoryk.com/bikes/compare/triumph-bonneville-street-twin-vs-yamaha-xsr125",
+    "says": "Ready to ride: 139 kg (Yamaha XSR125), 188 kg (Honda CB500), 216 kg (Street Twin), 228 kg (Bonneville T100)"
+  },
+  "adult-pig": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Pig",
+    "says": "Adult pigs generally weigh 140 to 300 kg"
+  },
+  "upright-piano": {
+    "source": "Yamaha",
+    "url": "https://usa.yamaha.com/products/musical_instruments/pianos/upright_pianos/u_series/specs.html",
+    "says": "Yamaha uprights weigh 174 kg (b1), 228 kg (U1) and 235 kg (U3); UK movers quote 180 to 300 kg"
+  },
+  "zebra": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Plains_zebra",
+    "says": "Plains zebra males weigh 220 to 322 kg and females 175 to 250 kg"
+  },
+  "tuk-tuk": {
+    "source": "Bajaj",
+    "url": "https://bajajauto.com/three-wheelers/re/specifications",
+    "says": "The Bajaj RE weighs 362 to 398 kg"
+  },
+  "racehorse": {
+    "source": "Thoroughbred study, PMC5735309",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5735309",
+    "says": "Thoroughbreds in training average roughly 470 to 480 kg"
+  },
+  "dromedary": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Dromedary",
+    "says": "Males weigh 400 to 690 kg and females 300 to 540 kg"
+  },
+  "bull-moose": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Moose",
+    "says": "Bulls normally weigh 380 to 700 kg"
+  },
+  "dairy-cow": {
+    "source": "UK Holstein-Friesian study, bioRxiv",
+    "url": "https://www.biorxiv.org/content/10.1101/270702v1.full.pdf",
+    "says": "Holstein-Friesian cows averaged 678 kg, spanning 525 to 775 kg"
+  },
+  "light-aircraft": {
+    "source": "AOPA",
+    "url": "https://www.aopa.org/go-fly/aircraft-and-ownership/aircraft-fact-sheets/piper-archer",
+    "says": "A four-seat Piper Archer weighs 1,680 lb, 762 kg, empty"
+  },
+  "bull-bison": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/American_bison",
+    "says": "Plains bulls range from 460 to 988 kg with medians of 730 to 793 kg"
+  },
+  "formula-1-car": {
+    "source": "Formula 1",
+    "url": "https://www.formula1.com/en/latest/article/fia-unveils-formula-1-regulations-for-2026-and-beyond-featuring-more-agile.75qJiYOHXgeJqsVQtDr2UB",
+    "says": "The minimum weight with driver, before fuel, is 768 kg for 2026 and was about 800 kg in 2025"
+  },
+  "giraffe": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Giraffe",
+    "says": "Males average 1,192 kg and females 828 kg"
+  },
+  "great-white": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Great_white_shark",
+    "says": "Males weigh 680 to 1,000 kg and females 1,000 to 1,900 kg"
+  },
+  "family-car": {
+    "source": "Autotijd",
+    "url": "https://autotijd.be/en/weight/volkswagen/golf",
+    "says": "A VW Golf weighs 1,304 to 1,376 kg and a Ford Focus 1,330 to 1,529 kg"
+  },
+  "hippo": {
+    "source": "San Diego Zoo",
+    "url": "https://ielc.libguides.com/sdzg/factsheets/hippopotamus/characteristics",
+    "says": "Males average 1,546 kg (up to about 2,065 kg) and females 1,385 kg"
+  },
+  "white-rhino": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/White_rhinoceros",
+    "says": "Bulls average 2,000 to 2,300 kg and cows 1,600 to 1,700 kg"
+  },
+  "pickup-truck": {
+    "source": "Toyota UK",
+    "url": "https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/250321-Hilux-Tech-Specs.pdf",
+    "says": "A Hilux double cab weighs 2,110 to 2,305 kg; a Ford Ranger double cab about 2,214 to 2,405 kg"
+  },
+  "woolly-mammoth": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Woolly_mammoth",
+    "says": "Males 3.9 to 8.2 t, average 4.5 to 6 t; females 2.8 to 4 t"
+  },
+  "bull-elephant": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/African_bush_elephant",
+    "says": "Fully grown African bulls average 6.0 t, with 90 per cent between 5.2 and 6.9 t"
+  },
+  "t-rex": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Tyrannosaurus",
+    "says": "Most modern estimates of adult mass fall between 5.4 and 8 t, the largest near 8.9 t"
+  },
+  "empty-bus": {
+    "source": "Alexander Dennis",
+    "url": "https://www.alexander-dennis.com/site-content/uploads/2023/10/Alexander-Dennis-Enviro200EV-2026-05.pdf",
+    "says": "The Enviro200EV single-decker weighs 10,900 to 11,500 kg unladen; Wikipedia lists the Enviro200 MMC at 13 to 14.4 t"
+  },
+  "diplodocus": {
+    "source": "Natural History Museum; Live Science",
+    "url": "https://www.livescience.com/24326-diplodocus.html",
+    "says": "Estimates run from 10 to 16 t; the Natural History Museum says up to around 15 t"
+  },
+  "big-ben": {
+    "source": "UK Parliament",
+    "url": "https://webtest.parliament.uk/about/living-heritage/building/palace/big-ben/facts-figures/great-bell",
+    "says": "The Great Bell weighs 13.7 tonnes"
+  },
+  "tram": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Bombardier_M5000",
+    "says": "A Manchester M5000 tram weighs 39.7 t, a Croydon CR4000 36.3 t and the older Manchester T68 about 45 t"
+  },
+  "empty-a320": {
+    "source": "Fly Amelia; GlobalAir",
+    "url": "https://corporate.flyamelia.com/wp-content/uploads/2026/02/EN-A320-F-HDRE-1.pdf",
+    "says": "One A320 weighs 41,052 kg empty; other listings give 39,750 kg and 44,295 kg"
+  },
+  "blue-whale": {
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Blue_whale",
+    "says": "Adults average between 72 and 135 t; northern males 100 t and females 112 t"
+  }
+}
