@@ -1,0 +1,15 @@
+const INK = '#1d1b20';
+const wrap = (body) => `<svg class="icon" viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
+const tile = (x, y, turn, color) => `<rect x="${x}" y="${y}" width="17" height="17" rx="4" fill="${color}" stroke="${INK}" stroke-width="2.5" transform="rotate(${turn} ${x + 8} ${y + 8})"/>`;
+
+export const ICONS = {
+  ink: wrap(`<path d="M24 5c5 0 5 6 10 6s8 3 6 8 5 5 4 10-6 3-7 6 1 8-3 8-3-6-7-6-3 8-8 7-1-7-5-9-9 1-10-5 5-5 4-10 1-8 6-8 5-7 10-7z" fill="#2a2440"/><ellipse cx="18" cy="18" rx="3.5" ry="2.4" fill="#fff" transform="rotate(-30 18 18)"/>`),
+  flip: wrap(`<rect x="15" y="14" width="18" height="20" rx="4" fill="#e9ae3f" stroke="${INK}" stroke-width="2.5"/><path d="M20 28h8M24 28v-8" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M7 28a18 18 0 0 1 9-19M41 20a18 18 0 0 1-9 19" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><path d="M11 7l7 1-3 7zM37 41l-7-1 3-7z" fill="${INK}"/>`),
+  jumble: wrap(tile(5, 7, -14, '#c4475c') + tile(25, 4, 12, '#e9ae3f') + tile(8, 26, 10, '#3f9478') + tile(27, 25, -16, '#9a7fd6')),
+  ice: wrap(`<path d="M24 5l17 9v20l-17 9-17-9V14z" fill="#b9e6f3" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M7 14l17 9 17-9M24 23v20" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 22v8M30 13l-6 3" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`),
+  fruit: wrap(`<path d="M15 30C16 18 24 10 33 7M33 31c0-10-2-18 0-24" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M33 7c-7-4-13-2-16 2 5 3 12 3 16-2z" fill="#7dbb55" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="14" cy="34" r="8.5" fill="#d0384d" stroke="${INK}" stroke-width="2.5"/><circle cx="33" cy="35" r="8.5" fill="#d0384d" stroke="${INK}" stroke-width="2.5"/><path d="M11 31l2-2M30 32l2-2" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`),
+  mirror: wrap(`<path d="M24 32v11" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M24 33v9" stroke="#d9ae55" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="19" r="14" fill="#d9ae55" stroke="${INK}" stroke-width="2.5"/><circle cx="24" cy="19" r="9.5" fill="#e4f2f4" stroke="${INK}" stroke-width="2"/><path d="M20 20l5-6M24 23l4-5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`),
+  gift: wrap(`<path d="M24 14c-9 1-13-3-11-7s9-2 11 7c2-9 9-11 11-7s-2 8-11 7z" fill="#e9ae3f" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><rect x="8" y="21" width="32" height="21" rx="3" fill="#8f3245" stroke="${INK}" stroke-width="2.5"/><rect x="5" y="14" width="38" height="9" rx="3" fill="#8f3245" stroke="${INK}" stroke-width="2.5"/><path d="M24 15v26" stroke="#e9ae3f" stroke-width="6"/>`),
+  flag: wrap(`<path d="M13 5v38" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M14 7h24l-6 9 6 9H14z" fill="currentColor" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`),
+  gold: wrap(`<path d="M24 5l5.6 12 13 1.6-9.6 9 2.5 13L24 34.2l-11.5 6.4 2.5-13-9.6-9 13-1.6z" fill="#ffc93c" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`),
+};

@@ -1,0 +1,122 @@
+/* Rowdy Sudoku on the TV: an ivory board with brass lines on green baize. */
+.tv .game-rowdy { --board: min(40rem, 100vh - 10.6rem); --wide: calc((100vw - var(--board) - 1.6rem) / 2 - 2.6rem); background:
+  radial-gradient(ellipse 60% 65% at 50% 50%, #ffe3a42b, transparent 70%),
+  radial-gradient(ellipse 100% 100% at 50% 45%, transparent 55%, #04100ccc),
+  var(--nap), linear-gradient(#23553f, #143529); }
+
+.rw-clock { position: absolute; top: .7rem; left: 50%; width: var(--board); transform: translateX(-50%); display: grid; justify-items: center; gap: .3rem; }
+.rw-time { font-size: 3.7rem; line-height: 1.15; height: 4.2rem; color: var(--brass-light); text-shadow: 0 .12rem .3rem #000a; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.rw-sand { width: 100%; height: .75rem; padding: .14rem; border-radius: .4rem; background: #06150f; box-shadow: 0 0 0 .1rem var(--brass-deep); opacity: 0; transition: opacity .3s; }
+.rw-sand i { display: block; height: 100%; border-radius: .25rem; background: linear-gradient(#ffb4a0, #d8503c); transform-origin: 0 50%; }
+.closing .rw-time { color: #ff9c86; }
+.closing .rw-sand { opacity: 1; }
+.waiting .rw-time { font-size: 2.6rem; line-height: 4.2rem; }
+[data-phase=over] .rw-clock, [data-phase=choose]:not(.waiting) .rw-clock { visibility: hidden; }
+
+/* ---- the board: 1em is one square ---- */
+
+.rw-middle { position: absolute; bottom: calc((100vh - var(--board) - 7.5rem) / 2); left: 50%; transform: translateX(-50%); font-size: calc(var(--board) / 9.36); transition: opacity .4s; }
+.rw-board { display: grid; grid-template-columns: repeat(3, auto); gap: .09em; padding: .09em; border-radius: .16em; background: var(--metal); box-shadow: 0 0 0 .8rem var(--walnut), 0 0 0 .9rem var(--walnut-light), 0 1.4rem 2.4rem #000a; }
+.rw-box { position: relative; display: grid; grid-template-columns: repeat(3, 1em); grid-auto-rows: 1em; background: #b89a5e; overflow: hidden; }
+.rw-square { display: grid; place-items: center; box-shadow: inset 0 0 0 .012em #a58a53; background: #e3d6b4; --own: var(--thread); }
+.rw-square.seat7 { --own: #a99b75; }
+.rw-square { font-family: Yeseva, Georgia, serif; font-variant-numeric: lining-nums; font-size: 1em; line-height: 1; color: var(--ink); }
+.rw-square.given { background: #fbf5e6; font-size: .62em; }
+.rw-square.own { background: linear-gradient(160deg, color-mix(in srgb, var(--own) 80%, #fff), var(--own)); animation: rw-pop .35s cubic-bezier(.2, 1.5, .4, 1); }
+.rw-square.gold { position: relative; z-index: 1; background: #fff6d8; animation: rw-beacon .7s ease-in-out infinite alternate; }
+.rw-square.gold .icon { width: .86em; height: .86em; }
+.rw-claim { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; background: color-mix(in srgb, var(--thread) 70%, transparent); animation: rw-claim .55s cubic-bezier(.3, 1.6, .5, 1); }
+.rw-claim img { width: 2.3em; filter: drop-shadow(0 .05em .08em #0007); }
+.rw-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 5em; line-height: 1; color: var(--brass-light); -webkit-text-stroke: .07em var(--walnut-deep); paint-order: stroke fill; }
+[data-phase=choose] .rw-middle, [data-phase=over] .rw-middle, [data-phase=choose] .rw-side, [data-phase=over] .rw-side { opacity: 0; }
+
+/* ---- one row for each player, above the plushies on their side ---- */
+
+.rw-side { position: absolute; bottom: 18.7rem; width: var(--wide); display: grid; gap: .5rem; transition: opacity .3s; }
+.rw-few .rw-side { bottom: 16.6rem; gap: .9rem; }
+.rw-side0 { left: 1.3rem; }
+.rw-side1 { right: 1.3rem; }
+.rw-row { display: flex; align-items: center; gap: .6rem; height: 4rem; padding: 0 .4rem; border-radius: 2.2rem; background: #04130ea6; box-shadow: inset 0 0 0 .13rem color-mix(in srgb, var(--thread) 55%, transparent); }
+.rw-few .rw-row { height: 4.6rem; }
+.rw-side1 .rw-row, .rw-side1 .rw-low { flex-direction: row-reverse; }
+.rw-side1 .rw-bar i { transform-origin: 100% 50%; }
+.rw-row.lead { box-shadow: inset 0 0 0 .2rem var(--brass); }
+.rw-row.locked { background: #4a1410cc; }
+.rw-face { position: relative; flex: none; width: 3.2rem; padding: .2rem; border-radius: 50%; background: var(--thread); }
+.rw-face > i { position: absolute; left: 50%; top: -.95rem; width: 2rem; margin-left: -1rem; opacity: 0; transform: translateY(-.5rem); transition: opacity .25s, transform .25s; }
+.rw-face svg { fill: var(--brass-light); stroke: #4a3208; stroke-width: 2; stroke-linejoin: round; overflow: visible; }
+.lead .rw-face > i { opacity: 1; transform: none; }
+.rw-body { flex: 1; min-width: 0; display: grid; gap: .3rem; }
+.rw-bar { height: .85rem; padding: .13rem; border-radius: .45rem; background: #020a07; box-shadow: inset 0 0 0 .06rem #ffffff24; }
+.rw-bar i { display: block; height: 100%; border-radius: .3rem; background: var(--thread); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.3, 1.2, .5, 1); }
+.rw-low { display: flex; align-items: center; gap: .5rem; height: 1.6rem; font-size: 1.45rem; }
+.rw-low span { display: flex; align-items: center; gap: .2rem; }
+.rw-low span:empty { display: none; }
+.rw-low .icon { flex: none; }
+.rw-flags { color: var(--thread); font-weight: 750; font-stretch: 85%; }
+.rw-took { font-variant-numeric: tabular-nums; font-stretch: 85%; }
+.rw-pockets i { width: .8rem; height: 1.1rem; border-radius: .16rem; background: linear-gradient(160deg, #fffaf0, var(--ivory-shade)); box-shadow: inset 0 0 0 .08rem var(--brass-deep); }
+.rw-effects { margin-inline-start: auto; }
+.rw-effects .icon { padding: .12rem; width: 1.65rem; height: 1.65rem; border-radius: .35rem; background: var(--ivory); }
+.rw-side1 .rw-effects { margin-inline: 0 auto; }
+.rw-left { flex: none; width: 3.1rem; font-size: 2.2rem; line-height: 1; text-align: center; color: var(--ivory); font-variant-numeric: lining-nums; }
+.rw-row.done .rw-left { font-size: 1.75rem; color: var(--brass-light); }
+
+/* ---- what is done to a plushie shows on the plushie ---- */
+
+.rw-cover { position: absolute; inset: 1em 0 1.8em; z-index: 2; display: grid; place-items: center; pointer-events: none; }
+.rw-cover .icon { width: 11em; height: 11em; opacity: .85; animation: rw-splat .25s cubic-bezier(.3, 1.8, .5, 1); }
+.cast .cast-toy { transition: transform .45s cubic-bezier(.3, 1.6, .5, 1); }
+.cast.rw-flip .cast-toy { transform: rotate(180deg); }
+.cast.rw-jumble .cast-toy { animation: rw-dizzy .5s linear infinite; }
+.rw-flyer { position: fixed; left: -2.6rem; top: -2.6rem; width: 5.2rem; height: 5.2rem; z-index: 8; display: grid; place-items: center; pointer-events: none; border-radius: 50%; background: var(--ivory); box-shadow: 0 0 0 .16rem var(--brass), 0 .5rem 1.2rem #0009; }
+.rw-flyer .icon { width: 3.6rem; height: 3.6rem; }
+.rw-emoji { background: none; box-shadow: none; font-size: 4.4rem; line-height: 1; }
+
+/* ---- before: how hard ---- */
+
+.rw-menu { position: absolute; inset: 0 0 6rem; display: grid; place-content: center; justify-items: center; gap: 1.8rem; }
+.waiting .rw-menu { padding-top: 3rem; }
+.game-rowdy:not([data-phase=choose]) .rw-menu { display: none; }
+.rw-picks { font-size: 3.4rem; line-height: 1.1; color: var(--brass-light); text-shadow: 0 .12rem .3rem #000a; }
+.rw-cards { display: flex; gap: 1.6rem; }
+.rw-card { display: grid; justify-items: center; gap: .9rem; padding: 1.3rem 1.3rem 1.1rem; }
+.rw-card b { font-size: 2.1rem; line-height: 1; }
+.rw-mini { display: grid; grid-template-columns: repeat(3, auto); gap: .2rem; padding: .2rem; background: var(--brass); }
+.rw-mini span { display: grid; grid-template-columns: repeat(3, 1.05rem); grid-auto-rows: 1.05rem; gap: .07rem; }
+.rw-mini i { background: #6b4a2f; }
+.rw-mini .gap { background: #fbf5e6; }
+
+/* ---- after: who got what ---- */
+
+.rw-end { position: absolute; top: 11.2rem; left: 50%; width: 45rem; transform: translateX(-50%); display: grid; justify-items: center; gap: .9rem; }
+.rw-end:empty { display: none; }
+.rw-end table { padding: .5rem 1.4rem .7rem; border-spacing: 0; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.rw-end table::after { display: none; }
+.rw-end th { height: 1.9rem; padding: 0 1.1rem; font-size: 1.15rem; font-weight: 600; color: var(--leather); }
+.rw-end th .icon { margin: 0 auto; font-size: 1.5rem; }
+.rw-end td { height: 2.72rem; padding: 0 1.1rem; text-align: center; border-top: 1px solid #0002; white-space: nowrap; }
+.rw-few .rw-end td { height: 3.6rem; }
+.rw-end td:first-child { width: 4.6rem; }
+.rw-end td img { width: 2.45rem; margin: 0 auto; padding: .12rem; border-radius: 50%; background: var(--thread); }
+.rw-few .rw-end td img { width: 3.1rem; }
+.rw-end td b { font-size: 1.9rem; font-variant-numeric: lining-nums; }
+.rw-end .first td { background: linear-gradient(#f3d78d, #e6bd61); }
+.rw-awards { display: flex; justify-content: center; gap: 1.6rem; }
+.rw-award { display: flex; align-items: center; gap: .6rem; text-align: left; }
+.rw-award span { flex: none; width: 3.2rem; padding: .2rem; border-radius: 50%; background: var(--thread); }
+.rw-award p { display: grid; }
+.rw-award b { font-size: 1.5rem; line-height: 1.15; color: var(--brass-light); }
+.rw-award small { font-size: 1.1rem; font-stretch: 88%; color: #e8dcc0; white-space: nowrap; }
+
+.rw-beat { animation: rw-beat .5s ease-out; }
+.rw-bump { animation: rw-bump .3s ease-out; }
+.rw-slam { animation: rw-slam .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes rw-pop { from { transform: scale(.3); } }
+@keyframes rw-beacon { from { box-shadow: inset 0 0 0 .05em var(--brass); } to { box-shadow: inset 0 0 0 .1em #e0a21f, inset 0 0 .4em #ffcf4d; } }
+@keyframes rw-claim { from { transform: scale(2) rotate(-12deg); opacity: 0; } }
+@keyframes rw-splat { from { transform: scale(0); opacity: 0; } }
+@keyframes rw-dizzy { 25% { transform: rotate(12deg) skewX(8deg); } 75% { transform: rotate(-12deg) skewX(-8deg); } }
+@keyframes rw-beat { from { transform: scale(1.3); } }
+@keyframes rw-bump { 40% { transform: scale(1.3); } }
+@keyframes rw-slam { from { transform: scale(2.2); opacity: 0; } }

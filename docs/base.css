@@ -112,6 +112,13 @@ svg { display: block; }
 .cover-afterhours { display: flex; align-items: center; justify-content: center; gap: .4em; background: radial-gradient(ellipse at 50% 45%, #33295a, #120e20 80%); box-shadow: inset 0 0 0 .3em #1d6049, inset 0 0 0 .45em var(--brass-deep); }
 .cover-afterhours span { width: 3.1em; }
 .cover-afterhours i { width: .42em; height: .42em; border-radius: 50%; background: #ffe9b8; }
+.cover-rowdy { display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #2c6b8a, #12303f); }
+.cover-box { display: grid; grid-template-columns: repeat(3, 2.35em); grid-auto-rows: 2.35em; gap: .07em; padding: .16em; border-radius: .3em; background: var(--brass-deep); transform: rotate(-5deg); box-shadow: 0 .2em .7em #0009; }
+.cover-box b { display: grid; place-items: center; font-family: Yeseva, serif; color: var(--ink); background: var(--ivory); }
+.cover-box b { font-size: 1em; }
+.cover-box b:nth-child(2) { background: #f3b84a; }
+.cover-box b:nth-child(6) { background: #ec7f95; }
+.cover-rowdy > i { position: absolute; right: 12%; bottom: 10%; width: 1.9em; height: 1.7em; border-radius: 58% 42% 55% 45%; background: #17151a; box-shadow: -1.5em .3em 0 -.6em #17151a, .4em -1.3em 0 -.66em #17151a, -.9em -1.1em 0 -.72em #17151a, inset .3em .3em .2em -.2em #ffffff40; }
 .cover-nibbles { background: radial-gradient(circle at 50% 48%, #ffe3a433, transparent 60%), radial-gradient(circle at 50% 50%, var(--leather-light), var(--leather-deep)); }
 .cover-nibbles .nb-place { position: absolute; left: 50%; top: 50%; font-size: 4.3em; margin: -.5em; transform: translate(-.52em, -.46em) rotate(-8deg); }
 .cover-nibbles .nb-place:nth-child(2) { transform: translate(.52em, -.4em) rotate(7deg); }

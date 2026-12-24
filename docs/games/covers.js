@@ -20,6 +20,7 @@ const COVERS = {
   afterhours: () => h('div', { class: 'cover cover-afterhours' },
     h('span', { html: ghost('colonel') }), h('span', { html: plushieHead('henry', 'joy') }), h('i'), h('i')),
   nibbles: () => h('div', { class: 'cover cover-nibbles' }, biscuits('YUM')),
+  rowdy: () => h('div', { class: 'cover cover-rowdy' }, h('div', { class: 'cover-box' }, [...'53 672 98'].map((digit) => h('b', {}, digit.trim()))), h('i')),
 };
 export const COVER_PICTURES = ['musical-keyboard', 'swan'];
 export const cover = (id) => COVERS[id]();

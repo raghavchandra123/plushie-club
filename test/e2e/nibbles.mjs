@@ -9,7 +9,7 @@ const part = process.argv[2] ?? 'game';
 const count = Number(process.argv[3] ?? 2);
 const ALL = ['henry', 'peter', 'kenny', 'dino', 'pugly', 'brock', 'jasper', 'jeffrey'];
 const lexicon = new Lexicon(WORDS);
-const { tv, party, open, inClub, done } = await start();
+const { tv, party, open, watchFor, inClub, done } = await start();
 const phones = await party(...ALL.slice(0, count));
 const state = () => inClub(({ club }) => club.game.publicState());
 const phaseIs = (phase, ms = 9000) => until(async () => (await state()).phase === phase, ms);
@@ -52,11 +52,13 @@ const hurry = (ms) => inClub(({ club }, left) => { club.game.ends = Date.now() +
 
 // Everybody swipes words at the same time until the time is up, and then once more.
 if (part === 'game') {
+  const hasWaited = await watchFor([tv, ...phones], 'Waiting for company');
   await open(phones, 'nibbles');
   await sleep(900);
   check('nobody can read the letters before it starts', (await Promise.all(phones.map((page) => page.$eval('.nb-cover', (n) => !n.hidden)))).every(Boolean));
   await shots('ready');
   check('it starts by itself', await phaseIs('play'));
+  check('and nobody was told to wait for company', !await hasWaited());
   await sleep(400);
   check('whoever has no word yet is told what to do', await text(phones[0], '.nb-word') === 'Swipe a word');
   let eaten = 0;

@@ -1,4 +1,5 @@
 import { nameOf } from '../art/plushies.js';
+import { DIFFICULTIES } from './rowdy/rules.js';
 
 // What the club's book says under each game, from what that game left behind the last time.
 const BOASTS = {
@@ -16,6 +17,12 @@ const BOASTS = {
     return score ? `Best ${score.toLocaleString('en-GB')}` : '';
   },
   nibbles: ({ best }) => (best ? `Longest: ${best.word}` : ''),
+  rowdy({ best }) {
+    const level = Object.keys(DIFFICULTIES).findLast((id) => best[id]);
+    if (!level) return '';
+    const seconds = Math.floor(best[level].ms / 1000);
+    return `${DIFFICULTIES[level].name} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  },
 };
 
 export const boast = (gameId, keepsake, plushies) => (keepsake ? BOASTS[gameId](keepsake, plushies) : '');

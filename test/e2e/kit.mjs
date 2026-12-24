@@ -88,6 +88,16 @@ export async function start({ width = 1280, height = 720 } = {}) {
   }
   const pair = (a = 'henry', b = 'peter') => party(a, b);
 
+  // Whether these pages show certain words at any moment from now on, however briefly.
+  async function watchFor(pages, words) {
+    await Promise.all(pages.map((page) => page.evaluate((text) => {
+      window.wasSeen = false;
+      const look = () => { window.wasSeen ||= document.body.innerText.includes(text); requestAnimationFrame(look); };
+      look();
+    }, words)));
+    return async () => (await Promise.all(pages.map((page) => page.evaluate(() => window.wasSeen)))).some(Boolean);
+  }
+
   // Opens a game from the first phone, and waits for all three pages to show it.
   async function open(phones, gameId) {
     const n = GAMES.findIndex((g) => g.id === gameId);
@@ -101,5 +111,5 @@ export async function start({ width = 1280, height = 720 } = {}) {
     console.log(failed ? `${failed} FAILED` : 'ALL OK');
     process.exit(failed ? 1 : 0);
   };
-  return { site, code, browser, tv, inClub, phone, party, pair, open, done, errors };
+  return { site, code, browser, tv, inClub, phone, party, pair, open, watchFor, done, errors };
 }

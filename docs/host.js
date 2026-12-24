@@ -58,6 +58,7 @@ export function hostClub({ onReady, onMessage, onOnline, onTakenOver }) {
     if (!GAMES.some((g) => g.id === gameId)) return;
     const Logic = await logicOf(gameId);
     club.open(gameId, Logic);
+    club.tick(Date.now());
     flush();
   }
 

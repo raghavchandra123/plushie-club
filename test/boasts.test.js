@@ -31,6 +31,13 @@ test('the longest word anybody ate at Nibbles', () => {
   assert.equal(boast('nibbles', { best: null }, ['henry', 'peter']), '');
 });
 
+test('the fastest race at the hardest Sudoku that anybody finished', () => {
+  const quick = { ms: 249_400, plushie: 'henry' };
+  assert.equal(boast('rowdy', { best: { quick } }, []), 'Quick 4:09');
+  assert.equal(boast('rowdy', { best: { quick, mean: { ms: 754_000, plushie: 'dino' } } }, []), 'Mean 12:34');
+  assert.equal(boast('rowdy', { best: {} }, []), '');
+});
+
 test('every size of company has its own best at After Hours', () => {
   const book = { best: { 2: 12340, 5: 80100 }, level: 1 };
   assert.equal(boast('afterhours', book, ['henry', 'peter']), 'Best 12,340');
