@@ -1,6 +1,7 @@
 // How hard each night is. A night is five rooms, and every pair of numbers runs from its first room to its last.
 // speed: of the ghosts, where 1 is as fast as a plushie. brave: seconds of courage from a drink.
 export const NIGHTS = [
+  { ghosts: [1, 2, 2, 3, 3], speed: [0.5, 0.66], brave: [10, 8] },
   { ghosts: [2, 2, 3, 3, 4], speed: [0.6, 0.76], brave: [9, 7] },
   { ghosts: [2, 3, 3, 4, 4], speed: [0.68, 0.84], brave: [8, 6] },
   { ghosts: [3, 3, 4, 4, 4], speed: [0.76, 0.9], brave: [7, 5] },

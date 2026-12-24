@@ -118,7 +118,7 @@ test('crumbs are worth ten each, to whoever ate them', () => {
 });
 
 test('a drink scares the ghosts, and each one caught is worth twice the last', () => {
-  const game = quiet();
+  const game = quiet({ keepsake: { best: 0, level: 1 } });
   const { ghosts, toys } = game.state;
   place(toys[0], 1, 14);
   roam(ghosts[0], 20, 1);
