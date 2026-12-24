@@ -16,8 +16,13 @@ const HOLD_MS = {
   cut: () => 1500,
 };
 
+// A phone may be away for a moment, as when its page is loaded again. Whoever is away for longer is skipped.
+const PATIENCE_MS = 4000;
+
 // Set by letting made-up pairs who cannot talk sew 1500 quilts (test/patchwork.bots.js). Those who plan their cloths reach
 // the first target 56 times in 100 and the last one 4 times. Those who do not plan reach the first one 17 times.
+// The number of players hardly matters, so the target does not depend on it: three reach the first one 61 times in 100,
+// five 55 and eight 57. If all of them also remember the word they had in mind, two reach it 61 times, and those 62, 56 and 57.
 const FIRST_TARGET = 48;
 const STEP = 3;
 const LAST_TARGET = 63;
@@ -35,7 +40,6 @@ function begin({ players, first, rng, keepsake }) {
     needles: NEEDLES,
     phase: 'play',
     path: [],
-    starter: first,
     turn: first,
     moves: 0,
   };
@@ -46,6 +50,8 @@ export class Game {
     this.state = saved ?? begin(setup);
     this.quilt = makeQuilt(this.state.size, this.state.letters);
     this.heldSince = null;
+    this.seenAt = new Map();
+    this.skipped = [];
     this.events = [];
   }
 
@@ -71,14 +77,15 @@ export class Game {
     return { size, letters, cloths, best: Math.max(best, this.points), level: nextLevel(level, this.won, TOP) };
   }
 
+  get cells() { return this.state.path.map(({ at }) => at); }
   get sewn() { return this.state.pieces.flatMap((piece) => piece.cells); }
-  isWord() { return isWord(this.quilt, lexicon, this.state.path); }
-  canGrow() { return search(this.quilt, lexicon, RARE, this.state.path, () => true, this.sewn); }
+  isWord() { return isWord(this.quilt, lexicon, this.cells); }
+  canGrow() { return search(this.quilt, lexicon, RARE, this.cells, () => true, this.sewn); }
 
   canAdd(at) {
     const { path, letters } = this.state;
-    return Number.isInteger(at) && at >= 0 && at < letters.length && !path.includes(at) && !this.sewn.includes(at)
-      && (!path.length || this.quilt.near[path.at(-1)].includes(at));
+    return Number.isInteger(at) && at >= 0 && at < letters.length && !this.cells.includes(at) && !this.sewn.includes(at)
+      && (!path.length || this.quilt.near[path.at(-1).at].includes(at));
   }
 
   canSew(cloth) {
@@ -95,17 +102,17 @@ export class Game {
 
   add(at) {
     const { path, players, turn } = this.state;
-    if (!path.length) this.state.starter = turn;
-    path.push(at);
+    path.push({ at, by: players[turn] });
     this.events.push({ type: 'added', by: players[turn], count: path.length });
     if (this.isWord() || this.canGrow()) this.pass();
     else this.lose('snapped');
   }
 
   sew(cloth) {
-    const { path, size, pieces } = this.state;
-    const joined = joins(size, pieces, cloth, path);
-    pieces.push({ cloth, cells: [...path] });
+    const { size, pieces } = this.state;
+    const { cells } = this;
+    const joined = joins(size, pieces, cloth, cells);
+    pieces.push({ cloth, cells });
     this.close('sewn', { cloth, joined });
   }
 
@@ -121,13 +128,26 @@ export class Game {
     this.pass();
   }
 
+  get isSkipped() { return this.skipped.includes(this.state.players[this.state.turn]); }
+
   pass() {
-    this.state.turn = 1 - this.state.turn;
+    do this.state.turn = (this.state.turn + 1) % this.state.players.length;
+    while (this.isSkipped);
     this.state.moves++;
   }
 
-  tick(now) {
+  // Once fewer than two are left the game skips nobody, and waits. So of two players nobody is ever skipped.
+  look(now, here) {
+    const { players } = this.state;
+    for (const id of players) if (here.includes(id) || !this.seenAt.has(id)) this.seenAt.set(id, now);
+    const away = players.filter((id) => now - this.seenAt.get(id) > PATIENCE_MS);
+    this.skipped = players.length - away.length < 2 ? [] : away;
+  }
+
+  tick(now, here) {
     const { phase, path } = this.state;
+    this.look(now, here);
+    if (phase === 'play' && this.isSkipped) this.pass();
     if (!HOLD_MS[phase]) return;
     this.heldSince ??= now;
     if (now - this.heldSince < HOLD_MS[phase](path.length)) return;
@@ -142,11 +162,11 @@ export class Game {
   }
 
   publicState() {
-    const { size, letters, target, pieces, needles, phase, path, players, starter, turn, moves } = this.state;
+    const { size, letters, target, pieces, needles, phase, path, players, turn, moves } = this.state;
     return {
-      size, letters, target, pieces, needles, phase, moves,
-      path: path.map((at, i) => ({ at, by: players[(starter + i) % 2] })),
+      size, letters, target, pieces, needles, phase, moves, path,
       turn: players[turn],
+      skipped: this.skipped,
       finishable: phase === 'play' && this.isWord(),
     };
   }
