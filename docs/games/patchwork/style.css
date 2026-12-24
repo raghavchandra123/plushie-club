@@ -99,6 +99,7 @@
 .pw-card { display: grid; justify-items: center; width: 10.6rem; padding: .9rem 0 1rem; transition: box-shadow .5s; }
 .reached .pw-card { box-shadow: 0 0 0 .3rem #1a0f06, 0 0 0 .6rem var(--brass), 0 0 3rem .6rem #ffd98a66; }
 .pw-total { font-size: 5.4rem; line-height: 1; }
+.pw-bump { animation: pw-bump .7s cubic-bezier(.3, 0, .3, 1); }
 .pw-of { font-size: 1.5rem; }
 .pw-of b { font-weight: 750; }
 .pw-needles { display: flex; gap: 1.2rem; }
@@ -140,7 +141,7 @@
 .pw-scissors .icon { font-size: 1.65rem; }
 .pw-scissors b { display: none; }
 .pw-scissors:disabled { opacity: 0; }
-.pw-scissors.armed { gap: .5rem; padding: 0 1.3rem 0 .9rem; z-index: 3; background: linear-gradient(var(--leather-light), var(--leather)); box-shadow: 0 0 0 2px var(--ivory), 0 .4rem 1.2rem #000a; }
+.pw-scissors.armed { left: .8rem; gap: .6rem; z-index: 3; font-size: 1.2rem; background: linear-gradient(var(--leather-light), var(--leather)); box-shadow: 0 0 0 2px var(--ivory), 0 .4rem 1.2rem #000a; }
 .pw-scissors.armed b { display: block; }
 
 .phone .pw-frame { width: fit-content; margin-inline: auto; }
@@ -186,4 +187,5 @@
 @keyframes pw-wait { 50% { opacity: .35; } }
 @keyframes pw-fall { to { transform: translateY(.9em) rotate(calc((var(--i) - 2) * 14deg)); opacity: 0; } }
 @keyframes pw-glint { to { box-shadow: 0 0 0 .1em #1a0f06cc, 0 0 1rem .35rem #ffdf9acc; } }
+@keyframes pw-bump { 35% { transform: scale(1.28); color: var(--brass-deep); } }
 @keyframes pw-wake { from { transform: scale(.92); } }

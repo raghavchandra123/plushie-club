@@ -72,7 +72,7 @@ export function mount(root, { me, partner, send, buzz }) {
     const gain = createGain();
     const banner = h('div', { class: 'pw-banner display' });
     const scissors = h('button', { class: 'pw-scissors', type: 'button', 'aria-label': 'Cut the thread', onclick: tapScissors },
-      h('span', { html: ICONS.scissors }), h('b', {}, 'Break a needle'));
+      h('span', { html: ICONS.scissors }), h('b', {}, 'Cut, and break a needle'));
     const swatches = tally(state).cloths.map((_, i) => buildSwatch(i));
     const head = h('div', { class: `pw-partner seat${partner.seat}` });
     root.addEventListener('pointerdown', (e) => { if (isArmed && !scissors.contains(e.target)) arm(false); });
