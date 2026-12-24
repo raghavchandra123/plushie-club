@@ -11,7 +11,7 @@ export const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
 export const clueNumber = (n) => h('span', { class: 'ow-count' }, String(n));
 
-export const pips = (n, got) => h('span', { class: 'ow-pips', 'aria-label': `${got} of ${n}` }, Array.from({ length: Math.max(n, got) }, (_, i) => h('i', { class: `${i < got ? 'got' : ''}${i < n ? '' : ' extra'}` })));
+export const pips = (n, got) => h('span', { class: `ow-pips${Math.max(n, got) > 4 ? ' many' : ''}`, 'aria-label': `${got} of ${n}` }, Array.from({ length: Math.max(n, got) }, (_, i) => h('i', { class: `${i < got ? 'got' : ''}${i < n ? '' : ' extra'}` })));
 
 // What is at stake: a poker chip for every clue, hollow once spent, and a small card for every word, gold once found.
 export function drawStakes(node, { limit, clues, found, left }) {
@@ -24,17 +24,22 @@ export function drawStakes(node, { limit, clues, found, left }) {
     h('span', { class: 'ow-tally' }, Array.from({ length: got + left }, (_, i) => h('i', { class: i < got ? 'got' : '' }))));
 }
 
-// How a word fits its card: long ones are set narrower, and only the very longest smaller too. A word's width in ems is
-// near enough the sum of these at the font's narrowest, and half as much again at its normal width.
-const ROOM = 3.8;
-function fit(word) {
-  const narrow = [...word].reduce((sum, letter) => sum + (letter === 'i' ? 0.25 : 'mw'.includes(letter) ? 0.7 : 0.5), 0);
-  return `font-stretch:${Math.min(88, Math.max(62, 62 + 76 * (ROOM / narrow - 1)))}%;--fit:${Math.min(1, ROOM / narrow)}`;
+// About how wide a word is, in ems, from how wide its thin, usual and wide letters are.
+const ems = (word, thin, usual, wide) => [...word].reduce((sum, letter) => sum + ('ij'.includes(letter) ? thin : 'mw'.includes(letter) ? wide : usual), 0);
+
+// How a word fits the room it has, in ems: long ones are set narrower, and only the very longest smaller too.
+// Archivo at its narrowest is 62% wide, and half as much again at its normal width.
+export function fit(word, room) {
+  const narrow = ems(word, 0.25, 0.5, 0.7);
+  return `font-stretch:${Math.min(88, Math.max(62, 62 + 76 * (room / narrow - 1)))}%;--fit:${Math.min(1, room / narrow)}`;
 }
+
+// The same for the display face, which has only one width.
+export const fitDisplay = (word, room) => `--fit:${Math.min(1, room / ems(word, 0.35, 0.58, 0.92))}`;
 
 // The 25 word cards, on the TV and on the phones.
 export function createBoard(words, tag) {
-  const cards = words.map((word, i) => h(tag, { class: 'card ow-card', type: tag === 'button' && tag, 'data-i': i, style: `--wave:${(i % 5) + Math.floor(i / 5)}` }, h('b', { style: fit(word) }, word)));
+  const cards = words.map((word, i) => h(tag, { class: 'card ow-card', type: tag === 'button' && tag, 'data-i': i, style: `--wave:${(i % 5) + Math.floor(i / 5)}` }, h('b', { style: fit(word, 3.8) }, word)));
   const drawn = [];
   return {
     node: h('div', { class: 'ow-board' }, cards),

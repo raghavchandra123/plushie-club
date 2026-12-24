@@ -1,6 +1,6 @@
 import { nameOf, plushieHead } from '../../art/plushies.js';
 import { h, replay } from '../../shared/ui.js';
-import { capital, clueNumber, createBoard, drawStakes, pips } from './parts.js';
+import { capital, clueNumber, createBoard, drawStakes, fit, fitDisplay, pips } from './parts.js';
 
 const DARK_MS = 2500;
 
@@ -45,7 +45,7 @@ export function mount(root, { players, cast, play }) {
     const head = h('span', { class: `ow-head seat${seat}`, html: plushieHead(plushie, phase === 'clue' ? 'think' : 'shh') });
     if (phase === 'clue') return top.replaceChildren(head, h('span', { class: 'display ow-whose' }, `${nameOf(plushie)}’s clue`));
     const { word, n } = clues.at(-1);
-    top.replaceChildren(head, h('b', { class: `display brass-text ow-word${word.length > 10 ? ' long' : ''}` }, capital(word)), clueNumber(n));
+    top.replaceChildren(head, h('b', { class: 'display brass-text', style: fitDisplay(word, 8.4) }, capital(word)), clueNumber(n));
   }
 
   function drawList(list, player) {
@@ -56,7 +56,7 @@ export function mount(root, { players, cast, play }) {
     if (list.dataset.key === key) return;
     list.dataset.key = key;
     list.hidden = !theirs.length;
-    list.replaceChildren(...theirs.map((c) => h('div', { class: c === now ? 'now' : '' }, h('b', { class: c.word.length > 9 ? 'long' : '' }, c.word), pips(c.n, c.got))));
+    list.replaceChildren(...theirs.map((c) => h('div', { class: c === now ? 'now' : '' }, h('b', { style: fit(c.word, 5) }, c.word), pips(c.n, c.got))));
   }
 
   function drawCast() {

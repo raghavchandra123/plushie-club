@@ -2,7 +2,7 @@ import { nameOf, plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
 import { h, replay } from '../../shared/ui.js';
 import { clash } from './logic.js';
-import { capital, clueNumber, createBoard, drawStakes, pips } from './parts.js';
+import { capital, clueNumber, createBoard, drawStakes, fitDisplay, pips } from './parts.js';
 
 const KEYS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const LONGEST = 14;
@@ -75,7 +75,7 @@ export function mount(root, { me, partner, send, buzz }) {
   function lift(i) {
     if (!canPick(i)) return replay(board.cards[i], 'ow-nudge');
     if (i === held()) return replay(ui.tick, 'ow-nudge');
-    if (asked) return;
+    asked = null;
     lifted = { i, at: Date.now() };
     send({ do: 'lift', i });
     draw();
@@ -149,11 +149,14 @@ export function mount(root, { me, partner, send, buzz }) {
     const by = clue.by === me.id ? me : partner;
     return h('div', { class: `ow-clue seat${by.seat}` },
       h('span', { class: 'ow-head', html: plushieHead(by.plushie, 'shh') }),
-      h('b', { class: `display brass-text${clue.word.length > 9 ? ' long' : ''}` }, capital(clue.word)),
+      h('b', { class: 'display brass-text', style: fitDisplay(clue.word, 5.6) }, capital(clue.word)),
       clueNumber(clue.n), pips(clue.n, clue.got));
   }
 
   const showsMap = () => peeking || !(picking() || (role === 'rest' && state.giver === partner.id));
+
+  // Whose map ruled out the word that has just been missed.
+  const missedBy = () => (state.giver === me.id || (!state.giver && state.misses[me.id].at(-1) === state.miss) ? me : partner);
 
   function look(i) {
     const { found, misses, held: hands, miss, trap } = state;
@@ -165,7 +168,7 @@ export function mount(root, { me, partner, send, buzz }) {
     const theirs = role !== 'over' && hands[partner.id] === i;
     return {
       classes: [mapped ? map[i] : '', ruledOut && 'dead', i === miss && 'missed', role === 'give' && links.has(i) && 'linked', i === held() && `held seat${me.seat}`, asked?.i === i && 'asked', theirs && `held seat${partner.seat}`].filter(Boolean),
-      signs: [mapped && map[i] === 'trap' && ['trap', me], (ruledOut && !mapped || i === miss) && ['missed', judge], theirs && ['held', partner]].filter(Boolean),
+      signs: [mapped && map[i] === 'trap' && i !== miss && ['trap', me], i === miss ? ['missed', missedBy()] : ruledOut && !mapped && ['missed', judge], theirs && ['held', partner]].filter(Boolean),
     };
   }
 
@@ -179,8 +182,7 @@ export function mount(root, { me, partner, send, buzz }) {
 
   function drawFoot() {
     if (role === 'give') {
-      ui.slate.replaceChildren(h('span', { class: word.length > 10 ? 'long' : '' }, word ? capital(word) : ''), h('i'), clueNumber(links.size));
-      ui.slate.classList.toggle('empty', !word);
+      ui.slate.replaceChildren(h('span', { style: fitDisplay(word, 8.2) }, word ? capital(word) : ''), h('i'), clueNumber(links.size));
       ui.slate.classList.toggle('none', !links.size);
       ui.send.classList.toggle('unready', !links.size || word.length < 2);
       phone.classList.toggle('sent', trusted(sentAt));
@@ -199,11 +201,13 @@ export function mount(root, { me, partner, send, buzz }) {
       links = new Set();
       sentAt = 0;
       peeking = false;
+      lifted = null;
+      asked = null;
       phone.className = 'ow-phone';
       phone.dataset.role = role;
       foot.replaceChildren(...(FEET[role]?.() ?? [ui.stakes = h('div', { class: 'ow-stakes' })]));
     }
-    phone.classList.toggle('peeking', peeking);
+    phone.classList.toggle('late', !state.giver);
     board.draw(look);
     drawTop();
     drawFoot();
