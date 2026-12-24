@@ -2,6 +2,7 @@ import { createInbox } from './inbox.js';
 import { createAnswerer, createCaller } from './direct.js';
 import { openRelay } from './relay.js';
 import { openRoom } from './room.js';
+import { createTime } from './time.js';
 
 export const RELAYS = [
   'wss://broker.emqx.io:8084/mqtt',
@@ -13,6 +14,8 @@ const LOST_MS = 6000;
 const RESEND_MS = 700;
 const EXPIRE_MS = 10_000;
 const ONE_SHOT = new Set(['here', 'bye']);
+// What is played is sent twice, because one lost message would make a swipe wait for the slower paths.
+const AGAIN_MS = 25;
 
 const shortId = () => crypto.randomUUID().slice(0, 8);
 
@@ -97,7 +100,7 @@ export function joinRoom(code, { hello, onMessage, onStatus }) {
   let paths = null;
   let host = null;
   let heardAt = 0;
-  let offset = 0;
+  const time = createTime();
   let status = null;
 
   const unconfirmed = new Map();
@@ -124,7 +127,7 @@ export function joinRoom(code, { hello, onMessage, onStatus }) {
     }
     if (type === 'answer') return void caller.answer(msg);
     if (type === 'got') return void unconfirmed.delete(msg.id);
-    if (type === 'state') offset = msg.state.now - Date.now();
+    if (type === 'state') time.hear(msg.state.now);
     onMessage(msg);
   });
   const caller = createCaller({ signal: send, onRaw });
@@ -159,8 +162,9 @@ export function joinRoom(code, { hello, onMessage, onStatus }) {
   return {
     send(type, data = {}) {
       const raw = send({ type, ...data });
+      setTimeout(() => caller.send(raw), AGAIN_MS);
       unconfirmed.set(n, { raw, at: Date.now() });
     },
-    now: () => Date.now() + offset,
+    now: time.now,
   };
 }

@@ -1,5 +1,5 @@
 // Plays After Hours on one TV page and several phones, by tapping and swiping.
-// Usage: node tools/guard.mjs node test/e2e/afterhours.mjs [controls|night|group|sizes] [how many in a group]
+// Usage: node tools/guard.mjs node test/e2e/afterhours.mjs [controls|modes|late|night|group|sizes] [how many in a group]
 import { mulberry32 } from '../../docs/shared/rng.js';
 import { Bot, PEOPLE } from '../afterhours.bots.js';
 import { check, sleep, start, until } from './kit.mjs';
@@ -84,6 +84,69 @@ if (part === 'controls') {
   check('the TV reloads into the same night', await comes((now) => now.toys[0].points > 0, 5000));
   await henry.reload();
   check('and so does a phone', Boolean(await henry.waitForSelector('.ah-pad', { timeout: 20_000 })));
+}
+
+if (part === 'modes') {
+  const [henry, peter] = await party('henry', 'peter');
+  await open([henry, peter], 'afterhours');
+  await phaseIs('play');
+  const isShown = (page, name) => page.$eval(name, (n) => getComputedStyle(n).display !== 'none' && getComputedStyle(n).opacity !== '0');
+  const drained = (page, name) => page.$eval(name, (n) => parseFloat(getComputedStyle(n).strokeDashoffset));
+  const TOY = (seat) => `.ah-toy.seat${seat}`;
+  check('at first nobody blazes or has a bubble', !(await isShown(tv, `${TOY(0)} > em`)) && !(await isShown(tv, `${TOY(0)} > u`)));
+
+  await inClub(({ club }) => {
+    const { state: now } = club.game;
+    now.ghosts.forEach((ghost) => Object.assign(ghost, { state: 'den', wait: 60 }));
+    now.toys[0].safe = 2.5;
+  });
+  await until(() => henry.$eval('.game', (g) => g.classList.contains('ah-untouchable')), 1500);
+  await sleep(300);
+  check('who cannot be caught has a bubble on the TV, and nobody else', await isShown(tv, `${TOY(0)} > u`) && !(await isShown(tv, `${TOY(1)} > u`)));
+  check('and is told on the phone', (await cue(henry)) === 'Ghosts can’t catch you' && await cue(peter) === '', await cue(henry));
+  const some = [await drained(tv, `${TOY(0)} .ah-ring-left`), await drained(henry, '.ah-ring-left')];
+  await sleep(700);
+  const more = [await drained(tv, `${TOY(0)} .ah-ring-left`), await drained(henry, '.ah-ring-left')];
+  check('both rings run out together', more.every((left, i) => left > some[i] + 15) && Math.abs(more[0] - more[1]) < 8, `${some} then ${more}`);
+  check('and then it is over', await until(async () => !(await isShown(tv, `${TOY(0)} > u`)) && (await cue(henry)) === '', 3000));
+
+  await inClub(({ club }) => { club.game.drink(1); });
+  await sleep(500);
+  check('a drink makes everybody blaze', await isShown(tv, `${TOY(0)} > em`) && await isShown(tv, `${TOY(1)} > em`));
+  check('and both phones say so', (await Promise.all([henry, peter].map(cue))).every((text) => text === 'Eat the blue ghosts!'));
+  await inClub(({ club }) => { club.game.state.brave = 1.2; });
+  check('until it wears off', await until(async () => !(await isShown(tv, `${TOY(0)} > em`)) && (await cue(peter)) === '', 3000));
+}
+
+if (part === 'late') {
+  const [henry, peter] = await party('henry', 'peter');
+  await open([henry, peter], 'afterhours');
+  await phaseIs('play');
+  await inClub(({ club }) => { club.game.state.ghosts.forEach((ghost) => Object.assign(ghost, { state: 'den', wait: 1e6 })); });
+  const HELD_MS = 180;
+  await henry.evaluate((ms) => {
+    RTCDataChannel.prototype.send = () => {};
+    const post = WebSocket.prototype.send;
+    WebSocket.prototype.send = function held(data) { setTimeout(() => { if (this.readyState === 1) post.call(this, data); }, ms); };
+  }, HELD_MS);
+  const press = await padOf(henry);
+  let turned = 0;
+  const ROUNDS = 8;
+  for (let round = 0; round < ROUNDS; round++) {
+    // Runs down the left side, and swipes right while it is still a little before an opening.
+    const row = await inClub(({ club }) => {
+      const { toys, maze } = club.game.state;
+      const [y] = [4, 7, 10, 13].filter((at) => maze.rows[at][2] !== '#' && maze.rows[at + 1][1] !== '#' && maze.rows[at + 2][1] !== '#');
+      Object.assign(toys[0], { x: 1, y: y - 2, dir: 'down', want: 'down' });
+      return y;
+    });
+    await until(() => inClub(({ club }, y) => club.game.state.toys[0].y > y - 0.7, row), 1000);
+    await press('right');
+    await sleep(500);
+    if (await inClub(({ club }, y) => club.game.state.toys[0].y === y && club.game.state.toys[0].x > 1.5, row)) turned++;
+    await sleep(150);
+  }
+  check('swipes that arrive after the corner still take it', turned >= ROUNDS - 1, `${turned} of ${ROUNDS}, each held back ${HELD_MS} ms`);
 }
 
 // These people see the TV and tap their phones a little late, like real ones.

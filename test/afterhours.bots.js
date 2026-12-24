@@ -21,7 +21,7 @@ export class Bot {
     if (this.next > 0) return;
     this.next = this.person.think * (0.7 + this.rng() * 0.6);
     const dir = this.choose();
-    if (dir) this.game.act(this.game.players[this.seat], { do: 'go', dir, n: ++this.n });
+    if (dir) this.game.act(this.game.players[this.seat], { do: 'go', dir, n: this.n = Math.max(this.n + 1, Math.round(this.game.clock ?? 0)) });
   }
 
   choose() {

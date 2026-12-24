@@ -24,7 +24,8 @@ const quiet = (more) => {
   return game;
 };
 let said = 0;
-const go = (game, id, dir) => game.act(id, { do: 'go', dir, n: ++said });
+// late: how many milliseconds ago the finger moved.
+const go = (game, id, dir, late = 0) => game.act(id, { do: 'go', dir, n: said = Math.max(said + 1, Math.round(clock) - late) });
 const place = (thing, x, y, more = {}) => Object.assign(thing, { x, y, ...more });
 const roam = (ghost, x, y, dir = 'left') => place(ghost, x, y, { state: 'roam', dir, wait: 0 });
 const types = (game) => game.events.splice(0).map((e) => e.type);
@@ -70,6 +71,41 @@ test('a turn that comes a little late still happens', () => {
   run(game, 0.3);
   assert.ok(toy.x > 2);
   assert.equal(toy.y, side);
+});
+
+// Runs down the left side for a quarter of a second, and passes an opening on its right after a twentieth.
+const passing = () => {
+  const game = quiet();
+  const [toy] = game.state.toys;
+  const side = [4, 7, 10, 13].find((y) => isOpen(game.state.maze, 2, y));
+  place(toy, 1, side - 0.28, { dir: 'down', want: 'down' });
+  run(game, 0.25);
+  assert.ok(toy.y > side + 0.9);
+  return { game, toy, side };
+};
+
+test('a swipe that was made in time but arrives late turns at the corner that was meant', () => {
+  const { game, toy, side } = passing();
+  go(game, A, 'right', 200);
+  assert.equal(toy.y, side);
+  assert.ok(Math.abs(toy.x - 2.12) < 0.2, `as far as it would have come by now: ${toy.x}`);
+  assert.equal(toy.dir, 'right');
+});
+
+test('a swipe that was made after the corner does not go back to it', () => {
+  const { game, toy, side } = passing();
+  const { y } = toy;
+  go(game, A, 'right', 20);
+  assert.equal(toy.y, y);
+  assert.equal(toy.x, 1);
+  assert.ok(toy.y > side);
+});
+
+test('however late a swipe is, it goes back a third of a second at most', () => {
+  const { game, toy, side } = passing();
+  run(game, 0.4);
+  go(game, A, 'right', 5000);
+  assert.ok(toy.y > side + 1);
 });
 
 test('turning round works anywhere', () => {
@@ -129,7 +165,7 @@ test('a drink scares the ghosts, and each one caught is worth twice the last', (
   assert.ok(game.state.brave > 5);
   assert.ok(ghosts[0].scared && ghosts[1].scared);
   assert.equal(ghosts[0].dir, 'right', 'it turns round');
-  assert.equal(game.publicState().brave, true);
+  assert.equal(game.publicState().brave.all, rulesFor(1, 0, 2).brave);
   for (const ghost of ghosts) {
     roam(ghost, 1, toys[0].y, 'down');
     run(game, 0.5);
@@ -161,7 +197,41 @@ test('courage wears off', () => {
   game.state.brave = 0.2;
   run(game, 0.3);
   assert.equal(ghosts[0].scared, false);
-  assert.equal(game.publicState().brave, false);
+  assert.equal(game.publicState().brave, null);
+});
+
+test('the phones know when courage ends, and hear of it only when that changes', () => {
+  const game = quiet();
+  const { ghosts, toys } = game.state;
+  roam(ghosts[0], 20, 1);
+  game.drink(0);
+  run(game, 0.1);
+  const { brave } = game.publicState();
+  assert.ok(Math.abs(brave.ends - clock - game.state.brave * 1000) < 30);
+  run(game, 1.5);
+  assert.deepEqual(game.publicState().brave, brave);
+  roam(ghosts[0], toys[0].x, toys[0].y);
+  run(game, 0.1);
+  assert.ok(game.publicState().brave.ends > brave.ends + 200, 'the short halt when a ghost is eaten counts');
+  game.act(A, { do: 'pause' });
+  run(game, 0.1);
+  const { ends, left } = game.publicState().brave;
+  assert.equal(ends, undefined);
+  assert.equal(left, Math.round(game.state.brave * 1000));
+});
+
+test('and who cannot be caught, and for how long', () => {
+  const game = quiet();
+  const { toys } = game.state;
+  assert.deepEqual(game.publicState().safe, [null, null]);
+  Object.assign(toys[0], { down: true });
+  place(toys[1], toys[0].x, toys[0].y);
+  run(game, 0.1);
+  const [ann, bob] = game.publicState().safe;
+  assert.ok(ann.ends > clock + 2000 && ann.all > 2);
+  assert.equal(bob, null);
+  run(game, 3);
+  assert.deepEqual(game.publicState().safe, [null, null]);
 });
 
 test('a ghost that was caught flies home and comes back out unafraid', () => {

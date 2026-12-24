@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { packet, publishPacket, createReader } from '../docs/net/relay.js';
 import { cleanCode, newCode, openRoom } from '../docs/net/room.js';
 import { createInbox } from '../docs/net/inbox.js';
+import { createTime } from '../docs/net/time.js';
 
 const join = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
 
@@ -88,4 +89,15 @@ test('junk is ignored', () => {
   const receive = createInbox((...args) => got.push(args));
   for (const raw of ['', 'null', '[]', '{}', '{"f":1,"n":1,"m":[]}', '{"f":"a","n":"1","m":[{"type":"x"}]}', '{"f":"a","n":1,"m":[null,{"type":4}]}', '{"f":"a","n":2,"m":7}']) receive(raw);
   assert.deepEqual(got, []);
+});
+
+test('a phone tells the time by the quickest of the last few messages', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const time = createTime();
+  assert.equal(time.now(), 1000);
+  // The TV is five seconds ahead, and its messages are on their way for 200, 20 and 150 milliseconds.
+  for (const way of [200, 20, 150]) time.hear(6000 - way);
+  assert.equal(time.now(), 5980);
+  for (let i = 0; i < 10; i++) time.hear(6000 - 90);
+  assert.equal(time.now(), 5910, 'an old one does not count for ever');
 });

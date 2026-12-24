@@ -29,10 +29,28 @@
 .ah-toy[data-is='down'] > span { transform: rotate(16deg); filter: brightness(.75); }
 .ah-toy[data-is='down'] > i { box-shadow: inset 0 0 0 .1em var(--thread), 0 0 0 .1em #fff8; animation: ah-beat .6s ease-in-out infinite alternate; }
 .ah-toy[data-is='down'] > b { opacity: 1; animation: ah-float 1.4s ease-in-out infinite alternate; }
-.ah-toy[data-is='safe'] { animation: ah-blink .18s steps(2, jump-none) infinite alternate; }
+.ah-toy > em, .ah-toy > u, .ah-toy > .ah-ring { display: none; position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+.ah-toy > em { width: 2.75em; fill: #ffc936; }
+.ah-toy > em svg { display: block; width: 100%; animation: ah-turn 5s linear infinite; }
+.ah-toy > .ah-ring { width: 2.1em; }
+.ah-toy[data-brave='true'] { z-index: 2; }
+.ah-toy[data-brave='true'] > em, .ah-toy[data-brave='true'] > .ah-ring, .ah-toy[data-is='safe'] > .ah-ring { display: block; }
+.ah-toy[data-brave='true'] > i { scale: 1.25; background: #7a3d08; }
+.ah-toy[data-brave='true'] > span { scale: 1.25; }
+.ah-toy[data-is='safe'] > u { display: block; width: 2.2em; height: 2.2em; border-radius: 50%; background: radial-gradient(circle at 32% 26%, #fffffff2 0 6%, #ffffff40 15%, transparent 38%), radial-gradient(circle, transparent 48%, #d9fbffb0 70%); box-shadow: 0 0 .5em #d9fbff; }
+.ah-ring svg { display: block; width: 100%; transform: rotate(-90deg); overflow: visible; }
+.ah-ring circle { fill: none; stroke-width: 9; }
+.ah-ring-bed { stroke: #1a0f05b0; }
+.ah-ring-left { stroke: #fff; }
+.ah-toy[data-brave='true'] .ah-ring-left { stroke: #fff3c4; }
+.ah-toy[data-brave='true'] .ah-ring-bed { stroke: #b2560c; }
 .ah-toy[data-is='away'] { opacity: .3; filter: grayscale(.8); }
 
 .ah-ghosts { z-index: 2; }
+.ah-brave .ah-toy { z-index: 3; }
+.ah-maze::after { content: ''; position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 .22em #ffc936, inset 0 0 2.2em #ffb52ea8; }
+.ah-maze.ah-brave::after { animation: ah-pulse .55s ease-in-out infinite alternate; }
+.ah-maze.ah-brave { box-shadow: 0 0 0 .2em #ffc936, 0 0 1.6em #ffb52e; }
 .ah-ghost { width: 1.42em; margin-top: -.12em; }
 .ah-ghost .ah-hem0 { animation: ah-hem .36s steps(1) infinite; }
 .ah-ghost .ah-hem1 { display: block; animation: ah-hem .36s steps(1) -.18s infinite; }
@@ -93,7 +111,8 @@
 @keyframes ah-beat { from { transform: scale(.88); } to { transform: scale(1.06); } }
 @keyframes ah-munch { from { transform: scale(1.05, .93); } to { transform: scale(.95, 1.06); } }
 @keyframes ah-float { from { translate: 0 .1em; } to { translate: .1em -.25em; } }
-@keyframes ah-blink { from { opacity: .4; } to { opacity: 1; } }
+@keyframes ah-turn { to { transform: rotate(360deg); } }
+@keyframes ah-pulse { from { opacity: .55; } to { opacity: 1; } }
 @keyframes ah-hem { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes ah-warn { 0% { filter: none; } 50% { filter: brightness(2.1) saturate(.4); } }
 @keyframes ah-rise { from { transform: scale(.4); } 25% { transform: scale(1.15); } 70% { opacity: 1; } to { transform: translateY(-1.1em); opacity: 0; } }
@@ -112,5 +131,18 @@
 .ah-arrow.on { color: var(--thread); opacity: 1; }
 .ah-face { position: absolute; inset: 31%; display: grid; place-items: center; border-radius: 50%; background: #0c211a; box-shadow: 0 0 0 .22rem var(--thread); pointer-events: none; }
 .ah-face .plush { width: 84%; }
+.ah-pad > .ah-ring { position: absolute; inset: -1.2%; opacity: 0; pointer-events: none; }
+.ah-pad .ah-ring circle { stroke-width: 7; }
+.ah-pad, .ah-pad .ah-ring, .ah-arrow { transition: background .15s, opacity .15s; }
+.ah-hunting .ah-ring, .ah-untouchable .ah-ring { opacity: 1; }
+.ah-hunting .ah-pad { background: radial-gradient(circle at 50% 38%, #ffd95e, #e08a12 78%); }
+.ah-hunting .ah-pad .ah-ring-bed { stroke: #8a4708; }
+.ah-hunting .ah-pad .ah-ring-left { stroke: #fff3c4; }
+.ah-hunting .ah-arrow { color: #3b1d04; opacity: .6; }
+.ah-hunting .ah-arrow.on { color: #fff; opacity: 1; }
+.ah-untouchable .ah-pad { background: radial-gradient(circle at 34% 24%, #ffffffd9, #bfeef54d 26%, #5fa9b83d 60%, #d9fbff80 100%), #24505a; }
+.ah-untouchable .ah-pad .ah-ring-bed { stroke: #14343c; }
+.ah-hunting .ah-cue { color: #ffd95e; }
+.ah-untouchable .ah-cue { color: #d9fbff; }
 .ah-down .ah-pad { filter: saturate(.35) brightness(.7); }
 .ah-pause { margin: .3rem 0 1rem; }

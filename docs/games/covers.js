@@ -8,7 +8,7 @@ const swatch = (letter, i) => h('span', { style: `background:${cloth(i)}` }, h('
 
 function biscuits(word) {
   const { places, update } = createTray(2);
-  update([...word].map((letter, id) => ({ id, letter, by: null })));
+  update([...word].map((letter, id) => ({ id, letter })));
   return places.slice(0, word.length);
 }
 

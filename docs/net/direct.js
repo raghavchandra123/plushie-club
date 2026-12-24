@@ -1,7 +1,7 @@
 const SETUP = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
 const GATHER_MS = 1500;
 const GIVE_UP_MS = 12_000;
-const RETRY_MS = [4000, 10_000, 20_000, 40_000];
+const RETRY_MS = [2000, 5000, 10_000, 15_000];
 
 const gathered = (pc) => new Promise((resolve) => {
   if (pc.iceGatheringState === 'complete') return resolve();
@@ -71,7 +71,8 @@ export function createCaller({ signal, onRaw }) {
     const mine = ++call;
     const link = new RTCPeerConnection(SETUP);
     pc = link;
-    channel = link.createDataChannel('plushies');
+    // Unordered, so that one lost message does not hold up all that come after it. The inbox sorts them out.
+    channel = link.createDataChannel('plushies', { ordered: false });
     channel.onmessage = ({ data }) => onRaw(data);
     channel.onopen = () => { tries = 0; clearTimeout(timer); };
     channel.onclose = () => failed(mine);

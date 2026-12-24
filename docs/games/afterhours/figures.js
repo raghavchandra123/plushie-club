@@ -25,7 +25,7 @@ const PARTING = '<g class="ah-hat"><path d="M15 38C14 14 34 3 56 7C76 10 86 24 8
 const LOOKS = {
   colonel: { tint: ['#ff9a8f', '#e2504f', '#a5273a'], worn: TOP_HAT + MOUSTACHE + MONOCLE },
   dowager: { tint: ['#e3c4ff', '#b583f0', '#7443b8'], worn: LASHES + TIARA + PEARLS },
-  judge: { tint: ['#bfe8ff', '#5fb7ea', '#2875ae'], worn: WIG },
+  judge: { tint: ['#ffe2ad', '#f0a03a', '#b0611a'], worn: WIG },
   butler: { tint: ['#c5f5d3', '#66cc93', '#2c8a5b'], worn: PARTING + BOW_TIE },
 };
 
@@ -39,6 +39,13 @@ export function ghost(kind) {
     <g class="ah-fear">${hems('url(#ah-fear)')}<path d="M27 76L34.5 70L42 76L50 70L58 76L65.5 70L73 76" fill="none" stroke="#ffd9c2" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="36" cy="50" r="5.6" fill="#ffd9c2"/><circle cx="64" cy="50" r="5.6" fill="#ffd9c2"/></g>
     <g class="ah-eyes">${eye(34)}${eye(66)}</g><g class="ah-worn">${worn}</g></svg>`;
 }
+
+// What a plushie has behind it while it may eat ghosts.
+export const BLAZE = `<svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="${Array.from({ length: 24 }, (_, i) => {
+  const turn = (i * Math.PI) / 12;
+  const far = i % 2 ? 34 : 49;
+  return `${i ? 'L' : 'M'}${(Math.sin(turn) * far).toFixed(1)} ${(-Math.cos(turn) * far).toFixed(1)}`;
+}).join('')}Z"/></svg>`;
 
 // One flame for each candle that still burns.
 export const CANDELABRA = `<svg viewBox="0 0 120 170" aria-hidden="true"><defs>

@@ -1,15 +1,20 @@
 import { MOODS, nameOf, plushieHead, warm } from '../../art/plushies.js';
 import { h, picture, replay, wait } from '../../shared/ui.js';
-import { CANDELABRA, ghost } from './figures.js';
+import { BLAZE, CANDELABRA, ghost } from './figures.js';
 import { VIEW, drawRoom } from './furniture.js';
+import { SAFE } from './logic.js';
 import { SNACK, WIDE, wrap } from './maze.js';
 import { ROOMS, SNACKS, rulesFor } from './nights.js';
+import { createRing } from './ring.js';
 
 const HOURS = ['Midnight', 'One o’clock', 'Two o’clock', 'Three o’clock', 'Four o’clock'];
 const DRINK = 2;
 const ENDING = 2.2;
 const SAY_MS = 1500;
 const FEW = 4;
+// A swipe that came late puts its plushie elsewhere at once. The picture slides there instead, in about this many milliseconds.
+const SLIDE_MS = 60;
+const JUMP = [0.3, 3];
 
 const put = (node, x, y) => { node.style.transform = `translate(${(x - VIEW.x).toFixed(3)}em, ${(y - VIEW.y).toFixed(3)}em) translate(-50%, -50%)`; };
 const set = (node, name, value) => { if (node.dataset[name] !== String(value)) node.dataset[name] = value; };
@@ -19,6 +24,8 @@ export function mount(root, { players, cast, play, live }) {
   let state = null;
   let crumbs = new Map();
   let message = null;
+  let courage = 1;
+  let explained = null;
 
   const ground = h('div', { class: 'ah-ground' });
   const food = h('div', { class: 'ah-food' });
@@ -28,9 +35,11 @@ export function mount(root, { players, cast, play, live }) {
   const extras = h('div', { class: 'ah-extras' });
   const words = h('b');
   const sign = h('div', { class: 'ah-sign', hidden: true }, words);
-  const toys = players.map((p) => {
+  const rings = players.map(createRing);
+  const slides = players.map(() => ({ x: 0, y: 0, at: null }));
+  const toys = players.map((p, seat) => {
     warm(p.plushie, MOODS, '-head');
-    return h('div', { class: `ah-toy seat${p.seat}` }, h('i'), h('span'), h('b', {}, 'z', h('small', {}, 'z')));
+    return h('div', { class: `ah-toy seat${p.seat}` }, h('em', { html: BLAZE }), h('i'), h('span'), h('u'), rings[seat].node, h('b', {}, 'z', h('small', {}, 'z')));
   });
   const maze = h('div', { class: 'ah-maze' }, ground, food, snack, toys, ghosts, curtains, extras, sign);
 
@@ -91,12 +100,31 @@ export function mount(root, { players, cast, play, live }) {
     const mood = moodOf(toy, game);
     if (node.dataset.mood !== mood) {
       node.dataset.mood = mood;
-      node.children[1].innerHTML = plushieHead(players[seat].plushie, mood);
+      node.querySelector('span').innerHTML = plushieHead(players[seat].plushie, mood);
     }
     set(node, 'dir', toy.dir ?? '');
+    const isUp = !toy.away && !toy.down;
     set(node, 'is', toy.away ? 'away' : toy.down ? 'down' : toy.safe ? 'safe' : 'up');
+    set(node, 'brave', isUp && game.brave > 0);
+    if (isUp && (game.brave || toy.safe)) rings[seat].set(game.brave ? game.brave / courage : toy.safe / SAFE);
     set(node, 'runs', game.phase === 'play' && toy.dir && !Number.isInteger(toy.dir === 'left' || toy.dir === 'right' ? toy.x : toy.y));
-    put(node, toy.x, toy.y);
+    const slide = slideOf(toy, seat);
+    put(node, toy.x + slide.x, toy.y + slide.y);
+  }
+
+  function slideOf({ x, y }, seat) {
+    const slide = slides[seat];
+    const now = performance.now();
+    if (slide.at) {
+      const fade = Math.exp((slide.when - now) / SLIDE_MS);
+      const [dx, dy] = [slide.at.x - x, slide.at.y - y];
+      const far = Math.hypot(dx, dy);
+      const isJump = far > JUMP[0] && far < JUMP[1];
+      slide.x = (slide.x + (isJump ? dx : 0)) * fade;
+      slide.y = (slide.y + (isJump ? dy : 0)) * fade;
+    }
+    Object.assign(slide, { at: { x, y }, when: now });
+    return slide;
   }
 
   function drawGhost(node, one, game) {
@@ -115,6 +143,11 @@ export function mount(root, { players, cast, play, live }) {
   function draw(game) {
     const { state: now } = game;
     if (shown.maze !== now.maze) lay(now);
+    courage = rulesFor(now.level, now.room, players.length).brave;
+    const isBrave = now.brave > 0;
+    const beat = isBrave && now.phase === 'play' && now.brave < ENDING ? Math.ceil(now.brave * 2) : 0;
+    if (beat && beat !== shown.beat) play('chip');
+    if (shown.isBrave !== isBrave) maze.classList.toggle('ah-brave', isBrave);
     if (shown.food !== now.food) serve(now);
     if (shown.left !== now.left || shown.maze !== now.maze) {
       clearPlates(now);
@@ -126,7 +159,7 @@ export function mount(root, { players, cast, play, live }) {
       score.textContent = total.toLocaleString('en-GB');
       tallies.forEach((tally, seat) => { tally.textContent = now.toys[seat].points.toLocaleString('en-GB'); });
     }
-    shown = { maze: now.maze, food: now.food, left: now.left, ghosts: now.ghosts.length, total };
+    shown = { maze: now.maze, food: now.food, left: now.left, ghosts: now.ghosts.length, total, isBrave, beat };
     now.toys.forEach((toy, seat) => drawToy(toys[seat], toy, seat, now));
     now.ghosts.forEach((one, i) => drawGhost(ghosts.children[i], one, now));
     snack.hidden = !now.snack;
@@ -150,6 +183,12 @@ export function mount(root, { players, cast, play, live }) {
     await wait(SAY_MS);
     if (message === text) message = null;
     showSign();
+  }
+
+  // Once in every room, because the sign covers some of it.
+  function explain() {
+    if (explained !== state.room) announce('Eat the blue ghosts!');
+    explained = state.room;
   }
 
   function talk({ level, room, phase, down }) {
@@ -177,7 +216,7 @@ export function mount(root, { players, cast, play, live }) {
   const MOMENTS = {
     caught({ seat }) { play('no'); play('thump'); replay(maze, 'ah-jolt'); cast.shake(players[seat].id); },
     woke({ seat }) { play('wake', seat); cast.hop(players[seat].id); },
-    drink({ seat }) { play('cheers'); cast.hop(players[seat].id); replay(maze, 'ah-glow'); },
+    drink({ seat }) { play('cheers'); cast.hop(players[seat].id); replay(maze, 'ah-glow'); explain(); },
     boo(e) { play('gulp'); gain(e); },
     snack(e) { play('yes'); gain(e); },
     helping() { play('chip'); announce('More, please'); },

@@ -150,6 +150,10 @@ export function hostClub({ onReady, onMessage, onOnline, onTakenOver }) {
     home() { club.home(); flush(); },
     again() { if (club.game?.over) open(club.gameId); },
     // For a game that never stands still: brings it up to this very moment, and hands it over to be drawn.
-    live() { club.tick(Date.now()); return club.game; },
+    live() {
+      club.tick(Date.now());
+      if (club.events.length) flush();
+      return club.game;
+    },
   };
 }
