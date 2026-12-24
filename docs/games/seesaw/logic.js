@@ -69,7 +69,7 @@ export class Game {
     const { hands, turn, sides, players, at } = this.state;
     const held = hands[turn].findIndex((t) => t.id === card);
     if (held < 0 || (side !== 0 && side !== 1)) return;
-    sides[side].push({ ...hands[turn].splice(held, 1)[0], by: turn });
+    sides[side].push(hands[turn].splice(held, 1)[0]);
     Object.assign(this.state, { phase: 'fall', placed: side, at: at + 1 });
     this.events.push({ type: 'place', by: players[turn], side });
   }
@@ -101,7 +101,7 @@ export class Game {
     const { limit, sides, turn, players, placed } = state;
     const { name, picture, kg } = sides[placed].at(-1);
     const unit = unitFor(limit);
-    state.crash = { by: turn, side: placed, name, picture, weight: say(kg, unit), over: say((Math.abs(this.lean) - 1) * limit, unit) };
+    state.crash = { side: placed, name, picture, weight: say(kg, unit), over: say((Math.abs(this.lean) - 1) * limit, unit) };
     state.wins[1 - turn]++;
     state.phase = 'crash';
     this.events.push({ type: 'crash', by: players[turn] });
@@ -124,7 +124,7 @@ export class Game {
       turn,
       limit: say(limit, unitFor(limit)),
       lean: this.lean,
-      sides: sides.map((side) => side.map((t) => ({ name: t.name, picture: t.picture, by: t.by, share: t.kg / limit, isLast: t === latest, weight: t === latest && phase === 'fall' ? null : say(t.kg, unitFor(limit)) }))),
+      sides: sides.map((side) => side.map((t) => ({ name: t.name, picture: t.picture, share: t.kg / limit, isLast: t === latest, weight: t === latest && phase === 'fall' ? null : say(t.kg, unitFor(limit)) }))),
       backs: hands.map((hand) => hand.map((t) => t.kg > limit).sort((a, b) => b - a)),
       wins,
       crash,

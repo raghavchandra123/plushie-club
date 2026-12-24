@@ -81,8 +81,8 @@ test('players take turns to put one thing on, and the beam leans by the true dif
   assert.equal(seen(game).phase, 'move');
   assert.equal(seen(game).turn, 1);
   assert.equal(seen(game).sides[LEFT][0].weight, '5 kg');
-  assert.equal(seen(game).sides[LEFT][0].by, 0);
   place(game, BOB, 7, RIGHT);
+  assert.deepEqual(seen(game).sides.map(([t]) => t.isLast), [false, true]);
   assert.ok(Math.abs(seen(game).lean - 0.2) < 1e-9);
   assert.equal(seen(game).turn, 0);
   place(game, ANN, 12, LEFT);
@@ -110,10 +110,10 @@ test('a hair over the limit crashes, and whoever put it on loses the round', () 
     assert.deepEqual(seen(game).wins, [0, 0]);
     assert.equal(seen(game).crash, null);
     settle(game);
-    const { phase, wins, crash } = seen(game);
+    const { phase, turn, wins, crash } = seen(game);
     assert.equal(phase, 'crash');
     assert.deepEqual(wins, [1, 0]);
-    assert.deepEqual({ by: crash.by, side: crash.side, weight: crash.weight, over: crash.over }, { by: 1, side, weight: '4.1 kg', over: '0.1 kg' });
+    assert.deepEqual({ turn, side: crash.side, weight: crash.weight, over: crash.over }, { turn: 1, side, weight: '4.1 kg', over: '0.1 kg' });
   }
 });
 
