@@ -112,6 +112,9 @@ export function createAudio() {
     trap: () => { [46, 47, 52, 58].forEach((n) => tone({ freq: midi(n), long: 1.9, type: 'triangle', gain: 0.24, attack: 0.02 })); tone({ freq: 70, to: 30, long: 1.2, gain: 0.7 }); },
     win: () => run([58, 62, 65, 69, 72, 74, 81], 0.1, 0.28),
     lose: () => run([70, 69, 68, 67, 63], 0.19, 0.24),
+    crumb: (left = 0) => tone({ freq: left % 2 ? 330 : 262, to: left % 2 ? 247 : 349, long: 0.055, type: 'triangle', gain: 0.13 }),
+    cheers: () => { [79, 84, 91].forEach((n, i) => tone({ freq: midi(n), at: ctx.currentTime + i * 0.05, long: 0.7, type: 'triangle', gain: 0.16 })); hiss({ long: 0.25, gain: 0.08, freq: 7200 }); },
+    gulp: () => { tone({ freq: 240, to: 880, long: 0.17, type: 'square', gain: 0.09 }); tone({ freq: 880, to: 160, at: ctx.currentTime + 0.17, long: 0.2, type: 'triangle', gain: 0.26 }); },
     wake: (i = 0) => run([SCALE[4 + i], SCALE[7 + i]], 0.1, 0.28),
   };
 

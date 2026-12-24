@@ -15,5 +15,7 @@ export const ICONS = {
   phone: icon('<rect x="7" y="3" width="10" height="18" rx="2.4"/><path d="M11 18h2"/>'),
   soundOn: icon('<path d="M4.5 9.5v5h3.3l4.2 3.6V5.9L7.8 9.5Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'),
   soundOff: icon('<path d="M4.5 9.5v5h3.3l4.2 3.6V5.9L7.8 9.5Z"/><path d="m16 10 4.5 4.5m0-4.5L16 14.5"/>'),
+  pause: icon('<path d="M8.5 5.5v13M15.5 5.5v13"/>'),
+  play: icon('<path d="M8 5.2v13.6L18.5 12Z" fill="currentColor"/>'),
   full: icon('<path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/>'),
 };

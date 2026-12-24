@@ -17,7 +17,8 @@ const JOINED = 0.55;
 export const DEN = { x: 13, y: 8.5 };
 export const DOOR = { x: 13, y: 7 };
 export const SNACK = { x: 13, y: 10 };
-export const STARTS = [{ x: 10, y: 16 }, { x: 16, y: 16 }];
+// Along the bottom, from the middle outwards: even seats to the left and odd ones to the right.
+export const STARTS = [10, 16, 7, 19, 4, 22, 1, 25].map((x) => ({ x, y: 16 }));
 const DRINKS = [[1, 4], [25, 4], [1, 13], [25, 13]];
 const CURTAINS = [[7], [10], [7, 10]];
 
@@ -82,7 +83,7 @@ function bothSides(block, rng) {
   return [block, mirror(block)];
 }
 
-export function createMaze(rng) {
+export function createMaze(rng, players) {
   let half = null;
   while (!half) half = cutHalf(rng);
   const blocks = half.flatMap((block) => bothSides(block, rng));
@@ -101,7 +102,7 @@ export function createMaze(rng) {
     const [a, b] = [owner.get(`${c},${r}`), owner.get(onColumn ? `${c + 1},${r}` : `${c},${r + 1}`)];
     return a !== undefined && a === b;
   };
-  const bare = new Set(STARTS.map(({ x, y }) => `${x},${y}`));
+  const bare = new Set(STARTS.slice(0, players).map(({ x, y }) => `${x},${y}`));
   const drinks = new Set(DRINKS.map(String));
   const tile = (x, y) => {
     if (isWall(x, y)) return '#';

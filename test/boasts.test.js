@@ -24,5 +24,10 @@ test('a larger company sees who has won the most', () => {
 test('scores and levels', () => {
   assert.equal(boast('patchwork', { best: 51 }, []), 'Best 51');
   assert.equal(boast('oneword', { level: 1 }, []), 'Level 2');
-  assert.equal(boast('afterhours', { best: 12340 }, []), 'Best 12,340');
+});
+
+test('every size of company has its own best at After Hours', () => {
+  const book = { best: { 2: 12340, 5: 80100 }, level: 1 };
+  assert.equal(boast('afterhours', book, ['henry', 'peter']), 'Best 12,340');
+  assert.equal(boast('afterhours', book, ['henry', 'peter', 'kenny']), '');
 });

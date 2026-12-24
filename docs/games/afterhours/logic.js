@@ -1,6 +1,6 @@
 import { nextLevel } from '../../shared/level.js';
 import { pick } from '../../shared/rng.js';
-import { GHOSTS, aim, choices, cornerOf, inCurtains, newGhost, walk } from './ghosts.js';
+import { CORNERS, aim, choices, inCurtains, newGhosts, walk } from './ghosts.js';
 import { BACK, DEN, DIRS, DOOR, SNACK, STARTS, WIDE, createMaze, distances, isOpen, wrap } from './maze.js';
 import { CANDLES, NIGHTS, ROOMS, SNACKS, rulesFor } from './nights.js';
 
@@ -19,9 +19,11 @@ const MOODS = [5, 18, 5, 18, 4];
 const SCARED = 0.55;
 const FLYING = 2.4;
 const DRAPED = 0.6;
+const COMPANY = 2;
 const CRUMB = 1;
 const DRINK = 2;
 const POINTS = { crumb: 10, drink: 50, ghost: 200, candle: 1000 };
+const LONGEST_CHAIN = 3;
 
 const isSide = (dir) => dir === 'left' || dir === 'right';
 const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -30,7 +32,7 @@ export class Game {
   constructor({ players, rng, keepsake }) {
     this.players = players;
     this.rng = rng;
-    this.last = keepsake ?? { best: 0, level: 0 };
+    this.last = keepsake ?? { best: {}, level: 0 };
     this.events = [];
     this.over = false;
     this.result = null;
@@ -39,26 +41,35 @@ export class Game {
       level: this.last.level,
       candles: CANDLES,
       paused: false,
-      away: false,
-      toys: players.map(() => ({ points: 0, heard: 0 })),
+      alone: false,
+      bonus: 0,
+      toys: players.map(() => ({ points: 0, heard: 0, away: false })),
     };
     this.enter(0);
   }
 
   enter(room) {
-    const maze = createMaze(this.rng);
-    const food = [...maze.rows.join('')].map((c) => (c === '.' ? CRUMB : c === 'o' ? DRINK : 0));
-    const left = food.filter(Boolean).length;
-    Object.assign(this.state, { room, maze, food, left, served: left });
+    Object.assign(this.state, { room, maze: createMaze(this.rng, this.players.length), helping: 0 });
+    this.serve();
     this.line();
+  }
+
+  serve() {
+    const food = [...this.state.maze.rows.join('')].map((c) => (c === '.' ? CRUMB : c === 'o' ? DRINK : 0));
+    const left = food.filter(Boolean).length;
+    Object.assign(this.state, { food, left, served: left });
+  }
+
+  get rules() {
+    const { level, room } = this.state;
+    return rulesFor(level, room, this.players.length);
   }
 
   // Everyone back to where they start.
   line() {
     const { state } = this;
-    const { ghosts } = rulesFor(state.level, state.room);
     state.toys.forEach((toy, seat) => Object.assign(toy, { ...STARTS[seat], dir: null, want: null, down: false, safe: 0 }));
-    Object.assign(state, { ghosts: GHOSTS.slice(0, ghosts).map(newGhost), phase: 'ready', timer: WAITS.ready, hold: 0, brave: 0, chain: 0, calm: 0, mood: 0, moodLeft: MOODS[0], snack: 0 });
+    Object.assign(state, { ghosts: newGhosts(this.rules.ghosts), phase: 'ready', timer: WAITS.ready, hold: 0, brave: 0, chain: 0, calm: 0, mood: 0, moodLeft: MOODS[0], snack: 0 });
     this.toDoor = distances(state.maze, DOOR);
   }
 
@@ -78,15 +89,25 @@ export class Game {
     if (this.state.phase === 'play') Object.assign(this.state, { phase: 'ready', timer: WAITS.again });
   }
 
-  tick(now, everyoneHere = true) {
+  // Fewer than two people is no company, so then everything waits. Otherwise the game goes on without whoever is gone.
+  roll(here) {
+    const { state } = this;
+    state.toys.forEach((toy, seat) => {
+      const away = !here.includes(this.players[seat]);
+      if (toy.away && !away) Object.assign(toy, { down: false, safe: SAFE });
+      toy.away = away;
+    });
+    const alone = here.length < COMPANY;
+    if (state.alone && !alone) this.settleIn();
+    state.alone = alone;
+  }
+
+  tick(now, here) {
     const { state } = this;
     const seconds = Math.min(LONGEST_TICK, Math.max(0, now - (this.clock ?? now)) / 1000);
     this.clock = now;
-    if (state.away === everyoneHere) {
-      state.away = !everyoneHere;
-      if (everyoneHere) this.settleIn();
-    }
-    if (state.paused || state.away) return;
+    this.roll(here);
+    if (state.paused || state.alone) return;
     for (let left = seconds; left > 1e-6 && !this.over; left -= STEP) this.step(Math.min(left, STEP));
   }
 
@@ -109,7 +130,7 @@ export class Game {
     const { state } = this;
     this.runClocks(dt);
     state.toys.forEach((toy, seat) => {
-      if (toy.down) return;
+      if (toy.down || toy.away) return;
       this.run(toy, PACE * dt);
       this.eat(toy, seat);
     });
@@ -173,7 +194,7 @@ export class Game {
       toy.points += what === DRINK ? POINTS.drink : POINTS.crumb;
       if (what === DRINK) this.drink(seat);
       if (SNACK_AT.some((share) => state.left === Math.floor(state.served * share))) state.snack = SNACK_STAYS;
-      if (!state.left) this.end('cleared');
+      if (!state.left) this.wipe();
     }
     if (state.snack && apart(toy, SNACK) < TOUCH) {
       const { points } = SNACKS[state.room];
@@ -183,9 +204,18 @@ export class Game {
     }
   }
 
+  // The plates are empty: another helping, or the room is done.
+  wipe() {
+    const { state } = this;
+    state.helping++;
+    if (state.helping === this.rules.helpings) return this.end('cleared');
+    this.serve();
+    this.events.push({ type: 'helping' });
+  }
+
   drink(seat) {
     const { state } = this;
-    state.brave = rulesFor(state.level, state.room).brave;
+    state.brave = this.rules.brave;
     state.chain = 0;
     this.turnRound();
     for (const ghost of state.ghosts) ghost.scared = ghost.state === 'roam' || ghost.state === 'den' || ghost.state === 'out';
@@ -194,12 +224,12 @@ export class Game {
 
   targetOf(ghost) {
     const { toys, ghosts, calm, mood } = this.state;
-    return calm || mood % 2 === 0 ? { ...cornerOf(ghost.id) } : aim(ghost, { toys, ghosts });
+    return calm || mood % 2 === 0 ? { ...CORNERS[ghost.kind] } : aim(ghost, { toys, ghosts });
   }
 
   haunt(ghost, dt) {
-    const { maze, level, room } = this.state;
-    const pace = PACE * rulesFor(level, room).speed * (ghost.scared ? SCARED : 1) * (inCurtains(maze, ghost) ? DRAPED : 1);
+    const { maze } = this.state;
+    const pace = PACE * this.rules.speed * (ghost.scared ? SCARED : 1) * (inCurtains(maze, ghost) ? DRAPED : 1);
     if (ghost.state === 'den') {
       ghost.wait -= dt;
       if (ghost.wait <= 0) ghost.state = 'out';
@@ -237,15 +267,15 @@ export class Game {
 
   meet() {
     const { state } = this;
-    const [a, b] = state.toys;
-    if (a.down !== b.down && apart(a, b) < TOUCH) {
-      const asleep = a.down ? a : b;
-      Object.assign(asleep, { down: false, safe: SAFE, want: null });
-      this.events.push({ type: 'woke', seat: state.toys.indexOf(asleep) });
-    }
+    const isUp = (toy) => !toy.down && !toy.away;
+    state.toys.forEach((toy, seat) => {
+      if (!toy.down || toy.away || !state.toys.some((other) => isUp(other) && apart(toy, other) < TOUCH)) return;
+      Object.assign(toy, { down: false, safe: SAFE, want: null });
+      this.events.push({ type: 'woke', seat });
+    });
     for (const ghost of state.ghosts) {
       if (ghost.state !== 'roam') continue;
-      const seat = state.toys.findIndex((toy) => !toy.down && apart(toy, ghost) < TOUCH);
+      const seat = state.toys.findIndex((toy) => isUp(toy) && apart(toy, ghost) < TOUCH);
       if (seat < 0) continue;
       const toy = state.toys[seat];
       if (ghost.scared) this.boo(ghost, toy, seat);
@@ -256,7 +286,7 @@ export class Game {
 
   boo(ghost, toy, seat) {
     const { state } = this;
-    const points = POINTS.ghost * 2 ** state.chain++;
+    const points = POINTS.ghost * 2 ** Math.min(LONGEST_CHAIN, state.chain++);
     toy.points += points;
     Object.assign(ghost, { state: 'eyes', scared: false });
     state.hold = 0.35;
@@ -268,8 +298,9 @@ export class Game {
     Object.assign(toy, { down: true, dir: null, want: null });
     state.calm = CALM;
     state.hold = 0.5;
-    this.events.push({ type: 'caught', seat, by: ghost.id });
-    if (!state.toys.every((one) => one.down)) return;
+    this.events.push({ type: 'caught', seat, by: ghost.kind });
+    const here = state.toys.filter((one) => !one.away);
+    if (here.filter((one) => one.down).length * 2 <= here.length) return;
     state.candles--;
     this.end('lost');
   }
@@ -281,26 +312,29 @@ export class Game {
 
   finish(won) {
     const { state, last } = this;
-    if (won) state.toys.forEach((toy) => { toy.points += (state.candles * POINTS.candle) / 2; });
+    if (won) state.bonus = state.candles * POINTS.candle;
     const total = this.total();
-    const isBest = last.best > 0 && total > last.best;
+    // A larger company eats more, so every size of company has a best of its own.
+    const size = this.players.length;
+    const before = last.best[size] ?? 0;
+    const isBest = before > 0 && total > before;
     this.over = true;
     this.result = {
       winners: won ? this.players : [],
       title: won ? 'Not a crumb left' : 'Lights out',
       note: `${total.toLocaleString('en-GB')} points${isBest ? ' · New best' : ''}`,
     };
-    this.keepsake = { best: Math.max(last.best, total), level: nextLevel(state.level, won, NIGHTS.length - 1) };
+    this.keepsake = { best: { ...last.best, [size]: Math.max(before, total) }, level: nextLevel(state.level, won, NIGHTS.length - 1) };
   }
 
   total() {
-    return this.state.toys.reduce((sum, toy) => sum + toy.points, 0);
+    return this.state.toys.reduce((sum, toy) => sum + toy.points, this.state.bonus);
   }
 
   // Goes to the phones over the network, so it holds only what changes now and then. The TV reads the rest directly.
   publicState() {
-    const { phase, level, room, candles, paused, away, toys, brave } = this.state;
-    return { phase, level, room, candles, paused, away, down: toys.map((toy) => toy.down), brave: brave > 0 };
+    const { phase, level, room, candles, paused, alone, toys, brave } = this.state;
+    return { phase, level, room, candles, paused, alone, down: toys.map((toy) => toy.down), away: toys.map((toy) => toy.away), brave: brave > 0 };
   }
 
   privateState() {

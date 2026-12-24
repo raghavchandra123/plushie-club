@@ -4,7 +4,7 @@ import { DOOR, SNACK, STARTS, TALL, WIDE, createMaze, distances, isOpen } from '
 import { mulberry32 } from '../docs/shared/rng.js';
 
 const MANY = 400;
-const mazes = Array.from({ length: MANY }, (_, seed) => createMaze(mulberry32(seed)));
+const mazes = Array.from({ length: MANY }, (_, seed) => createMaze(mulberry32(seed), 2));
 const tiles = Array.from({ length: WIDE * TALL }, (_, i) => [i % WIDE, Math.floor(i / WIDE)]);
 const openTiles = (maze) => tiles.filter(([x, y]) => isOpen(maze, x, y));
 const ways = (maze, x, y) => [[0, -1], [-1, 0], [0, 1], [1, 0]].filter(([dx, dy]) => isOpen(maze, x + dx, y + dy)).length;
@@ -37,6 +37,13 @@ test('corridors are one tile wide', () => {
 
 test('the players, the door and the snack are always in a corridor', () => {
   for (const maze of mazes) for (const { x, y } of [...STARTS, DOOR, SNACK]) assert.ok(isOpen(maze, x, y));
+});
+
+test('only the places where someone starts are bare', () => {
+  for (const count of [2, 5, 8]) {
+    const { rows } = createMaze(mulberry32(3), count);
+    STARTS.forEach(({ x, y }, seat) => assert.equal(rows[y][x], seat < count ? ' ' : '.'));
+  }
 });
 
 test('there are four drinks, and a sensible amount to eat', () => {

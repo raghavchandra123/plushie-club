@@ -31,19 +31,18 @@ export class Bot {
     const here = tileOf(me);
     const ways = Object.keys(DIRS).filter((d) => isOpen(state.maze, here.x + DIRS[d][0], here.y + DIRS[d][1]));
     if (this.rng() < this.person.slip) return ways[Math.floor(this.rng() * ways.length)];
-    const mine = distances(state.maze, here);
     const threats = state.ghosts.filter((g) => g.state === 'roam' && !g.scared).map((g) => distances(state.maze, tileOf(g))).filter((far) => far[at(here)] <= this.person.sight);
-    const partner = state.toys[1 - this.seat];
-    const goals = this.goals(state, partner);
+    const goals = this.goals(state);
     const safe = (i, steps) => threats.every((far) => far[i] > steps + 1);
     const way = this.search(state.maze, here, goals, safe);
     if (way) return way;
     const danger = (d) => Math.min(99, ...threats.map((far) => far[at({ x: wrap(here.x + DIRS[d][0]), y: here.y + DIRS[d][1] })]));
-    return threats.length ? ways.reduce((best, d) => (danger(d) > danger(best) ? d : best)) : mine && ways[0];
+    return threats.length ? ways.reduce((best, d) => (danger(d) > danger(best) ? d : best)) : ways[0];
   }
 
-  goals(state, partner) {
-    if (partner.down) return new Set([at(tileOf(partner))]);
+  goals(state) {
+    const asleep = state.toys.filter((toy) => toy.down);
+    if (asleep.length) return new Set(asleep.map((toy) => at(tileOf(toy))));
     const prey = state.brave > 1.5 ? state.ghosts.filter((g) => g.scared && g.state === 'roam').map((g) => at(tileOf(g))) : [];
     const food = state.food.flatMap((what, i) => (what ? [i] : []));
     return new Set([...prey, ...food]);

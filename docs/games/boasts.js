@@ -11,7 +11,10 @@ const BOASTS = {
     if (first.won === second?.won) return rest.length ? `${first.won} each` : `${first.won} all`;
     return rest.length ? `${nameOf(first.id)} ${first.won}` : `${nameOf(first.id)} ${first.won}–${second?.won ?? 0}`;
   },
-  afterhours: ({ best }) => (best ? `Best ${best.toLocaleString('en-GB')}` : ''),
+  afterhours({ best }, plushies) {
+    const score = best[plushies.length];
+    return score ? `Best ${score.toLocaleString('en-GB')}` : '';
+  },
 };
 
 export const boast = (gameId, keepsake, plushies) => (keepsake ? BOASTS[gameId](keepsake, plushies) : '');

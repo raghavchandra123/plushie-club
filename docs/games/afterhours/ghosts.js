@@ -1,17 +1,17 @@
 import { BACK, DEN, DIRS, DOOR, WIDE, isOpen, wrap } from './maze.js';
 
 // Four members who never went home. Each has a corner to sulk in and its own way of hunting.
-export const GHOSTS = [
-  { id: 'colonel', corner: { x: 25, y: 1 }, wait: 0, x: DOOR.x, y: DOOR.y },
-  { id: 'dowager', corner: { x: 1, y: 1 }, wait: 1.5, x: DEN.x, y: DEN.y },
-  { id: 'judge', corner: { x: 25, y: 16 }, wait: 5, x: DEN.x - 1.4, y: DEN.y },
-  { id: 'butler', corner: { x: 1, y: 16 }, wait: 9, x: DEN.x + 1.4, y: DEN.y },
-];
+export const CORNERS = { colonel: { x: 25, y: 1 }, dowager: { x: 1, y: 1 }, judge: { x: 25, y: 16 }, butler: { x: 1, y: 16 } };
+const KINDS = Object.keys(CORNERS);
+const SPOTS = [DOOR.x, DEN.x, DEN.x - 1.4, DEN.x + 1.4];
+const WAITS = [0, 1.5, 5, 9, 3, 7, 11, 13];
 const SHY = 7;
 const HAIR = 1e-6;
 
-export const cornerOf = (id) => GHOSTS.find((g) => g.id === id).corner;
-export const newGhost = ({ id, wait, x, y }) => ({ id, x, y, dir: wait ? 'up' : 'left', state: wait ? 'den' : 'roam', wait, scared: false });
+// The first is already out and about, and the others leave the den one by one. After four they come in twos.
+export const newGhosts = (count) => WAITS.slice(0, count).map((wait, i) => ({
+  id: i, kind: KINDS[i % KINDS.length], x: SPOTS[i % SPOTS.length], y: i ? DEN.y : DOOR.y, dir: i ? 'up' : 'left', state: i ? 'den' : 'roam', wait, scared: false,
+}));
 
 const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const nearest = (from, toys) => toys.reduce((best, toy) => (apart(from, toy) < apart(from, best) ? toy : best));
@@ -31,12 +31,12 @@ const HUNTS = {
   },
   butler(me, { up }) {
     const toy = nearest(me, up);
-    return apart(me, toy) < SHY ? cornerOf('butler') : toy;
+    return apart(me, toy) < SHY ? CORNERS.butler : toy;
   },
 };
 
 export function aim(me, { toys, ghosts }) {
-  const { x, y } = HUNTS[me.id](me, { up: toys.filter((toy) => !toy.down), colonel: ghosts[0] });
+  const { x, y } = HUNTS[me.kind](me, { up: toys.filter((toy) => !toy.down && !toy.away), colonel: ghosts[0] });
   return { x, y };
 }
 
