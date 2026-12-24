@@ -69,8 +69,8 @@ async function match() {
     }
     await phaseIs('count');
     const { tiles, target, way } = await save();
-    check('all screens show the same six and the same number', await until(async () => (await Promise.all([tv, ...phones].map((page) => page.$$eval('.fg-tile', (all) => all.map((n) => n.textContent).join())))).every((t) => t === tiles.join()))
-      && (await Promise.all(phones.map((page) => text(page, '.fg-target')))).every((t) => t === String(target)) && await text(tv, '.fg-number') === String(target), `${tiles.join(' ')} → ${target}`);
+    check('all screens show the same six and the same number', await until(async () => (await Promise.all([tv, ...phones].map((page) => page.$$eval('.game-figures .fg-tile', (all) => all.map((n) => n.textContent).join())))).every((t) => t === tiles.join())
+      && (await Promise.all(phones.map((page) => text(page, '.fg-target')))).every((t) => t === String(target)) && await text(tv, '.fg-number') === String(target), 1500), `${tiles.join(' ')} → ${target}`);
     if (!round) {
       const [page] = phones;
       const sum = someSum(tiles);
