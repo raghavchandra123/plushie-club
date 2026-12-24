@@ -1,4 +1,4 @@
-import { plushie } from '../art/plushies.js';
+import { plushie, warm } from '../art/plushies.js';
 import { h, replay } from './ui.js';
 
 // The two players' plushies, sitting at the bottom left and bottom right of the TV during a game.
@@ -7,6 +7,7 @@ export function createCast(players) {
     const toy = h('div', { class: 'cast-toy' });
     const bubble = h('div', { class: 'cast-bubble', hidden: true });
     const node = h('div', { class: `cast cast-${p.seat ? 'right' : 'left'} seat${p.seat}` }, bubble, toy, h('div', { class: 'cast-cushion' }));
+    warm(p.plushie);
     return [p.id, { ...p, toy, bubble, node, mood: 'happy', shown: '' }];
   }));
 

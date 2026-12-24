@@ -7,8 +7,8 @@ body { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; 
 h1 { font-size: 2.1rem; line-height: 1.1; text-align: center; }
 
 .picks { width: 100%; max-width: 24rem; display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
-.pick { height: min(8rem, 19vh); display: grid; place-items: center; }
-.pick span { width: min(6.3rem, 15vh); }
+.pick { height: min(8.4rem, 19.5vh); display: grid; place-items: end center; padding-bottom: .55rem; }
+.pick span { width: min(7.4rem, 17.2vh); }
 .pick:active { transform: scale(.95); }
 .pick:disabled { opacity: .3; }
 

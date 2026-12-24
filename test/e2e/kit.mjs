@@ -7,7 +7,7 @@ if (!process.env.GUARDED) throw new Error('Run this through the memory guard: no
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SITE = path.join(import.meta.dirname, '../../docs');
-const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', svg: 'image/svg+xml' };
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', svg: 'image/svg+xml', webp: 'image/webp' };
 const EXPECTED = /ERR_NAME_NOT_RESOLVED|ERR_CONNECTION_REFUSED|WebSocket connection to|WebSocket is closed before/;
 export const SHOTS = path.join(import.meta.dirname, '../../.shots');
 fs.mkdirSync(SHOTS, { recursive: true });

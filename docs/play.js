@@ -1,4 +1,4 @@
-import { PLUSHIES, plushie, plushieHead } from './art/plushies.js';
+import { MOODS, PLUSHIES, plushie, plushieHead, warm } from './art/plushies.js';
 import { cover } from './games/covers.js';
 import { GAMES, phoneOf } from './games/index.js';
 import { joinRoom } from './net/link.js';
@@ -88,7 +88,7 @@ function askForCode() {
 
 function renderJoin() {
   show('join', () => {
-    ui.picks = PLUSHIES.map((p) => h('button', { type: 'button', class: 'felt pick', 'data-id': p.id, 'aria-label': p.name, onclick: () => net.send('join', { plushie: p.id }) }, h('span', { html: plushieHead(p.id) })));
+    ui.picks = PLUSHIES.map((p) => h('button', { type: 'button', class: 'felt pick', 'data-id': p.id, 'aria-label': p.name, onclick: () => net.send('join', { plushie: p.id }) }, h('span', { html: plushie(p.id) })));
     app.append(h('h1', {}, 'Pick your plushie'), h('div', { class: 'picks' }, ui.picks));
   });
   const full = state.players.length === 2;
@@ -130,6 +130,8 @@ async function buildGame(key, mine) {
     root,
     leave,
   );
+  for (const p of state.players) warm(p.plushie, MOODS, '-head');
+  warm(mine.plushie, ['joy']);
   waiting = [];
   const mount = await phoneOf(gameId);
   if (view !== key) return;

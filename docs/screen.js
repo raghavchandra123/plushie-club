@@ -1,4 +1,4 @@
-import { PLUSHIES, plushie } from './art/plushies.js';
+import { PLUSHIES, plushie, warm } from './art/plushies.js';
 import { cover } from './games/covers.js';
 import { GAMES, screenOf } from './games/index.js';
 import { hostClub } from './host.js';
@@ -106,6 +106,7 @@ function bedQuilt(made) {
 }
 
 function buildBed() {
+  PLUSHIES.forEach((p) => warm(p.id, ['sleepy', 'happy']));
   ui.toys = new Map(PLUSHIES.map((p) => [p.id, h('div', { class: 'sleeper', 'data-mood': '', 'aria-label': p.name })]));
   ui.hanging = h('div', { class: 'hanging' });
   stage.append(
