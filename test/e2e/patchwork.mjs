@@ -156,7 +156,7 @@ async function won() {
   check('three needles are worth nine points', await total() === 9);
   await shots('1-start');
   const fetched = (page) => page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name));
-  check('only the TV downloads the dictionary', (await fetched(tv)).some((f) => f.endsWith('words.js')) && !(await fetched(phones[0])).some((f) => f.endsWith('words.js')));
+  check('only the TV downloads the dictionary', (await fetched(tv)).some((f) => f.endsWith('patchwork/words.js')) && !(await fetched(phones[0])).some((f) => f.endsWith('patchwork/words.js')));
 
   await other(state).tap(patch(0));
   await sleep(300);
