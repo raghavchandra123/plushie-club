@@ -1,315 +1,413 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { closeness, howMany, sayWeight } from '../docs/games/seesaw/weights.js';
+import { HAND, MOST_DRAWS, TABLES, deal, route } from '../docs/games/seesaw/deal.js';
 import { Game } from '../docs/games/seesaw/logic.js';
-import { ORDER, makeQuestions } from '../docs/games/seesaw/questions.js';
-import { MARKS, placeOf } from '../docs/games/seesaw/tape.js';
-import { mulberry32 } from '../docs/shared/rng.js';
 import { THINGS } from '../docs/games/seesaw/things.js';
-
-const byName = new Map(THINGS.map((t) => [t.name, t]));
-const eachGame = (rounds, seeds, look) => {
-  for (const round of rounds) for (let seed = 0; seed < seeds; seed++) look(makeQuestions({ things: THINGS, round, rng: mulberry32(seed * 31 + round) }), round);
-};
-const heavyLight = ({ things: [a, b] }) => (a.kg > b.kg ? [a, b] : [b, a]).map((t) => byName.get(t.name));
-
-test('weights are written the way people say them', () => {
-  const said = {
-    0.0000022: '2.2 mg', 0.00005: '0.05 g', 0.0003: '0.3 g', 0.0045: '4.5 g', 0.0584: '58 g', 0.32: '320 g', 0.999: '1 kg', 1: '1 kg', 4.5: '4.5 kg', 7.26: '7.3 kg', 24: '24 kg', 218: '220 kg', 998: '1 tonne', 1000: '1 tonne', 1.45: '1.5 kg', 1450: '1.5 tonnes', 6000: '6 tonnes', 12_500: '13 tonnes', 140_000: '140 tonnes',
-  };
-  for (const [kg, words] of Object.entries(said)) assert.equal(sayWeight(Number(kg)), words);
-});
-
-test('how many is worked out from the weights people are shown', () => {
-  assert.equal(howMany(220, 4.5), 49);
-  assert.equal(howMany(6000, 4.5), 1300);
-  assert.equal(howMany(1450, 4.5), 330);
-  assert.equal(howMany(24, 4.5), 5);
-  assert.equal(howMany(1.4, 0.058), 24);
-  assert.equal(howMany(90, 4.5), 20);
-});
-
-test('closeness goes by ratio, the same both ways, and the edges count', () => {
-  const grade = { 3: [[50, 40], [50, 50], [40, 50], [4, 5]], 2: [[50, 39], [50, 80], [10, 16], [16, 10]], 1: [[50, 31], [50, 81], [50, 125], [50, 20]], 0: [[50, 126], [50, 19], [3, 1000], [500, 1]] };
-  for (const [points, pairs] of Object.entries(grade)) for (const [truth, guess] of pairs) assert.equal(closeness(guess, truth), Number(points), `${guess} for ${truth}`);
-});
-
-test('a game is seven questions, and nothing turns up twice', () => {
-  eachGame([0, 1, 2, 5], 60, (questions) => {
-    assert.equal(questions.map((q) => q.ask).join(), ORDER.join());
-    const names = questions.flatMap((q) => q.things.map((t) => t.name));
-    assert.equal(new Set(names).size, 14);
-  });
-});
-
-test('which is heavier can never be argued with', () => {
-  eachGame([0, 1, 2, 5], 60, (questions) => {
-    for (const q of questions.filter((x) => x.ask === 'which')) {
-      const [heavy, light] = heavyLight(q);
-      assert.ok(heavy.low > light.high, `${heavy.name} and ${light.name}`);
-      assert.equal(q.big, q.things.findIndex((t) => t.name === heavy.name));
-    }
-  });
-});
-
-test('the very first question is a gimme, and later ones make people think', () => {
-  eachGame([0, 1, 3], 80, (questions, round) => {
-    questions.filter((q) => q.ask === 'which').forEach((q, i) => {
-      const [heavy, light] = heavyLight(q);
-      const ratio = heavy.kg / light.kg;
-      if (round === 0 && i === 0) {
-        assert.ok(ratio >= 1000, `${heavy.name} and ${light.name}`);
-        assert.equal(`${heavy.kind} ${light.kind}`, 'animal animal');
-      } else assert.ok(ratio >= 1.25 && ratio <= 6.5, `${heavy.name} and ${light.name}: ${ratio}`);
-    });
-  });
-});
-
-test('the heavy one is as often on the left as on the right', () => {
-  const sides = { which: [0, 0], many: [0, 0] };
-  eachGame([1], 200, (questions) => questions.forEach((q) => { sides[q.ask][q.big]++; }));
-  for (const [left, right] of Object.values(sides)) assert.ok(left / (left + right) > 0.4 && left / (left + right) < 0.6, `${left} to ${right}`);
-});
-
-test('how many: something fun to pile up against something heavier, with an answer in reach', () => {
-  eachGame([0, 1, 2, 5], 60, (questions, round) => {
-    for (const q of questions.filter((x) => x.ask === 'many')) {
-      const [heavy, light] = heavyLight(q);
-      assert.ok(light.counter && light.kind !== 'body', light.name);
-      assert.ok(heavy.low > light.high);
-      assert.equal(q.count, howMany(heavy.kg, light.kg));
-      assert.ok(q.count >= 3 && q.count <= (round === 0 ? 20 : 500), `${q.count}`);
-    }
-  });
-});
-
-test('babies are left out, and people are never piled up', () => {
-  eachGame([0, 1, 2], 60, (questions) => questions.forEach((q) => {
-    q.things.forEach((t) => assert.doesNotMatch(t.name, /baby/i));
-    if (q.ask === 'many') assert.doesNotMatch(q.things[1 - q.big].name, /man|year-old/i);
-  }));
-});
-
-test('every name in the lists of odd ones is a real thing', async () => {
-  const source = await readFile(new URL('../docs/games/seesaw/questions.js', import.meta.url), 'utf8');
-  const listed = [...source.matchAll(/new Set\(\[(.*?)\]\)/g)].flatMap(([, list]) => list.match(/[\w-]+/g));
-  const known = new Set(THINGS.map((t) => t.id));
-  assert.equal(listed.filter((id) => !known.has(id)).join(), '');
-});
-
-test('one question in every game is about the body, and never next to food', () => {
-  eachGame([0, 1, 2, 5], 60, (questions) => {
-    const about = questions.filter((q) => heavyLight(q).some((t) => t.kind === 'body'));
-    assert.equal(about.length, 1);
-    assert.ok(heavyLight(about[0]).every((t) => t.kind !== 'food' && t.kind !== 'animal' && !/knife|hammer|crutch|wheelchair|toilet/i.test(t.name)));
-  });
-});
+import { tryOut } from '../docs/games/seesaw/trial.js';
+import { onTag, say, unitFor } from '../docs/games/seesaw/weights.js';
+import { mulberry32 } from '../docs/shared/rng.js';
 
 const [ANN, BOB] = ['ann', 'bob'];
-const make = (seed = 1, round = 0) => new Game({ players: [ANN, BOB], round, first: 0, rng: mulberry32(seed) });
-const answer = (game, id, value, at = game.at) => game.act(id, { do: 'answer', at, value });
-const next = (game, id = ANN) => game.act(id, { do: 'next', at: game.at });
-const asked = (game) => game.questions[game.at];
+const [LEFT, RIGHT] = [0, 1];
+const byId = new Map(THINGS.map((t) => [t.id, t]));
+const thing = (kg, i = 0) => ({ id: `t${kg}-${i}`, name: `Thing of ${kg}, number ${i}`, picture: 'cat', kg });
+const hand = (...weights) => weights.map(thing);
+const make = ({ seed = 1, first = 0, keepsake = null } = {}) => new Game({ players: [ANN, BOB], plushies: ['henry', 'peter'], round: 0, first, rng: mulberry32(seed), keepsake });
+const copy = (game) => Game.load(JSON.parse(JSON.stringify(game.save())), { rng: mulberry32(9) });
+// A game in which both hands and the limit are known.
+const rig = (limit, ann, bob, options) => {
+  const saved = make(options).save();
+  return Game.load({ ...saved, limit, hands: [hand(...ann), hand(...bob)] }, { rng: mulberry32(5) });
+};
 let clock = 1_000_000;
-const settle = (game) => { game.tick(clock); game.tick(clock += 60_000); };
-
-// Plays one question: each person's answer comes from choose(question, seat).
-function play(game, choose) {
-  const question = asked(game);
-  [ANN, BOB].forEach((id, seat) => answer(game, id, choose(question, seat)));
+const settle = (game) => { game.tick(clock += 1000); game.tick(clock += 60_000); };
+const seen = (game) => game.publicState();
+const mine = (game, id) => game.privateState(id).hand;
+const put = (game, id, card, side) => game.act(id, { do: 'place', at: game.publicState().at, card, side });
+function place(game, id, kg, side) {
+  put(game, id, game.save().hands[id === ANN ? 0 : 1].find((t) => t.kg === kg).id, side);
   settle(game);
-  const { truth } = game.publicState();
-  next(game);
-  return truth;
 }
-const perfect = (q) => (q.ask === 'which' ? q.big : q.count);
-const hopeless = (q) => (q.ask === 'which' ? 1 - q.big : 1000);
+const next = (game, id = ANN) => game.act(id, { do: 'next', at: game.publicState().at });
 
-test('the answer is shown once both people have locked in, and then either of them moves on', () => {
-  const game = make();
-  assert.equal(game.publicState().phase, 'ask');
-  answer(game, ANN, 0);
-  assert.equal(game.publicState().phase, 'ask');
-  assert.deepEqual(game.publicState().locked, [true, false]);
-  answer(game, BOB, 1);
-  assert.equal(game.publicState().phase, 'tip');
-  next(game);
-  assert.equal(game.at, 0);
-  game.tick(clock);
-  game.tick(clock + 1000);
-  assert.equal(game.publicState().phase, 'tip');
-  game.tick(clock + 60_000);
-  assert.equal(game.publicState().phase, 'told');
-  next(game, BOB);
-  assert.equal(game.publicState().phase, 'ask');
-  assert.equal(game.at, 1);
-  assert.deepEqual(game.publicState().locked, [false, false]);
-});
-
-test('both people tapping the tick at once moves on by one', () => {
-  const game = make();
-  [ANN, BOB].forEach((id) => answer(game, id, 0));
-  settle(game);
-  game.act(ANN, { do: 'next', at: 0 });
-  game.act(BOB, { do: 'next', at: 0 });
-  assert.equal(game.at, 1);
-});
-
-test('nobody can see an answer, or the weights, before both are in', () => {
-  const game = make(3);
-  for (let i = 0; i < 7; i++) {
-    const before = JSON.stringify({ ...game.publicState(), locked: 0 });
-    const events = game.events.length;
-    answer(game, ANN, asked(game).ask === 'which' ? 1 : 437);
-    const state = game.publicState();
-    assert.equal(JSON.stringify({ ...state, locked: 0 }), before);
-    assert.equal(state.truth, null);
-    assert.equal(JSON.stringify(state).includes('kg'), false);
-    assert.equal(JSON.stringify(state).includes('count'), false);
-    assert.equal(JSON.stringify(game.events.slice(events)), JSON.stringify([{ type: 'locked', by: ANN }]));
-    assert.deepEqual(game.privateState(BOB), { at: i, answer: null });
-    assert.deepEqual(game.privateState(ANN), { at: i, answer: asked(game).ask === 'which' ? 1 : 437 });
-    answer(game, BOB, asked(game).ask === 'which' ? 0 : 5);
+// Whoever has the turn puts everything on until something crashes or the hands are empty.
+function finishRound(game, { crash }) {
+  while (seen(game).phase === 'move') {
+    const { turn, lean } = seen(game);
+    const { hands, limit } = game.save();
+    const options = hands[turn].flatMap((t) => [LEFT, RIGHT].map((side) => ({ t, side, after: Math.abs(lean + ((side ? 1 : -1) * t.kg) / limit) })));
+    options.sort((a, b) => (crash ? b.after - a.after : a.after - b.after));
+    put(game, [ANN, BOB][turn], options[0].t.id, options[0].side);
     settle(game);
+  }
+}
+
+test('weights are written in two figures, and in one unit all round', () => {
+  assert.equal(onTag(0.0584), 0.058);
+  assert.equal(onTag(1.45), 1.5);
+  assert.equal(onTag(13_700), 14_000);
+  assert.equal([0.05, 0.9, 1.2, 2, 60, 600].map(unitFor).join(' '), 'g g g kg kg kg');
+  assert.equal(say(0.0088, 'g'), '8.8 g');
+  assert.equal(say(1.6, 'g'), '1,600 g');
+  assert.equal(say(0.42, 'kg'), '0.42 kg');
+  assert.equal(say(1000, 'kg'), '1,000 kg');
+  assert.equal(say(0.1 + 0.2, 'kg'), '0.3 kg');
+  assert.equal(say(1, 'g'), '1,000 g');
+});
+
+test('a round starts with an empty, level beam and five secret cards each', () => {
+  const game = make();
+  const state = seen(game);
+  assert.equal(state.phase, 'move');
+  assert.equal(state.lean, 0);
+  assert.deepEqual(state.sides, [[], []]);
+  assert.deepEqual(state.wins, [0, 0]);
+  assert.deepEqual(state.backs.map((b) => b.length), [HAND, HAND]);
+  assert.equal(mine(game, ANN).length, 5);
+  assert.equal(mine(game, BOB).length, 5);
+  assert.match(state.limit, /^[\d,.]+ (g|kg)$/);
+  assert.equal(seen(make({ first: 0 })).turn, 0);
+  assert.equal(seen(make({ first: 1 })).turn, 1);
+});
+
+test('players take turns to put one thing on, and the beam leans by the true difference', () => {
+  const game = rig(10, [5, 2, 4, 6, 12], [3, 1, 7, 8, 13]);
+  put(game, ANN, 't5-0', LEFT);
+  assert.equal(seen(game).phase, 'fall');
+  assert.equal(seen(game).lean, -0.5);
+  assert.equal(seen(game).sides[LEFT][0].weight, null);
+  assert.equal(mine(game, ANN).length, 4);
+  settle(game);
+  assert.equal(seen(game).phase, 'move');
+  assert.equal(seen(game).turn, 1);
+  assert.equal(seen(game).sides[LEFT][0].weight, '5 kg');
+  assert.equal(seen(game).sides[LEFT][0].by, 0);
+  place(game, BOB, 7, RIGHT);
+  assert.ok(Math.abs(seen(game).lean - 0.2) < 1e-9);
+  assert.equal(seen(game).turn, 0);
+  place(game, ANN, 12, LEFT);
+  assert.ok(Math.abs(seen(game).lean + 1) < 1e-9);
+  assert.equal(seen(game).phase, 'move');
+  assert.deepEqual(seen(game).sides.map((side) => side.map((t) => t.weight)), [['5 kg', '12 kg'], ['7 kg']]);
+});
+
+test('the limit itself is safe, on both sides, whatever the computer makes of the sum', () => {
+  for (const side of [LEFT, RIGHT]) {
+    const game = rig(0.3, [0.1, 0.05, 0.2, 0.4, 0.5], [0.2, 0.05, 0.15, 0.4, 0.5]);
+    place(game, ANN, 0.1, side);
+    place(game, BOB, 0.2, side);
+    assert.equal(seen(game).phase, 'move');
+    assert.ok(Math.abs(Math.abs(seen(game).lean) - 1) < 1e-9);
+  }
+});
+
+test('a hair over the limit crashes, and whoever put it on loses the round', () => {
+  for (const side of [LEFT, RIGHT]) {
+    const game = rig(10, [6, 2, 4, 6.5, 12], [4.1, 1, 7, 8, 13]);
+    place(game, ANN, 6, side);
+    put(game, BOB, 't4.1-0', side);
+    assert.equal(seen(game).phase, 'fall');
+    assert.deepEqual(seen(game).wins, [0, 0]);
+    assert.equal(seen(game).crash, null);
+    settle(game);
+    const { phase, wins, crash } = seen(game);
+    assert.equal(phase, 'crash');
+    assert.deepEqual(wins, [1, 0]);
+    assert.deepEqual({ by: crash.by, side: crash.side, weight: crash.weight, over: crash.over }, { by: 1, side, weight: '4.1 kg', over: '0.1 kg' });
+  }
+});
+
+test('a thing that is too heavy for a level beam can go on one that leans the other way', () => {
+  const game = rig(10, [8, 2, 4, 6, 12], [15, 1, 7, 8, 13]);
+  place(game, ANN, 8, LEFT);
+  place(game, BOB, 15, RIGHT);
+  assert.equal(seen(game).phase, 'move');
+  assert.ok(Math.abs(seen(game).lean - 0.7) < 1e-9);
+});
+
+test('a round with everything on the beam and nothing on the ground is a draw', () => {
+  const game = rig(10, [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]);
+  finishRound(game, { crash: false });
+  assert.equal(seen(game).phase, 'draw');
+  assert.deepEqual(seen(game).wins, [0, 0]);
+  assert.equal(seen(game).sides.flat().length, 10);
+  next(game, BOB);
+  assert.equal(seen(game).phase, 'move');
+  assert.deepEqual(seen(game).sides, [[], []]);
+});
+
+test('who starts goes back and forth, after a draw too', () => {
+  for (const first of [0, 1]) {
+    const game = make({ first });
+    const starts = [];
+    while (!game.over) {
+      starts.push(seen(game).turn);
+      if (starts.length === 2) {
+        const saved = game.save();
+        Object.assign(game, Game.load({ ...saved, limit: 10, hands: [hand(1, 2, 3, 4, 5), hand(1, 2, 3, 4, 5)] }, { rng: mulberry32(3) }));
+        finishRound(game, { crash: false });
+        assert.equal(seen(game).phase, 'draw');
+      } else finishRound(game, { crash: true });
+      next(game);
+      settle(game);
+    }
+    assert.ok(starts.length >= 4);
+    starts.forEach((turn, i) => assert.equal(turn, (first + i) % 2));
+  }
+});
+
+// Plays rounds until somebody has three, with these players losing them.
+function playMatch(game, losers) {
+  for (const loser of losers) {
+    const starter = seen(game).turn;
+    const [ann, bob] = [0, 1].map((seat) => (seat === loser ? hand(11, 12, 13, 14, 15) : hand(1, 2, 3, 4, 5)));
+    Object.assign(game, Game.load({ ...game.save(), limit: 10, hands: [ann, bob] }, { rng: mulberry32(3) }));
+    if (starter !== loser) place(game, [ANN, BOB][starter], 1, LEFT);
+    place(game, [ANN, BOB][loser], 15, LEFT);
     next(game);
   }
-});
+}
 
-test('an answer can be changed or taken back until the other one is in, and nobody else is told', () => {
-  const game = make();
-  answer(game, ANN, 0);
-  answer(game, ANN, 1);
-  assert.equal(game.privateState(ANN).answer, 1);
-  assert.equal(game.events.length, 1);
-  answer(game, ANN, null);
-  assert.deepEqual(game.publicState().locked, [false, false]);
-  answer(game, BOB, 0);
-  assert.equal(game.publicState().phase, 'ask');
-  answer(game, ANN, 1);
-  assert.equal(game.publicState().phase, 'tip');
-  answer(game, ANN, 0);
-  assert.deepEqual(game.publicState().truth.answers, [1, 0]);
-});
-
-test('anything odd is ignored', () => {
-  const game = make();
-  const odd = [2, -1, 0.5, '0', true, NaN, {}, [], undefined];
-  for (const value of odd) answer(game, ANN, value);
-  answer(game, 'stranger', 0);
-  answer(game, ANN, 0, 1);
-  for (const msg of [{}, { do: 'answer' }, { do: '__proto__', at: 0 }, { do: 'next', at: 0 }, { do: 7, at: 0 }]) game.act(ANN, msg);
-  assert.deepEqual(game.publicState().locked, [false, false]);
-  play(game, perfect);
-  play(game, perfect);
-  for (const value of [...odd, 0, 1001, 1e9]) if (value !== 2) answer(game, ANN, value);
-  assert.deepEqual(game.publicState().locked, [false, false]);
-  answer(game, ANN, 1000);
-  assert.deepEqual(game.publicState().locked, [true, false]);
-});
-
-test('how many goes by the ordinary average of the two numbers', () => {
-  const game = make();
-  play(game, perfect);
-  play(game, perfect);
-  const { count } = asked(game);
-  const truth = play(game, (q, seat) => (seat ? 1 : 2 * count - 1));
-  assert.deepEqual(truth.answers, [2 * count - 1, 1]);
-  assert.equal(truth.average, count);
-  assert.equal(truth.gained, 3);
-  play(game, perfect);
-  assert.equal(play(game, (q, seat) => 10 + seat).average, 11);
-});
-
-test('points: one each for which, up to three together for how many', () => {
-  const game = make();
-  assert.equal(play(game, perfect).gained, 2);
-  assert.equal(play(game, (q, seat) => (seat ? q.big : 1 - q.big)).gained, 1);
-  assert.equal(game.publicState().points, 3);
-  assert.equal(play(game, perfect).gained, 3);
-  assert.equal(play(game, hopeless).gained, 0);
-  assert.equal(play(game, hopeless).gained, 0);
-  assert.equal(game.publicState().points, 6);
-});
-
-test('the truth comes with weights that match the sum', () => {
-  const game = make(9, 2);
-  for (let i = 0; i < 7; i++) {
-    const { ask, big, things } = asked(game);
-    const truth = play(game, perfect);
-    assert.deepEqual(truth.weights, things.map((t) => sayWeight(t.kg)));
-    assert.equal(truth.big, big);
-    if (ask === 'many') assert.equal(truth.count, howMany(things[big].kg, things[1 - big].kg));
+test('the first to three rounds wins the match', () => {
+  for (const [losers, winner, note] of [[[1, 1, 1], ANN, '3–0'], [[1, 0, 1, 1], ANN, '3–1'], [[0, 1, 1, 0, 0], BOB, '3–2']]) {
+    const game = make();
+    playMatch(game, losers);
+    assert.equal(seen(game).phase, 'crash');
+    assert.equal(game.over, false);
+    settle(game);
+    assert.equal(game.over, true);
+    assert.equal(seen(game).phase, 'over');
+    assert.ok(seen(game).crash);
+    assert.deepEqual(game.result, { winners: [winner], title: winner === ANN ? 'Mr. Henry wins' : 'Peter wins', note });
+    const before = JSON.stringify(game.save());
+    next(game);
+    put(game, ANN, 't1-0', LEFT);
+    settle(game);
+    assert.equal(JSON.stringify(game.save()), before);
   }
 });
 
-const finish = (choose, seed, round) => {
-  const game = make(seed, round);
-  while (!game.over) play(game, choose);
-  return game;
-};
-
-test('a game ends after the seventh question, with stars', () => {
-  const best = finish(perfect);
-  assert.equal(best.publicState().phase, 'over');
-  assert.equal(best.points, 17);
-  assert.equal(best.stars, 3);
-  const worst = finish(hopeless);
-  assert.equal(worst.points, 0);
-  assert.equal(worst.stars, 1);
+test('matches won are added up for every plushie, for ever', () => {
+  const first = make();
+  assert.equal(first.keepsake, null);
+  playMatch(first, [1, 1, 1]);
+  settle(first);
+  assert.deepEqual(first.keepsake, { wins: { henry: 1 } });
+  const second = make({ keepsake: { wins: { henry: 1, dino: 4 } } });
+  playMatch(second, [1, 1, 1]);
+  settle(second);
+  assert.deepEqual(second.keepsake, { wins: { henry: 2, dino: 4 } });
+  const third = make({ keepsake: second.keepsake });
+  playMatch(third, [0, 0, 0]);
+  settle(third);
+  assert.deepEqual(third.keepsake, { wins: { henry: 2, dino: 4, peter: 1 } });
+  assert.deepEqual(second.keepsake, { wins: { henry: 2, dino: 4 } });
 });
 
-test('the stars feel fair', () => {
-  // Everyone misjudges each thing by some factor: partly the same way as their partner, partly their own way.
-  const stars = (together, alone) => {
-    const rng = mulberry32(5);
-    const normal = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
-    const tally = [0, 0, 0, 0];
-    for (let seed = 0; seed < 60; seed++) {
-      let shared;
-      const guess = (q, seat) => {
-        if (seat === 0) shared = q.things.map(() => normal() * together);
-        const [left, right] = q.things.map((t, i) => t.kg * Math.exp(shared[i] + normal() * alone));
-        if (q.ask === 'which') return Number(right > left);
-        return Math.min(1000, Math.max(1, Math.round(q.big ? right / left : left / right)));
-      };
-      tally[finish(guess, seed, seed % 3).stars]++;
+test('hands stay secret all through a match, and nobody is told a weight too soon', () => {
+  for (let seed = 0; seed < 12; seed++) {
+    const game = make({ seed, first: seed % 2 });
+    const look = () => {
+      const { hands } = game.save();
+      const open = JSON.stringify([seen(game), game.events]);
+      for (const t of hands.flat()) assert.ok(!open.includes(`"name":"${t.name}"`) && !open.includes(`"picture":"${t.picture}"`) && !open.includes(`"id":"${t.id}"`), t.name);
+      assert.ok(!open.includes('kg":'));
+      [ANN, BOB].forEach((id, seat) => {
+        const own = game.privateState(id);
+        assert.deepEqual(own.hand.map((c) => c.id), hands[seat].map((t) => t.id));
+        assert.deepEqual(Object.keys(own.hand[0] ?? { heavy: 0, id: 0, name: 0, picture: 0 }).sort(), ['heavy', 'id', 'name', 'picture']);
+        const other = JSON.stringify(own);
+        for (const t of hands[1 - seat]) assert.ok(!other.includes(`"id":"${t.id}"`));
+      });
+    };
+    while (!game.over) {
+      look();
+      const { turn, phase } = seen(game);
+      if (phase === 'move') {
+        const card = mine(game, [ANN, BOB][turn])[0];
+        put(game, [ANN, BOB][turn], card.id, seen(game).at % 2);
+        look();
+        assert.equal(seen(game).sides.flat().filter((t) => t.weight === null).length, 1);
+        settle(game);
+      } else {
+        next(game);
+        settle(game);
+      }
     }
-    return tally.map((n) => n / 60);
+  }
+});
+
+test('a card shows whether its thing is over the limit by itself, and its back shows only that', () => {
+  const game = rig(10, [5, 12, 10, 13, 1], [3, 1, 7, 8, 15]);
+  assert.deepEqual(mine(game, ANN).map((c) => c.heavy), [false, true, false, true, false]);
+  assert.deepEqual(seen(game).backs, [[true, true, false, false, false], [true, false, false, false, false]]);
+  place(game, ANN, 5, LEFT);
+  assert.deepEqual(seen(game).backs[0], [true, true, false, false]);
+});
+
+test('anything that is not allowed just now is ignored', () => {
+  const game = rig(10, [5, 2, 4, 6, 12], [3, 1, 7, 8, 13]);
+  const start = JSON.stringify(game.save());
+  const odd = [
+    [BOB, { do: 'place', at: 0, card: 't3-0', side: 0 }], ['stranger', { do: 'place', at: 0, card: 't5-0', side: 0 }],
+    [ANN, { do: 'place', at: 1, card: 't5-0', side: 0 }], [ANN, { do: 'place', card: 't5-0', side: 0 }],
+    [ANN, { do: 'place', at: 0, card: 't3-0', side: 0 }], [ANN, { do: 'place', at: 0, card: 0, side: 0 }], [ANN, { do: 'place', at: 0, card: null, side: 0 }],
+    ...[2, -1, '0', null, undefined, true, {}, [0], NaN, 0.5].map((side) => [ANN, { do: 'place', at: 0, card: 't5-0', side }]),
+    [ANN, { do: 'next', at: 0 }], [ANN, { do: 'constructor', at: 0 }], [ANN, {}], [ANN, null], [ANN, undefined], [ANN, 'place'],
+  ];
+  for (const [id, msg] of odd) game.act(id, msg);
+  assert.equal(JSON.stringify(game.save()), start);
+  assert.equal(game.events.length, 0);
+  put(game, ANN, 't5-0', LEFT);
+  const falling = JSON.stringify(game.save());
+  put(game, ANN, 't2-0', LEFT);
+  put(game, BOB, 't3-0', LEFT);
+  next(game);
+  assert.equal(JSON.stringify(game.save()), falling);
+});
+
+test('a tap that arrives twice only counts once', () => {
+  const game = rig(10, [6, 2, 4, 6.5, 12], [5, 1, 7, 8, 13]);
+  const msg = { do: 'place', at: seen(game).at, card: 't6-0', side: LEFT };
+  game.act(ANN, msg);
+  settle(game);
+  game.act(ANN, msg);
+  assert.equal(seen(game).phase, 'move');
+  place(game, BOB, 5, LEFT);
+  const { at } = seen(game);
+  game.act(ANN, { do: 'next', at });
+  game.act(BOB, { do: 'next', at });
+  assert.equal(seen(game).phase, 'move');
+  assert.equal(seen(game).round, 1);
+});
+
+test('a thing takes its time to land, however often the clock ticks', () => {
+  const game = rig(10, [5, 2, 4, 6, 12], [3, 1, 7, 8, 13]);
+  put(game, ANN, 't5-0', LEFT);
+  game.tick(5000);
+  game.tick(5000);
+  game.tick(6000);
+  assert.equal(seen(game).phase, 'fall');
+  game.tick(15_000);
+  assert.equal(seen(game).phase, 'move');
+});
+
+test('a game can be put away and taken out again at any moment', () => {
+  const visit = (game) => {
+    const again = copy(game);
+    assert.deepEqual(again.publicState(), game.publicState());
+    [ANN, BOB].forEach((id) => assert.deepEqual(again.privateState(id), game.privateState(id)));
+    assert.equal(again.over, game.over);
+    assert.deepEqual(again.result, game.result);
+    assert.deepEqual(again.keepsake, game.keepsake);
+    return again;
   };
-  const [good, typical, lost] = [[0.2, 0.2], [0.4, 0.35], [1, 0.9]].map((skill) => stars(...skill));
-  assert.ok(good[3] > 0.7, `${good}`);
-  assert.ok(typical[2] > 0.3 && typical[3] > 0.25 && typical[1] < 0.15, `${typical}`);
-  assert.ok(lost[1] > 0.25 && lost[3] < 0.1, `${lost}`);
+  let game = make({ seed: 4 });
+  const phases = new Set();
+  for (let i = 0; !game.over; i++) {
+    game = visit(game);
+    const { phase, turn } = seen(game);
+    phases.add(phase);
+    if (phase === 'move' && seen(game).round === 0) {
+      Object.assign(game, Game.load({ ...game.save(), limit: 10, hands: [hand(1, 2, 3, 4, 5), hand(1, 2, 3, 4, 5)] }, { rng: mulberry32(3) }));
+      while (seen(game).phase === 'move') {
+        const { hands } = game.save();
+        const { turn: seat, lean } = seen(game);
+        put(game, [ANN, BOB][seat], hands[seat][0].id, lean > 0 ? LEFT : RIGHT);
+        game = visit(game);
+        phases.add(seen(game).phase);
+        settle(game);
+      }
+    } else if (phase === 'move') put(game, [ANN, BOB][turn], mine(game, [ANN, BOB][turn])[0].id, RIGHT);
+    else if (phase === 'fall') settle(game);
+    else {
+      next(game);
+      settle(game);
+    }
+  }
+  visit(game);
+  phases.add(seen(game).phase);
+  assert.deepEqual([...phases].sort(), ['crash', 'draw', 'fall', 'move', 'over']);
 });
 
-test('a game carries on from where it was saved', () => {
-  const game = make(4, 1);
-  play(game, perfect);
-  play(game, hopeless);
-  answer(game, BOB, 48);
-  const again = Game.load(JSON.parse(JSON.stringify(game.save())), { rng: Math.random });
-  assert.equal(JSON.stringify(again.publicState()), JSON.stringify(game.publicState()));
-  assert.equal(again.privateState(BOB).answer, 48);
-  answer(again, ANN, 48);
-  assert.equal(again.publicState().phase, 'tip');
-  const later = Game.load(JSON.parse(JSON.stringify(again.save())), { rng: Math.random });
-  settle(later);
-  assert.equal(later.publicState().phase, 'told');
-  next(later);
-  assert.equal(later.at, 3);
+const NOT_WITH_ORGANS = /knife|hammer|crutch|wheelchair|toilet|year-old|man$|baby/i;
+const isBody = (t) => byId.get(t.id).kind === 'body';
+
+test('every deal is fair, full and in good taste', () => {
+  const rng = mulberry32(77);
+  const spread = [];
+  for (let i = 0; i < 2000; i++) {
+    const table = TABLES[i % TABLES.length];
+    const { limit, hands } = deal(table, { rng });
+    const things = hands.flat();
+    assert.equal(new Set(things.map((t) => t.id)).size, 2 * HAND);
+    assert.ok(table.limits.includes(limit));
+    for (const h of hands) {
+      const heavy = h.filter((t) => t.kg > limit).length;
+      assert.ok(heavy === 2 || heavy === 3, `${heavy} heavy things`);
+    }
+    for (const t of things) {
+      const { kg, low, high, name } = byId.get(t.id);
+      assert.equal(t.kg, onTag(kg));
+      assert.ok(high / low <= 2.5, name);
+      assert.ok(t.kg >= 0.05 * limit - 1e-9 && t.kg <= 1.85 * limit + 1e-9, `${name} at ${limit}`);
+      assert.ok(t.kg <= 0.9 * limit + 1e-9 || t.kg >= 1.05 * limit - 1e-9, `${name} at ${limit}`);
+      assert.doesNotMatch(name, /baby/i);
+    }
+    const organs = things.filter(isBody);
+    if (table.id === 'anatomy') {
+      assert.ok(organs.length >= 6, `${organs.length} organs`);
+      for (const t of things.filter((x) => !isBody(x))) {
+        assert.ok(['home', 'other'].includes(byId.get(t.id).kind), t.name);
+        assert.doesNotMatch(t.name, NOT_WITH_ORGANS);
+      }
+    } else assert.equal(organs.length, 0);
+    if (i < 400) spread.push(tryOut(hands.map((h) => h.map((t) => t.kg / limit)), 120, rng));
+  }
+  const mean = (key) => spread.reduce((sum, s) => sum + s[key], 0) / spread.length;
+  assert.ok(mean('starter') > 0.46 && mean('starter') < 0.54, `starter ${mean('starter')}`);
+  assert.ok(mean('draws') < MOST_DRAWS, `draws ${mean('draws')}`);
+  for (const s of spread) assert.ok(s.starter > 0.25 && s.starter < 0.75, `one deal ${s.starter}`);
 });
 
-test('the tape goes from 1 to 1000, with every fifth mark a round number', () => {
-  assert.deepEqual([MARKS[0], MARKS.at(-1), MARKS.length], [1, 1000, 150]);
-  assert.deepEqual(MARKS.slice(0, 50), Array.from({ length: 50 }, (_, i) => i + 1));
-  MARKS.filter((_, i) => i % 5 === 4).forEach((n) => assert.equal(n % 5, 0));
-  assert.deepEqual([60, 100, 200, 500].filter((n) => MARKS.indexOf(n) % 5 !== 4), []);
+test('a match travels: the anatomy drawer early on, and never two tables of about the same size in a row', () => {
+  for (let seed = 0; seed < 500; seed++) {
+    const order = route(mulberry32(seed));
+    assert.deepEqual([...order].sort((a, b) => a - b), TABLES.map((_, i) => i));
+    assert.ok(order.findIndex((i) => TABLES[i].id === 'anatomy') < 3);
+    order.slice(1).forEach((table, i) => assert.ok(Math.abs(table - order[i]) > 1));
+  }
 });
 
-test('a number between two marks sits part of the way along', () => {
-  assert.equal(placeOf(1), 0);
-  assert.equal(placeOf(48), 47);
-  assert.equal(placeOf(51), 49.5);
-  assert.equal(MARKS[placeOf(1000)], 1000);
+test('in a match nothing turns up twice, and the anatomy drawer always comes in the first three rounds', () => {
+  for (let seed = 0; seed < 60; seed++) {
+    const game = make({ seed });
+    const met = new Set();
+    let anatomy = 0;
+    for (let round = 0; round < 6; round++) {
+      const things = game.save().hands.flat();
+      for (const t of things) {
+        assert.ok(!met.has(t.id), t.name);
+        met.add(t.id);
+      }
+      if (things.some(isBody)) {
+        anatomy++;
+        assert.ok(round < 3);
+      }
+      Object.assign(game, Game.load({ ...game.save(), limit: 10, hands: [hand(1, 2, 3, 4, 5), hand(1, 2, 3, 4, 5)] }, { rng: mulberry32(seed * 100 + round) }));
+      finishRound(game, { crash: false });
+      next(game);
+    }
+    assert.equal(anatomy, 1);
+  }
+});
+
+test('a match goes on for as long as it takes', () => {
+  const game = make({ seed: 8 });
+  for (let round = 0; round < 25; round++) {
+    assert.equal(seen(game).round, round);
+    Object.assign(game, Game.load({ ...game.save(), limit: 10, hands: [hand(1, 2, 3, 4, 5), hand(1, 2, 3, 4, 5)] }, { rng: mulberry32(round) }));
+    finishRound(game, { crash: false });
+    next(game);
+  }
 });
