@@ -11,7 +11,6 @@ fs.mkdirSync(out, { recursive: true });
 
 const LISTS = {
   'docs/games/covers.js': (m) => m.COVER_PICTURES,
-  'docs/games/oneword/pictures.js': (m) => m.PICTURES,
   'docs/games/seesaw/things.js': (m) => m.THINGS.map((t) => t.picture),
 };
 const wanted = new Set();

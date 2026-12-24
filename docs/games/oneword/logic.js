@@ -1,143 +1,170 @@
 import { shuffle } from '../../shared/rng.js';
-import { KINDS, LOOKALIKES, PICTURES } from './pictures.js';
+import { WORDS } from './words.js';
 
-const BOARDS = [{ count: 9, each: 2 }, { count: 12, each: 3 }, { count: 16, each: 4 }, { count: 16, each: 4 }, { count: 16, each: 4 }, { count: 20, each: 5 }];
-// The most clues that still earn three and two stars, by how many pictures each player has.
-const GOALS = { 2: [3, 5], 3: [4, 6], 4: [5, 7], 5: [6, 9] };
-const REST_MS = { right: 1800, wrong: 2800 };
-const RECENT = 100;
+// How many words mean what on the two maps, the first player's and then the second's.
+const DEAL = [
+  [3, 'own', 'own'], [1, 'own', 'trap'], [1, 'trap', 'own'], [5, 'own', 'blank'], [5, 'blank', 'own'],
+  [1, 'trap', 'trap'], [1, 'trap', 'blank'], [1, 'blank', 'trap'], [7, 'blank', 'blank'],
+];
+const BOARD = 25;
+const GOAL = 15;
+const CLUES = [9, 8, 7, 6];
+const REMEMBER = 4 * BOARD;
+const REST_MS = { found: 1700, miss: 2600 };
+const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen'];
 
-const kindOf = new Map(Object.entries(KINDS).flatMap(([kind, names]) => names.map((name) => [name, kind])));
+const short = (left) => `${NUMBERS[left]} ${left === 1 ? 'word' : 'words'} short`;
 
-export function starsFor(each, clues) {
-  const [three, two] = GOALS[each];
-  return clues <= three ? 3 : clues <= two ? 2 : 1;
-}
-
-export function dealBoard(count, recent, rng) {
-  const most = Math.ceil(count / 6);
-  const board = [];
-  const fits = (name) => board.filter((other) => kindOf.get(other) === kindOf.get(name)).length < most
-    && !LOOKALIKES.some((group) => group.includes(name) && group.some((other) => board.includes(other)));
-  for (const name of shuffle(PICTURES.filter((p) => !recent.includes(p)), rng)) {
-    if (board.length < count && fits(name)) board.push(name);
-  }
-  return board;
+// Which word on the board forbids this clue, or -1.
+export function clash(clue, words, found) {
+  const said = clue.toLowerCase();
+  return words.findIndex((word, i) => !found[i] && said.length > 2 && (word.includes(said) || said.includes(word)));
 }
 
 export class Game {
-  constructor({ players, round, first, rng, keepsake = null }) {
-    const { count, each } = BOARDS[Math.min(round, BOARDS.length - 1)];
-    const recent = keepsake?.recent ?? [];
+  constructor({ players, first, rng, keepsake }) {
+    const { level = 0, recent = [] } = keepsake ?? {};
+    const pairs = shuffle(DEAL.flatMap(([count, ...pair]) => Array(count).fill(pair)), rng);
     this.players = players;
-    this.each = each;
-    this.pictures = dealBoard(count, recent, rng);
-    this.owner = shuffle(this.pictures.map((_, i) => (i < each ? players[0] : i < 2 * each ? players[1] : null)), rng);
-    this.found = this.pictures.map(() => false);
-    this.misses = { [players[0]]: [], [players[1]]: [] };
+    this.level = level;
+    this.recent = recent;
+    this.limit = CLUES[Math.min(level, CLUES.length - 1)];
+    this.words = shuffle(WORDS.filter((word) => !recent.includes(word)), rng).slice(0, BOARD);
+    this.maps = Object.fromEntries(players.map((id, seat) => [id, pairs.map((pair) => pair[seat])]));
+    this.found = this.words.map(() => null);
+    this.misses = Object.fromEntries(players.map((id) => [id, []]));
     this.clues = [];
-    this.giver = players[first];
-    this.keepsake = { recent: [...this.pictures, ...recent].slice(0, RECENT) };
     this.events = [];
     this.over = false;
-    this.stars = 0;
-    this.openTurn();
+    this.result = null;
+    this.keepsake = null;
+    this.openTurn(players[first]);
+  }
+
+  other(id) {
+    return this.players.find((p) => p !== id);
   }
 
   get guesser() {
-    return this.players.find((id) => id !== this.giver);
+    return this.giver && this.other(this.giver);
   }
 
-  hidden(id) {
-    return this.owner.filter((owner, i) => owner === id && !this.found[i]).length;
+  // How many words this player still has to get across.
+  left(id) {
+    return this.maps[id].filter((kind, i) => kind === 'own' && !this.found[i]).length;
   }
 
-  openTurn() {
-    Object.assign(this, { phase: 'clue', count: null, got: 0, held: null, wrong: null, restUntil: null });
+  get allLeft() {
+    return GOAL - this.found.filter(Boolean).length;
   }
 
-  rest() {
-    this.phase = 'rest';
+  putDown() {
+    this.held = Object.fromEntries(this.players.map((id) => [id, null]));
+  }
+
+  openTurn(giver) {
+    Object.assign(this, { phase: 'clue', giver, miss: null, trap: null, restUntil: null });
+    this.putDown();
   }
 
   nextTurn() {
-    if (this.found.filter(Boolean).length === 2 * this.each) return this.finish();
-    if (this.hidden(this.guesser)) this.giver = this.guesser;
-    this.openTurn();
-    this.events.push({ type: 'turn', giver: this.giver });
-  }
-
-  finish() {
-    this.phase = 'over';
-    this.over = true;
-    this.stars = starsFor(this.each, this.clues.length);
+    const next = this.left(this.guesser) ? this.guesser : this.giver;
+    const spent = this.clues.length === this.limit;
+    this.openTurn(spent ? null : next);
+    if (spent) this.phase = 'last';
+    this.events.push(spent ? { type: 'last' } : { type: 'turn', giver: next });
   }
 
   act(playerId, msg) {
-    if (this.phase === 'clue' && playerId === this.giver && msg?.do === 'clue') this.clue(msg.n);
-    else if (this.phase === 'guess' && playerId === this.guesser) {
-      if (msg?.do === 'pick') this.pick(msg.i);
-      else if (msg?.do === 'sew') this.sew(msg.i);
-      else if (msg?.do === 'stop') this.stop();
-    }
+    if (msg?.do === 'clue') this.clue(playerId, msg);
+    else if (msg?.do === 'lift') this.lift(playerId, msg.i);
+    else if (msg?.do === 'pick') this.pick(playerId, msg.i);
+    else if (msg?.do === 'stop') this.stop(playerId);
   }
 
-  clue(n) {
-    if (!Number.isInteger(n) || n < 1 || n > this.hidden(this.giver)) return;
+  clue(playerId, { word, n }) {
+    if (this.phase !== 'clue' || playerId !== this.giver) return;
+    if (typeof word !== 'string' || !/^[a-z]{2,14}$/i.test(word) || clash(word, this.words, this.found) >= 0) return;
+    if (!Number.isInteger(n) || n < 1 || n > this.left(playerId)) return;
     this.phase = 'guess';
-    this.count = n;
-    this.clues.push(this.giver);
-    this.events.push({ type: 'clue', giver: this.giver, n });
+    this.clues.push({ by: playerId, word: word.toLowerCase(), n, got: 0 });
+    this.events.push({ type: 'clue', by: playerId });
   }
 
-  pick(i) {
-    if (!Number.isInteger(i) || !(i in this.pictures) || i === this.held) return;
-    if (this.found[i] || this.misses[this.giver].includes(i)) return;
-    this.held = i;
-    this.events.push({ type: 'pick', i });
+  canPick(playerId, i) {
+    const judge = this.other(playerId);
+    const mayPick = this.phase === 'guess' ? playerId === this.guesser : this.phase === 'last' && this.players.includes(playerId) && this.left(judge) > 0;
+    return mayPick && Number.isInteger(i) && i in this.words && !this.found[i] && !this.misses[judge].includes(i);
   }
 
-  // The phone names the picture it showed lifted, in case its last pick has not arrived yet.
-  sew(i) {
-    this.pick(i);
-    if (this.held === null || i !== this.held) return;
-    this.held = null;
-    if (this.owner[i] !== this.giver) {
-      this.misses[this.giver].push(i);
-      this.wrong = i;
-      this.events.push({ type: 'wrong', giver: this.giver, i });
-      return this.rest();
+  lift(playerId, i) {
+    if (!this.canPick(playerId, i) || this.held[playerId] === i) return;
+    this.held[playerId] = i;
+    this.events.push({ type: 'lift', by: playerId, i });
+  }
+
+  // Each pick is judged by the map of the player who did not make it.
+  pick(playerId, i) {
+    if (!this.canPick(playerId, i)) return;
+    this.lift(playerId, i);
+    this.held[playerId] = null;
+    const judge = this.other(playerId);
+    const kind = this.maps[judge][i];
+    this.events.push({ type: { own: 'right', blank: 'miss', trap: 'trap' }[kind], by: playerId, i });
+    if (kind === 'own') return this.findWord(playerId, judge, i);
+    if (kind === 'trap') {
+      this.trap = i;
+      const word = this.words[i];
+      return this.finish([], 'A trap', `“${word[0].toUpperCase()}${word.slice(1)}”. ${short(this.allLeft)}`);
     }
-    this.found[i] = true;
-    this.got++;
-    this.events.push({ type: 'right', giver: this.giver, i });
-    if (this.got === this.count) this.rest();
+    this.misses[judge].push(i);
+    this.miss = i;
+    if (this.phase === 'last') this.finish([], 'So close', short(this.allLeft));
+    else this.phase = 'rest';
   }
 
-  stop() {
-    if (!this.got) return;
+  findWord(playerId, judge, i) {
+    this.found[i] = playerId;
+    if (this.phase === 'guess') this.clues.at(-1).got++;
+    if (!this.allLeft) {
+      const spare = this.limit - this.clues.length;
+      const note = this.phase === 'last' ? 'With no clues left' : spare ? `${spare} ${spare === 1 ? 'clue' : 'clues'} to spare` : 'On the last clue';
+      this.finish(this.players, 'Cracked it', note);
+    } else if (this.phase === 'guess' && !this.left(judge)) this.phase = 'rest';
+  }
+
+  stop(playerId) {
+    if (this.phase !== 'guess' || playerId !== this.guesser || !this.clues.at(-1).got) return;
     this.events.push({ type: 'stop' });
     this.nextTurn();
   }
 
+  finish(winners, title, note) {
+    this.putDown();
+    this.phase = 'over';
+    this.over = true;
+    this.result = { winners, title, note };
+    this.keepsake = { level: this.level + (winners.length ? 1 : 0), recent: [...this.words, ...this.recent].slice(0, REMEMBER) };
+  }
+
   tick(now) {
     if (this.phase !== 'rest') return;
-    this.restUntil ??= now + REST_MS[this.wrong === null ? 'right' : 'wrong'];
+    this.restUntil ??= now + REST_MS[this.miss === null ? 'found' : 'miss'];
     if (now >= this.restUntil) this.nextTurn();
   }
 
   publicState() {
-    const { pictures, phase, giver, guesser, count, got, held, wrong, misses, clues, players, each } = this;
+    const { words, phase, giver, guesser, limit, clues, found, misses, held, miss, trap, players, over } = this;
     return {
-      pictures, phase, giver, guesser, count, got, held, wrong, misses, clues, each,
-      goals: GOALS[each],
-      found: this.found.map((done, i) => (done ? this.owner[i] : null)),
-      hidden: Object.fromEntries(players.map((id) => [id, this.hidden(id)])),
+      words, phase, giver, guesser, limit, clues, found, misses, held, miss, trap,
+      left: this.allLeft,
+      done: Object.fromEntries(players.map((id) => [id, !this.left(id)])),
+      maps: over ? this.maps : null,
     };
   }
 
   privateState(playerId) {
-    return { mine: [...this.owner.keys()].filter((i) => this.owner[i] === playerId) };
+    return { map: this.maps[playerId] };
   }
 
   save() {
