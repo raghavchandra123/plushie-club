@@ -25,3 +25,9 @@ export function tally({ size, pieces, needles }) {
   });
   return { cloths, total: cloths.reduce((sum, cloth) => sum + cloth.points, needles * NEEDLE_POINTS) };
 }
+
+// What the word that has just ended brought in or cost, or nothing while a word is being made.
+export function gainOf(state) {
+  if (state.phase === 'sewn') return tally(state).total - tally({ ...state, pieces: state.pieces.slice(0, -1) }).total;
+  return state.phase === 'snapped' || state.phase === 'cut' ? -NEEDLE_POINTS : 0;
+}

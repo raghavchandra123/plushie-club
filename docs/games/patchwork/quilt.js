@@ -1,145 +1,150 @@
-import { fabric, quiltFabrics } from '../../shared/fabric.js';
-import { ICONS } from '../../shared/icons.js';
+import { CLOTH_COUNT, cloth } from '../../shared/fabric.js';
 import { h, replay } from '../../shared/ui.js';
+import { outline } from './outline.js';
+import { gainOf, tally } from './score.js';
 
-const SVG = 'http://www.w3.org/2000/svg';
-const RIM = 0.35;
-const STITCH = 0.055;
-const DIAGONALS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+const SHORTEST = 4;
+const EDGE = 0.03;
+const PICKED = 0.095;
+const PIPED = 0.075;
+const LINK = 0.36;
 
-const loop = (seat, turn, rx, ry) => ['deep', 'thread'].map((tone, i) => `<ellipse class="seat${seat}" cx="50" cy="${51 - i * 2}" rx="${rx}" ry="${ry}" transform="rotate(${turn} 50 50)" stroke="var(--${tone})"/>`).join('');
-const KNOT = `<svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-width="6.5">
-  <g class="seat0"><path stroke="var(--deep)" d="M24 70C8 78 14 94 2 90"/><path stroke="var(--thread)" d="M24 67C8 75 14 91 2 87"/></g>
-  <g class="seat1"><path stroke="var(--deep)" d="M76 34C94 28 86 12 98 14"/><path stroke="var(--thread)" d="M76 31C94 25 86 9 98 11"/><circle cx="50" cy="51" r="33" fill="var(--deep)"/></g>
-  ${loop(1, 20, 32, 14)}${loop(0, -35, 32, 12)}${loop(1, 80, 32, 13)}${loop(0, 55, 31, 17)}${loop(1, -10, 30, 25)}${loop(0, 100, 33, 30)}
-  <g stroke="none"><circle cx="39" cy="46" r="12" fill="#fffdf7"/><circle cx="63" cy="46" r="12" fill="#fffdf7"/><circle cx="43" cy="49" r="5.2" fill="#2c2740"/><circle cx="59" cy="43" r="5.2" fill="#2c2740"/></g>
-  <path stroke="#fffdf7" stroke-width="11" d="M41 68q5-6 10 0t10 0"/><path stroke="#2c2740" stroke-width="4.5" d="M41 68q5-6 10 0t10 0"/></svg>`;
+const svg = (size, body) => `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${body}</svg>`;
+const cellsOf = (path) => path.map((p) => p.at);
 
-const svg = (tag, attrs = {}, ...children) => {
-  const node = document.createElementNS(SVG, tag);
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-  node.append(...children);
-  return node;
-};
+// What shows as one shape: every sewn word, except that two words of a cloth that touch are one.
+function shapesOf(state) {
+  const { cloths } = tally(state);
+  return Array.from({ length: CLOTH_COUNT }, (_, i) => {
+    const words = state.pieces.filter((piece) => piece.cloth === i).map((piece) => piece.cells);
+    return cloths[i].joined ? [{ cloth: i, words, joined: true }] : words.map((word) => ({ cloth: i, words: [word], joined: false }));
+  }).flat();
+}
 
-// How many of the pieces already drawn are still right, when a word either grew or was replaced.
-const keep = (drawn, path) => (path.length >= drawn.length && drawn.every((at, i) => at === path[i].at) ? drawn.length : 0);
+// The middle one of the edges that two words share, as the point between its two patches.
+function joint(size, [a, b]) {
+  const edges = a.flatMap((at) => [1, -1, size, -size].filter((step) => b.includes(at + step) && (Math.abs(step) > 1 || Math.floor(at / size) === Math.floor((at + step) / size)))
+    .map((step) => [((at % size) + ((at + step) % size) + 1) / 2, (Math.floor(at / size) + Math.floor((at + step) / size) + 1) / 2]));
+  const middle = [0, 1].map((k) => edges.reduce((sum, edge) => sum + edge[k], 0) / edges.length);
+  const far = ([x, y]) => Math.hypot(x - middle[0], y - middle[1]);
+  return edges.reduce((best, edge) => (far(edge) < far(best) ? edge : best));
+}
+
+function drawShape(size, { cloth: i, words, joined }, id, isNew) {
+  const edge = outline(size, words, EDGE);
+  const line = outline(size, words, joined ? PIPED : PICKED);
+  const [x, y] = joined ? joint(size, words) : [];
+  return h('div', { class: `pw-shape${joined ? ' joined' : ''}${isNew ? ' new' : ''}`, style: `--count:${words.at(-1).length}` },
+    h('div', { class: 'pw-cloth', style: `background:${cloth(i)};clip-path:url(#${id})` }),
+    h('div', { class: 'pw-seam', html: svg(size, `
+      <clipPath id="${id}" clipPathUnits="objectBoundingBox"><path d="${edge}" transform="scale(${1 / size})"/></clipPath>
+      <clipPath id="${id}-in"><path d="${edge}"/></clipPath>
+      <g class="pw-shade" clip-path="url(#${id}-in)"><path d="${edge}"/><path d="${edge}"/><path d="${edge}"/></g>
+      ${joined ? `<path class="pw-pipe-edge" d="${line}"/><path class="pw-pipe" d="${line}" pathLength="1"/>` : `<path class="pw-pick" d="${line}"/>`}`) }),
+    joined && h('b', { class: 'pw-twice', style: `left:${(x * 100) / size}%;top:${(y * 100) / size}%` }, '×2'));
+}
 
 // The quilt itself, the same on the TV and on the phones. Its font size is the width of one patch.
-export function createQuilt({ size, letters, seed, stitched }, { seatOf, onTap = null }) {
-  const cloth = quiltFabrics(size * size, size, seed);
-  const middle = (at) => [(at % size) + 0.5, Math.floor(at / size) + 0.5];
+export function createQuilt({ size, letters }, { seatOf, onTap = null }) {
+  const tiles = letters.map((letter, at) => h(onTap ? 'button' : 'div', {
+    class: 'pw-tile', type: onTap && 'button', 'data-at': at, onclick: onTap && (() => onTap(at)),
+  }, h('i'), h('b', { class: letter.length > 1 && 'wide' }, letter)));
+  const linen = letters.map(() => h('i'));
+  const shapes = h('div', { class: 'pw-shapes' });
+  const links = h('div', { class: 'pw-links' });
+  const node = h('div', { class: 'pw-quilt', style: `--n:${size}` }, h('div', { class: 'pw-linen' }, linen), shapes, h('div', { class: 'pw-tiles' }, tiles), links);
+  const drawn = new Map();
+  let made = 0;
+  let linked = '';
+  let isDrawn = false;
 
-  const discs = letters.map((letter) => h('b', { class: `pw-disc${letter.length > 1 ? ' pw-wide' : ''}` }, letter));
-  const patches = letters.map((letter, at) => h(onTap ? 'button' : 'div', {
-    class: `pw-patch${stitched[at] ? ' stitched' : ''}`,
-    type: onTap && 'button',
-    'data-at': at,
-    style: `--lean:${((at * 7 + seed) % 5) - 2};--wave:${(at % size) + Math.floor(at / size)}`,
-    onclick: onTap && (() => onTap(at)),
-  }, h('i', { class: 'pw-felt' }), h('i', { class: 'pw-print', style: `background:${fabric(cloth[at])}` }), discs[at]));
-
-  const seams = svg('g');
-  const needle = svg('g', { class: 'pw-needle' },
-    svg('path', { class: 'pw-tail', d: 'M0 0C.24-.1.3.12.44.01' }),
-    svg('path', { class: 'pw-steel', d: 'M.4-.034C.5-.05.66-.03.98 0C.66.03.5.05.4.034C.37.02.37-.02.4-.034Z' }),
-    svg('path', { class: 'pw-eye', d: 'M.42 0H.5' }));
-  const thread = svg('svg', { class: 'pw-thread', viewBox: `0 0 ${size} ${size}`, 'aria-hidden': 'true' }, seams, needle);
-  const node = h('div', { class: 'pw-quilt', style: `--n:${size}` }, h('div', { class: 'pw-patches' }, patches), thread);
-
-  const between = (path) => {
-    const next = Math.floor(path.length / 2);
-    const [[ax, ay], [bx, by]] = [path[Math.max(0, next - 1)], path[next]].map((p) => middle(p.at));
-    return [(ax + bx) / 2, (ay + by) / 2];
-  };
-
-  let drawn = [];
-  let trouble = null;
-
-  function seam(from, to, seat) {
-    const [ax, ay] = middle(from);
-    const [bx, by] = middle(to);
-    const long = Math.hypot(bx - ax, by - ay);
-    const [ux, uy] = [(bx - ax) / long, (by - ay) / long];
-    const room = long - 2 * RIM;
-    const count = long > 1.2 ? 4 : 2;
-    const gap = (room - count * STITCH) / count;
-    return svg('g', { class: `pw-seam seat${seat}` }, ...Array.from({ length: count }, (_, i) => {
-      const start = RIM + gap / 2 + i * (STITCH + gap);
-      const line = (cls) => svg('line', { class: cls, x1: ax + ux * start, y1: ay + uy * start, x2: ax + ux * (start + STITCH), y2: ay + uy * (start + STITCH) });
-      return svg('g', { class: 'pw-stitch', style: `--i:${i};--fall:${((from * 5 + to * 3 + i * 7) % 9) - 4}` }, line('pw-under'), line('pw-over'));
-    }));
+  function drawShapes(state) {
+    const wanted = new Map(shapesOf(state).map((shape) => [`${shape.cloth} ${shape.words.join('/')}`, shape]));
+    for (const [key, old] of drawn) {
+      if (wanted.has(key)) continue;
+      old.remove();
+      drawn.delete(key);
+    }
+    for (const [key, shape] of wanted) {
+      if (drawn.has(key)) continue;
+      drawn.set(key, drawShape(size, shape, `pw-shape-${made++}`, isDrawn));
+      shapes.append(drawn.get(key));
+    }
   }
 
-  function drawThread(path) {
-    const kept = keep(drawn, path);
-    if (!kept) seams.replaceChildren();
-    for (let i = Math.max(kept, 1); i < path.length; i++) seams.append(seam(path[i - 1].at, path[i].at, seatOf(path[i].by)));
-    drawn = path.map((p) => p.at);
-  }
-
-  function drawNeedle(path, shown) {
-    needle.classList.toggle('away', !shown);
-    if (!shown) return;
-    const { at, by } = path.at(-1);
-    const [x, y] = middle(at);
-    const inside = ([dx, dy]) => x + dx > 0 && x + dx < size && y + dy > 0 && y + dy < size;
-    const spots = path.map((p) => p.at);
-    const crossed = (one, other) => Math.abs(spots.indexOf(one) - spots.indexOf(other)) === 1 && spots.includes(one) && spots.includes(other);
-    const free = ([dx, dy]) => !spots.includes(at + dx + dy * size) && !crossed(at + dx, at + dy * size);
-    const [dx, dy] = DIAGONALS.find((d) => inside(d) && free(d)) ?? DIAGONALS.find(inside);
-    needle.setAttribute('class', `pw-needle seat${seatOf(by)}`);
-    needle.style.transform = `translate(${x}px, ${y}px) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI}deg)`;
-  }
-
-  function drawTrouble(phase, path) {
-    const kind = phase === 'tangled' || phase === 'cut' ? phase : null;
-    if (trouble?.kind === kind) return;
-    trouble?.node.remove();
-    trouble = null;
-    if (!kind) return;
-    const [x, y] = kind === 'cut' ? between(path) : middle(path.at(-1).at);
-    trouble = { kind, node: h('div', { class: `pw-${kind}`, style: `left:${x}em;top:${y}em`, html: kind === 'cut' ? ICONS.scissors : KNOT }) };
-    node.append(trouble.node);
+  // A short bar from each letter to the next, in the colour of whoever went there.
+  function drawLinks(path) {
+    if (linked === cellsOf(path).join()) return;
+    linked = cellsOf(path).join();
+    const middle = (at) => [(at % size) + 0.5, Math.floor(at / size) + 0.5];
+    links.innerHTML = svg(size, path.slice(1).map(({ at, by }, i) => {
+      const [[ax, ay], [bx, by_]] = [middle(path[i].at), middle(at)];
+      const long = Math.hypot(bx - ax, by_ - ay);
+      const [dx, dy] = [((bx - ax) / long) * LINK, ((by_ - ay) / long) * LINK];
+      const line = `M${ax + dx} ${ay + dy}L${bx - dx} ${by_ - dy}`;
+      return `<g class="seat${seatOf(by)}" style="--i:${i}"><path class="pw-link-edge" d="${line}"/><path class="pw-link" d="${line}"/></g>`;
+    }).join(''));
   }
 
   return {
     node,
-    refuse: (at) => replay(discs[at], 'pw-refuse'),
+    refuse: (at) => replay(tiles[at], 'pw-refuse'),
 
-    // open: the patches that can be tapped now. lit: the one the lamp shows.
-    update({ stitched: sewn, path, phase }, { open = [], lit = null } = {}) {
-      const place = new Map(path.map((p, i) => [p.at, i]));
-      patches.forEach((patch, at) => {
-        const step = place.get(at);
-        if (sewn[at] && !patch.classList.contains('stitched')) patch.style.setProperty('--step', step ?? 0);
-        const used = step !== undefined;
-        patch.className = ['pw-patch', sewn[at] && 'stitched', used && `on seat${seatOf(path[step].by)}`, used && step === path.length - 1 && 'last', open.includes(at) && 'open', lit === at && 'lit'].filter(Boolean).join(' ');
+    // open: the patches that can be tapped now.
+    update(state, open = []) {
+      const { pieces, path, phase } = state;
+      const sewn = new Set(pieces.flatMap((piece) => piece.cells));
+      const step = new Map(path.map((p, i) => [p.at, i]));
+      tiles.forEach((tile, at) => {
+        const i = step.get(at);
+        const used = i !== undefined;
+        if (used) tile.style.setProperty('--step', i);
+        tile.className = ['pw-tile', sewn.has(at) && 'sewn', used && `on seat${seatOf(path[i].by)}`, used && i === path.length - 1 && 'last', open.includes(at) && 'open'].filter(Boolean).join(' ');
       });
       node.dataset.phase = phase;
-      node.classList.toggle('empty', !path.length);
-      drawThread(path);
-      drawNeedle(path, phase === 'play' && path.length > 0);
-      drawTrouble(phase, path);
+      linen.forEach((patch, at) => patch.classList.toggle('bare', !sewn.has(at)));
+      drawShapes(state);
+      isDrawn = true;
+      drawLinks(phase === 'sewn' ? [] : path);
     },
   };
 }
 
-// The letters so far, each in the colour of the person who added it, with a gap where the next one goes.
+// The letters so far, each in the colour of whoever added it, and a place for each one still needed.
 export function createWord(seatOf) {
-  const slot = h('span', { class: 'pw-slot' });
-  const node = h('div', { class: 'pw-word' }, slot);
-  let drawn = [];
+  const node = h('div', { class: 'pw-word' });
+  let shown = '';
+  let last = [];
   return {
     node,
-    update({ letters, path, phase }, next) {
-      const kept = keep(drawn, path);
-      if (drawn.length && !kept) node.replaceChildren(slot);
-      path.slice(kept).forEach(({ at, by }, i) => slot.before(h('b', { class: `pw-letter seat${seatOf(by)}`, style: `--i:${kept + i};--fall:${((at * 5) % 7) - 3}` }, letters[at])));
-      drawn = path.map((p) => p.at);
-      slot.className = `pw-slot seat${seatOf(next)}`;
+    update({ letters, path, phase, finishable, turn }) {
+      const long = path.reduce((sum, { at }) => sum + letters[at].length, 0);
+      const missing = phase === 'play' ? Math.max(1, SHORTEST - long) : 0;
+      const print = [cellsOf(path), phase, finishable, turn].join();
+      if (print === shown) return;
+      shown = print;
+      const fresh = last.every((at, i) => at === path[i]?.at) ? last.length : 0;
+      last = cellsOf(path);
       node.dataset.phase = phase;
-      node.style.setProperty('--count', path.reduce((sum, { at }) => sum + letters[at].length, 1));
+      node.classList.toggle('ready', finishable);
+      node.style.setProperty('--long', long + missing);
+      node.replaceChildren(
+        ...path.map(({ at, by }, i) => h('b', { class: `pw-letter seat${seatOf(by)}${i >= fresh ? ' new' : ''}`, style: `--i:${i}` }, letters[at])),
+        ...Array.from({ length: missing }, (_, i) => h('i', { class: `pw-blank seat${(seatOf(turn) + i) % 2}${i ? '' : ' next'}` })),
+      );
+    },
+  };
+}
+
+// A plate with the points that the word brought in or cost.
+export function createGain() {
+  const node = h('b', { class: 'pw-gain' });
+  return {
+    node,
+    update(state) {
+      const gain = gainOf(state);
+      node.textContent = gain ? `${gain > 0 ? '+' : '−'}${Math.abs(gain)}` : '';
+      node.classList.toggle('loss', gain < 0);
     },
   };
 }

@@ -4,7 +4,7 @@ import { makeBoard, makeQuilt, neighbours, search, stockOf } from '../docs/games
 import { COMMON, EVERYDAY, Lexicon, pack, RARE } from '../docs/games/patchwork/lexicon.js';
 import { Game, targetFor } from '../docs/games/patchwork/logic.js';
 import { outline } from '../docs/games/patchwork/outline.js';
-import { joins, tally, touch } from '../docs/games/patchwork/score.js';
+import { gainOf, joins, tally, touch } from '../docs/games/patchwork/score.js';
 import { RUDE, WORDS } from '../docs/games/patchwork/words.js';
 import { mulberry32 } from '../docs/shared/rng.js';
 import { playAs } from './patchwork.bots.js';
@@ -169,6 +169,15 @@ test('it is known beforehand whether a word would join its cloth', () => {
   assert.equal(joins(4, pieces, 0, SLOT), true);
   assert.equal(joins(4, pieces, 1, SLOT), false);
   assert.equal(joins(4, pieces, 2, SLOT), false, 'nothing to join yet');
+});
+
+test('the points a word brought in include what its partner gained', () => {
+  const state = { size: 4, needles: 2, pieces: [piece(0, ...CARD), piece(0, ...SLOT)] };
+  assert.equal(gainOf({ ...state, phase: 'sewn' }), 12);
+  assert.equal(gainOf({ ...state, phase: 'cut' }), -3);
+  assert.equal(gainOf({ ...state, phase: 'snapped' }), -3);
+  assert.equal(gainOf({ ...state, phase: 'play' }), 0);
+  assert.equal(gainOf({ ...state, phase: 'done' }), 0);
 });
 
 // ---- the shape of a piece ----
