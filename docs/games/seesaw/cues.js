@@ -1,7 +1,9 @@
 // What the rules, the TV and the phones have to agree on.
 import { SLACK } from './trial.js';
 
-export const TO_WIN = 3;
+// Everyone starts with so many, and whoever tips the beam loses one. The match is over once somebody has none left,
+// which takes longer the more people there are.
+export const chipsFor = (count) => (count > 6 ? 2 : 3);
 
 const CLOSE = [0.8, 1.25];
 
@@ -17,3 +19,6 @@ export function cues(lean) {
 
 // How long the last crash of a match is looked at.
 export const FINISH = 3.6;
+
+// How long the others wait for a player whose phone is gone before the turn passes on.
+export const PATIENCE = 4;

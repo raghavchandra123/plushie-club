@@ -1,17 +1,19 @@
-import { nameOf } from '../../art/plushies.js';
+import { nameOf, plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
 import { h, replay } from '../../shared/ui.js';
-import { TO_WIN } from './cues.js';
+import { chipsFor } from './cues.js';
 import { MAX_TILT, tiltFor } from './physics.js';
 import { iron, weightOf } from './tag.js';
 
 const GIVE_UP_MS = 5000;
 const ONE_ROW = 3;
-const ROOMY = 6;
 const clamp = (angle) => Math.max(-MAX_TILT, Math.min(MAX_TILT, angle));
 
-export function mount(root, { me, partner, send, buzz, picture }) {
-  const them = nameOf(partner.plushie);
+export function mount(root, { me, players, send, buzz, picture }) {
+  const names = players.map((p) => nameOf(p.plushie));
+  const isGroup = players.length > 2;
+  // How many things one side shows with their pictures. A group needs the room for everybody's chips.
+  const roomy = isGroup ? 4 : 6;
   let state = null;
   let hand = null;
   let picked = null;
@@ -20,7 +22,8 @@ export function mount(root, { me, partner, send, buzz, picture }) {
   let wasMyTurn = false;
 
   const cue = h('p', { class: 'ss-say' });
-  const chips = [0, 1].map((seat) => h('span', { class: `ss-chips seat${seat}` }, Array.from({ length: TO_WIN }, () => h('i'))));
+  const chips = players.map(() => h('span', { class: 'ss-chips' }, Array.from({ length: chipsFor(players.length) }, () => h('i'))));
+  const owners = players.map(({ seat, plushie }) => h('span', { class: `ss-owner seat${seat}` }, isGroup && h('span', { class: 'ss-face', html: plushieHead(plushie) }), chips[seat]));
   const limit = h('b');
   const beam = h('div', { class: 'ss-mini-beam' }, h('i'), h('i'));
   const ledgers = [0, 1].map(() => h('div', { class: 'ss-ledger' }));
@@ -31,7 +34,8 @@ export function mount(root, { me, partner, send, buzz, picture }) {
   root.append(h('div', { class: 'ss-phone' },
     cue,
     h('div', { class: 'ss-panel' },
-      h('div', { class: 'ss-head' }, chips[0], h('p', { class: 'ss-limit' }, h('small', {}, 'Tips at'), limit), chips[1]),
+      isGroup && h('div', { class: 'ss-owners' }, owners),
+      h('div', { class: 'ss-head' }, !isGroup && owners[0], h('p', { class: 'ss-limit' }, h('small', {}, 'Tips at'), limit), !isGroup && owners[1]),
       h('div', { class: 'ss-mini' }, h('i', { class: 'ss-mini-post' }), beam),
       h('div', { class: 'ss-ledgers' }, ledgers)),
     h('div', { class: 'ss-sides' }, sides),
@@ -65,9 +69,9 @@ export function mount(root, { me, partner, send, buzz, picture }) {
 
   function cueFor({ phase, turn }) {
     if (sent?.card || phase === 'fall') return 'Will it hold?';
-    if (phase === 'move') return turn === me.seat ? 'Your move' : `${them} is thinking`;
-    if (phase === 'draw') return 'All on. Nobody scores.';
-    return turn === me.seat ? `${them} takes the round` : 'You take the round';
+    if (phase === 'move') return turn === me.seat ? 'Your move' : `${names[turn]} is thinking`;
+    if (phase === 'draw') return 'It held. Nobody loses a chip.';
+    return turn === me.seat ? 'You lose a chip' : `${names[turn]} loses a chip`;
   }
 
   // Until a thing has settled, the beam stays as it was before: the TV tells first.
@@ -82,7 +86,7 @@ export function mount(root, { me, partner, send, buzz, picture }) {
       const print = things.map((t) => `${t.name} ${t.weight} ${t.isLast}`).join();
       if (ledger.dataset.print === print) return;
       ledger.dataset.print = print;
-      ledger.classList.toggle('many', things.length > ROOMY);
+      ledger.classList.toggle('many', things.length > roomy);
       ledger.replaceChildren(...things.map((t) => h('span', { class: `ss-entry${t.isLast ? ' last' : ''}`, 'aria-label': t.name }, picture(t.picture), t.weight ? weightOf(t.weight) : h('b', {}, '?'))));
     });
   }
@@ -99,7 +103,7 @@ export function mount(root, { me, partner, send, buzz, picture }) {
     for (const card of cards.children) card.classList.toggle('picked', card.dataset.id === picked);
   }
 
-  function drawAfter({ phase, crash, wins, at }) {
+  function drawAfter({ phase, crash, chips: left, at }) {
     const isDone = ['draw', 'crash', 'over'].includes(phase);
     after.hidden = !isDone;
     cards.hidden = isDone;
@@ -110,7 +114,7 @@ export function mount(root, { me, partner, send, buzz, picture }) {
       after.replaceChildren(crash
         ? h('div', { class: 'card ss-told' }, picture(crash.picture), h('span', {}, crash.name), h('b', {}, weightOf(crash.weight)), h('em', {}, `${crash.over} over`))
         : h('div', { class: 'card ss-told' }, picture('balance-scale'), h('b', {}, 'A draw')));
-      if (!wins.includes(TO_WIN)) after.append(h('button', { class: 'plate ss-next', type: 'button', onclick: () => act({ do: 'next' }, {}) }, 'Next round'));
+      if (!left.includes(0)) after.append(h('button', { class: 'plate ss-next', type: 'button', onclick: () => act({ do: 'next' }, {}) }, 'Next round'));
     }
     const next = after.querySelector('.ss-next');
     if (next) next.disabled = Boolean(sent);
@@ -123,7 +127,8 @@ export function mount(root, { me, partner, send, buzz, picture }) {
     root.dataset.phase = state.phase;
     cue.textContent = cueFor(state);
     limit.replaceChildren(...weightOf(state.limit));
-    chips.forEach((row, seat) => [...row.children].forEach((chip, i) => chip.classList.toggle('in', i < state.wins[seat])));
+    chips.forEach((row, seat) => [...row.children].forEach((chip, i) => chip.classList.toggle('in', i < state.chips[seat])));
+    owners.forEach((owner, seat) => owner.classList.toggle('on', state.phase === 'move' && state.turn === seat));
     beam.style.transform = `rotate(${clamp(tiltFor(leanNow()))}rad)`;
     drawSides();
     drawHand();

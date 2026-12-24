@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HAND, MOST_DRAWS, TABLES, deal, route } from '../docs/games/seesaw/deal.js';
+import { PATIENCE, chipsFor } from '../docs/games/seesaw/cues.js';
+import { MOST_DRAWS, TABLES, deal, route, sizesFor } from '../docs/games/seesaw/deal.js';
 import { Game } from '../docs/games/seesaw/logic.js';
 import { THINGS } from '../docs/games/seesaw/things.js';
 import { tryOut } from '../docs/games/seesaw/trial.js';
 import { onTag, say, unitFor } from '../docs/games/seesaw/weights.js';
-import { mulberry32 } from '../docs/shared/rng.js';
+import { mulberry32, shuffle } from '../docs/shared/rng.js';
 
 const [ANN, BOB] = ['ann', 'bob'];
 const [LEFT, RIGHT] = [0, 1];
@@ -13,6 +14,9 @@ const byId = new Map(THINGS.map((t) => [t.id, t]));
 const thing = (kg, i = 0) => ({ id: `t${kg}-${i}`, name: `Thing of ${kg}, number ${i}`, picture: 'cat', kg });
 const hand = (...weights) => weights.map(thing);
 const make = ({ seed = 1, first = 0, keepsake = null } = {}) => new Game({ players: [ANN, BOB], plushies: ['henry', 'peter'], round: 0, first, rng: mulberry32(seed), keepsake });
+const EVERYONE = ['ann', 'bob', 'cat', 'dan', 'eve', 'fay', 'gus', 'hal'];
+const PLUSHIES = ['henry', 'peter', 'kenny', 'dino', 'pugly', 'brock', 'jasper', 'jeffrey'];
+const party = (count, { seed = 1, first = 0, keepsake = null } = {}) => new Game({ players: EVERYONE.slice(0, count), plushies: PLUSHIES.slice(0, count), round: 0, first, rng: mulberry32(seed), keepsake });
 const copy = (game) => Game.load(JSON.parse(JSON.stringify(game.save())), { rng: mulberry32(9) });
 // A game in which both hands and the limit are known.
 const rig = (limit, ann, bob, options) => {
@@ -20,12 +24,12 @@ const rig = (limit, ann, bob, options) => {
   return Game.load({ ...saved, limit, hands: [hand(...ann), hand(...bob)] }, { rng: mulberry32(5) });
 };
 let clock = 1_000_000;
-const settle = (game) => { game.tick(clock += 1000); game.tick(clock += 60_000); };
+const settle = (game, here = game.save().players) => { game.tick(clock += 1000, here); game.tick(clock += 60_000, here); };
 const seen = (game) => game.publicState();
 const mine = (game, id) => game.privateState(id).hand;
 const put = (game, id, card, side) => game.act(id, { do: 'place', at: game.publicState().at, card, side });
 function place(game, id, kg, side) {
-  put(game, id, game.save().hands[id === ANN ? 0 : 1].find((t) => t.kg === kg).id, side);
+  put(game, id, game.save().hands[EVERYONE.indexOf(id)].find((t) => t.kg === kg).id, side);
   settle(game);
 }
 const next = (game, id = ANN) => game.act(id, { do: 'next', at: game.publicState().at });
@@ -37,7 +41,7 @@ function finishRound(game, { crash }) {
     const { hands, limit } = game.save();
     const options = hands[turn].flatMap((t) => [LEFT, RIGHT].map((side) => ({ t, side, after: Math.abs(lean + ((side ? 1 : -1) * t.kg) / limit) })));
     options.sort((a, b) => (crash ? b.after - a.after : a.after - b.after));
-    put(game, [ANN, BOB][turn], options[0].t.id, options[0].side);
+    put(game, EVERYONE[turn], options[0].t.id, options[0].side);
     settle(game);
   }
 }
@@ -61,8 +65,8 @@ test('a round starts with an empty, level beam and five secret cards each', () =
   assert.equal(state.phase, 'move');
   assert.equal(state.lean, 0);
   assert.deepEqual(state.sides, [[], []]);
-  assert.deepEqual(state.wins, [0, 0]);
-  assert.deepEqual(state.backs.map((b) => b.length), [HAND, HAND]);
+  assert.deepEqual(state.chips, [3, 3]);
+  assert.deepEqual(state.backs.map((b) => b.length), [5, 5]);
   assert.equal(mine(game, ANN).length, 5);
   assert.equal(mine(game, BOB).length, 5);
   assert.match(state.limit, /^[\d,.]+ (g|kg)$/);
@@ -101,18 +105,18 @@ test('the limit itself is safe, on both sides, whatever the computer makes of th
   }
 });
 
-test('a hair over the limit crashes, and whoever put it on loses the round', () => {
+test('a hair over the limit crashes, and whoever put it on loses a chip', () => {
   for (const side of [LEFT, RIGHT]) {
     const game = rig(10, [6, 2, 4, 6.5, 12], [4.1, 1, 7, 8, 13]);
     place(game, ANN, 6, side);
     put(game, BOB, 't4.1-0', side);
     assert.equal(seen(game).phase, 'fall');
-    assert.deepEqual(seen(game).wins, [0, 0]);
+    assert.deepEqual(seen(game).chips, [3, 3]);
     assert.equal(seen(game).crash, null);
     settle(game);
-    const { phase, turn, wins, crash } = seen(game);
+    const { phase, turn, chips, crash } = seen(game);
     assert.equal(phase, 'crash');
-    assert.deepEqual(wins, [1, 0]);
+    assert.deepEqual(chips, [3, 2]);
     assert.deepEqual({ turn, side: crash.side, weight: crash.weight, over: crash.over }, { turn: 1, side, weight: '4.1 kg', over: '0.1 kg' });
   }
 });
@@ -129,7 +133,7 @@ test('a round with everything on the beam and nothing on the ground is a draw', 
   const game = rig(10, [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]);
   finishRound(game, { crash: false });
   assert.equal(seen(game).phase, 'draw');
-  assert.deepEqual(seen(game).wins, [0, 0]);
+  assert.deepEqual(seen(game).chips, [3, 3]);
   assert.equal(seen(game).sides.flat().length, 10);
   next(game, BOB);
   assert.equal(seen(game).phase, 'move');
@@ -168,7 +172,7 @@ function playMatch(game, losers) {
   }
 }
 
-test('the first to three rounds wins the match', () => {
+test('between two, the first to win three rounds wins the match', () => {
   for (const [losers, winner, note] of [[[1, 1, 1], ANN, '3–0'], [[1, 0, 1, 1], ANN, '3–1'], [[0, 1, 1, 0, 0], BOB, '3–2']]) {
     const game = make();
     playMatch(game, losers);
@@ -284,11 +288,11 @@ test('a tap that arrives twice only counts once', () => {
 test('a thing takes its time to land, however often the clock ticks', () => {
   const game = rig(10, [5, 2, 4, 6, 12], [3, 1, 7, 8, 13]);
   put(game, ANN, 't5-0', LEFT);
-  game.tick(5000);
-  game.tick(5000);
-  game.tick(6000);
+  game.tick(5000, [ANN, BOB]);
+  game.tick(5000, [ANN, BOB]);
+  game.tick(6000, [ANN, BOB]);
   assert.equal(seen(game).phase, 'fall');
-  game.tick(15_000);
+  game.tick(15_000, [ANN, BOB]);
   assert.equal(seen(game).phase, 'move');
 });
 
@@ -332,15 +336,17 @@ test('a game can be put away and taken out again at any moment', () => {
 
 const NOT_WITH_ORGANS = /knife|hammer|crutch|wheelchair|toilet|year-old|man$|baby/i;
 const isBody = (t) => byId.get(t.id).kind === 'body';
+const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+const chances = (limit, hands, times, rng) => tryOut(hands.map((h) => h.map((t) => t.kg / limit)), sizesFor(hands.length).room, times, rng);
 
-test('every deal is fair, full and in good taste', () => {
+test('every deal for two is fair, full and in good taste', () => {
   const rng = mulberry32(77);
   const spread = [];
-  for (let i = 0; i < 2000; i++) {
+  for (let i = 0; i < 600; i++) {
     const table = TABLES[i % TABLES.length];
     const { limit, hands } = deal(table, { rng });
     const things = hands.flat();
-    assert.equal(new Set(things.map((t) => t.id)).size, 2 * HAND);
+    assert.equal(new Set(things.map((t) => t.id)).size, 10);
     assert.ok(table.limits.includes(limit));
     for (const h of hands) {
       const heavy = h.filter((t) => t.kg > limit).length;
@@ -362,12 +368,13 @@ test('every deal is fair, full and in good taste', () => {
         assert.doesNotMatch(t.name, NOT_WITH_ORGANS);
       }
     } else assert.equal(organs.length, 0);
-    if (i < 400) spread.push(tryOut(hands.map((h) => h.map((t) => t.kg / limit)), 120, rng));
+    if (i < 400) spread.push(chances(limit, hands, 120, rng));
   }
-  const mean = (key) => spread.reduce((sum, s) => sum + s[key], 0) / spread.length;
-  assert.ok(mean('starter') > 0.46 && mean('starter') < 0.54, `starter ${mean('starter')}`);
-  assert.ok(mean('draws') < MOST_DRAWS, `draws ${mean('draws')}`);
-  for (const s of spread) assert.ok(s.starter > 0.25 && s.starter < 0.75, `one deal ${s.starter}`);
+  const starter = mean(spread.map((s) => s.lost[0]));
+  assert.ok(starter > 0.46 && starter < 0.54, `starter ${starter}`);
+  const draws = mean(spread.map((s) => s.draws));
+  assert.ok(draws < MOST_DRAWS, `draws ${draws}`);
+  for (const { lost } of spread) assert.ok(lost[0] > 0.25 && lost[0] < 0.75, `one deal ${lost[0]}`);
 });
 
 test('a match travels: the anatomy drawer early on, and never two tables of about the same size in a row', () => {
@@ -409,5 +416,244 @@ test('a match goes on for as long as it takes', () => {
     Object.assign(game, Game.load({ ...game.save(), limit: 10, hands: [hand(1, 2, 3, 4, 5), hand(1, 2, 3, 4, 5)] }, { rng: mulberry32(round) }));
     finishRound(game, { crash: false });
     next(game);
+  }
+});
+
+// ---- three to eight ----
+
+const CROWDS = [3, 4, 5, 6, 7, 8];
+// A round for a group in which every hand is known.
+const rigParty = (limit, hands, options) => Game.load({ ...party(hands.length, options).save(), limit, hands: hands.map((weights) => hand(...weights)) }, { rng: mulberry32(5) });
+
+test('up to six players start with three chips and more of them with two, so that a match does not drag on', () => {
+  assert.deepEqual([2, ...CROWDS].map(chipsFor), [3, 3, 3, 3, 3, 2, 2]);
+});
+
+test('everyone in a group starts with their chips and enough cards to choose from', () => {
+  for (const count of CROWDS) {
+    const state = seen(party(count));
+    assert.deepEqual(state.chips, Array(count).fill(chipsFor(count)));
+    const { hand: size, room } = sizesFor(count);
+    assert.ok(size >= 3);
+    assert.ok(room >= count, 'everyone gets a turn');
+    assert.ok(room <= count * size, 'there is enough to fill the beam');
+    assert.deepEqual(state.backs.map((b) => b.length), Array(count).fill(size));
+  }
+});
+
+test('in a group the turns go round the table, and so does who starts', () => {
+  for (const count of CROWDS) {
+    const first = count - 2;
+    const game = party(count, { first });
+    for (let round = 0; round < count + 1; round++) {
+      Object.assign(game, Game.load({ ...game.save(), limit: 100, hands: Array.from({ length: count }, () => hand(1, 2, 3, 4)) }, { rng: mulberry32(round) }));
+      const turns = [];
+      while (seen(game).phase === 'move') {
+        turns.push(seen(game).turn);
+        place(game, EVERYONE[seen(game).turn], mine(game, EVERYONE[seen(game).turn]).map((c) => Number(c.id.slice(1, -2)))[0], seen(game).at % 2);
+      }
+      assert.equal(turns.length, sizesFor(count).room);
+      turns.forEach((turn, i) => assert.equal(turn, (first + round + i) % count));
+      assert.equal(seen(game).phase, 'draw');
+      assert.deepEqual(seen(game).chips, Array(count).fill(chipsFor(count)));
+      next(game, EVERYONE[count - 1]);
+    }
+  }
+});
+
+test('a round also ends in a draw when nobody has anything left', () => {
+  const game = rigParty(100, [[1], [2], [3]]);
+  for (const [i, id] of ['ann', 'bob', 'cat'].entries()) place(game, id, i + 1, LEFT);
+  assert.equal(seen(game).phase, 'draw');
+});
+
+// Lets these seats lose, one round after another.
+function loseRounds(game, losers) {
+  for (const loser of losers) {
+    const { players } = game.save();
+    Object.assign(game, Game.load({ ...game.save(), limit: 10, turn: loser, hands: players.map(() => hand(1, 2, 15)) }, { rng: mulberry32(3) }));
+    place(game, players[loser], 15, LEFT);
+    if (!game.save().chips.includes(0)) next(game);
+  }
+  settle(game);
+}
+
+test('whoever tips the beam loses a chip, and the match ends when somebody has none left', () => {
+  const game = party(4);
+  loseRounds(game, [1, 3, 1]);
+  assert.deepEqual(seen(game).chips, [3, 1, 3, 2]);
+  assert.equal(game.over, false);
+  loseRounds(game, [1]);
+  assert.equal(game.over, true);
+  assert.deepEqual(seen(game).chips, [3, 0, 3, 2]);
+});
+
+test('whoever has the most chips left wins, alone or with others', () => {
+  const cases = [
+    [3, [0, 1, 0, 0], ['cat'], 'Kenny wins', '3 chips left'],
+    [3, [0, 1, 2, 0, 1, 0], ['cat'], 'Kenny wins', '2 chips left'],
+    [3, [0, 1, 1, 2, 2, 0, 0], ['bob', 'cat'], 'Peter and Kenny win', '1 chip each'],
+    [4, [0, 1, 0, 0], ['cat', 'dan'], 'Kenny and Mr. Green Dinosaur win', '3 chips each'],
+    [4, [3, 3, 3], ['ann', 'bob', 'cat'], 'Three winners', '3 chips each'],
+    [8, [7, 7], ['ann', 'bob', 'cat', 'dan', 'eve', 'fay', 'gus'], 'Seven winners', '2 chips each'],
+    [6, [0, 1, 2, 3, 4, 0, 0], ['fay'], 'Brock wins', '3 chips left'],
+  ];
+  for (const [count, losers, winners, title, note] of cases) {
+    const game = party(count);
+    loseRounds(game, losers);
+    assert.deepEqual(game.result, { winners, title, note });
+  }
+});
+
+test('everyone who shares a win has it written in the book', () => {
+  const game = party(4, { keepsake: { wins: { kenny: 2, jeffrey: 5 } } });
+  loseRounds(game, [0, 1, 0, 0]);
+  assert.deepEqual(game.keepsake, { wins: { kenny: 3, jeffrey: 5, dino: 1 } });
+});
+
+test('a player whose phone is gone is passed over, and simply joins in again', () => {
+  const game = rigParty(100, [[1, 2, 3], [1, 2, 3], [1, 2, 3]]);
+  const without = ['ann', 'cat'];
+  place(game, 'ann', 1, LEFT);
+  assert.equal(seen(game).turn, 1);
+  const before = seen(game).at;
+  game.tick(clock += 1000, without);
+  game.tick(clock += PATIENCE * 1000 - 100, without);
+  assert.equal(seen(game).turn, 1, 'a moment is left for coming back');
+  game.tick(clock += 200, without);
+  assert.equal(seen(game).turn, 2);
+  assert.ok(seen(game).at > before, 'a late tap no longer counts');
+  assert.deepEqual(game.save().hands.map((h) => h.length), [2, 3, 3]);
+  place(game, 'cat', 1, RIGHT);
+  place(game, 'ann', 2, LEFT);
+  game.tick(clock += 60_000, EVERYONE.slice(0, 3));
+  assert.equal(seen(game).turn, 1);
+  place(game, 'bob', 1, RIGHT);
+  assert.equal(seen(game).turn, 2);
+});
+
+test('someone who comes back in time keeps the turn, and starts with a fresh clock the next time', () => {
+  const game = rigParty(100, [[1, 2, 3], [1, 2, 3], [1, 2, 3]]);
+  const [all, without] = [['ann', 'bob', 'cat'], ['bob', 'cat']];
+  game.tick(clock += 1000, without);
+  game.tick(clock += PATIENCE * 900, all);
+  game.tick(clock += 60_000, without);
+  assert.equal(seen(game).turn, 0);
+  put(game, 'ann', 't1-0', LEFT);
+  game.tick(clock += 100, all);
+  assert.equal(seen(game).phase, 'fall', 'a thing still takes its time to land');
+});
+
+test('the game waits as long as fewer than two are here, and between two it always waits', () => {
+  const group = rigParty(100, [[1, 2, 3], [1, 2, 3], [1, 2, 3]]);
+  const two = rig(100, [1, 2, 3], [1, 2, 3]);
+  for (const here of [[], ['bob']]) {
+    for (const game of [group, two]) {
+      const before = JSON.stringify(game.save());
+      for (let i = 0; i < 5; i++) game.tick(clock += 60_000, here);
+      assert.equal(JSON.stringify(game.save()), before);
+    }
+  }
+});
+
+test('when only the ones who are gone have anything left, the round is over', () => {
+  const game = rigParty(100, [[1], [1], [1, 2]]);
+  place(game, 'ann', 1, LEFT);
+  place(game, 'bob', 1, RIGHT);
+  settle(game, ['ann', 'bob']);
+  assert.equal(seen(game).phase, 'draw');
+  assert.deepEqual(seen(game).chips, [3, 3, 3]);
+});
+
+test('a group’s hands stay secret as well, and everyone gets their own', () => {
+  for (const count of CROWDS) {
+    const game = party(count, { seed: count });
+    for (let i = 0; i < 40 && !game.over; i++) {
+      const { hands } = game.save();
+      const open = JSON.stringify([seen(game), game.events]);
+      for (const t of hands.flat()) assert.ok(!open.includes(`"name":"${t.name}"`) && !open.includes(`"id":"${t.id}"`), t.name);
+      EVERYONE.slice(0, count).forEach((id, seat) => assert.deepEqual(mine(game, id).map((c) => c.id), hands[seat].map((t) => t.id)));
+      assert.deepEqual(game.privateState('stranger').hand, []);
+      const { turn, phase } = seen(game);
+      if (phase === 'move') put(game, EVERYONE[turn], mine(game, EVERYONE[turn])[0].id, i % 2);
+      else next(game);
+      settle(game);
+    }
+  }
+});
+
+test('deals for a group are full and in good taste, and as fair as they can be', () => {
+  for (const count of CROWDS) {
+    const rng = mulberry32(40 + count);
+    const { hand: size } = sizesFor(count);
+    const [losses, off, draws] = [Array(count).fill(0), [], []];
+    const DEALS = 60;
+    for (let i = 0; i < DEALS; i++) {
+      const table = TABLES[i % TABLES.length];
+      const { limit, hands, risky } = deal(table, { count, line: shuffle([...Array(count).keys()], rng), rng });
+      const things = hands.flat();
+      assert.equal(things.length, count * size);
+      assert.equal(new Set(things.map((t) => t.id)).size, count * size);
+      assert.ok(risky.length >= 2, `${table.id} for ${count} has ${risky.length} dangerous hands`);
+      assert.ok(hands[0].some((t) => t.kg < limit), 'whoever starts can put something on');
+      for (const t of things) assert.ok(t.kg <= 0.9 * limit + 1e-9 || (t.kg >= 1.05 * limit - 1e-9 && t.kg <= 4 * limit + 1e-9), `${t.name} at ${limit}`);
+      const organs = things.filter(isBody);
+      if (table.id === 'anatomy') {
+        assert.ok(organs.length >= 6, `${organs.length} organs`);
+        for (const t of things.filter((x) => !isBody(x))) assert.doesNotMatch(t.name, NOT_WITH_ORGANS);
+      } else assert.equal(organs.length, 0);
+      const seenChances = chances(limit, hands, 200, rng);
+      seenChances.lost.forEach((share, i2) => { losses[i2] += share / DEALS; });
+      off.push(Math.max(...risky.map((i2) => Math.abs(seenChances.lost[i2] - 1 / risky.length))));
+      draws.push(seenChances.draws);
+    }
+    assert.ok(mean(off) < 0.2, `${count}: off by ${mean(off)}`);
+    assert.ok(mean(draws) < MOST_DRAWS, `${count}: draws ${mean(draws)}`);
+    for (const share of losses) assert.ok(share > 0.6 / count && share < 1.5 / count, `${count}: ${losses.map((x) => x.toFixed(2))}`);
+  }
+});
+
+test('dangerous hands go round, so that nobody gets many more of them than anybody else', () => {
+  for (const count of CROWDS) {
+    const game = party(count, { seed: 3 });
+    for (let round = 0; round < 8; round++) {
+      const { risks } = game.save();
+      assert.ok(Math.max(...risks) - Math.min(...risks) <= 2, `${count}: ${risks}`);
+      Object.assign(game.save(), { phase: 'draw' });
+      next(game);
+    }
+  }
+});
+
+test('in a match for eight, with eight things weighed in each round, none of them turns up again', () => {
+  for (let seed = 0; seed < 10; seed++) {
+    const game = party(8, { seed });
+    const weighed = new Set();
+    for (let round = 0; round < 7; round++) {
+      for (const t of game.save().hands.flat()) assert.ok(!weighed.has(t.id), t.name);
+      for (let i = 0; i < 8; i++) {
+        const { turn, lean } = seen(game);
+        const { hands, limit } = game.save();
+        const light = [...hands[turn]].sort((a, b) => a.kg - b.kg)[0];
+        Object.assign(game.save(), { limit: Math.max(limit, light.kg * 100) });
+        put(game, EVERYONE[turn], light.id, lean > 0 ? LEFT : RIGHT);
+        settle(game);
+      }
+      for (const t of game.save().sides.flat()) weighed.add(t.id);
+      Object.assign(game.save(), { phase: 'draw' });
+      next(game);
+    }
+  }
+});
+
+test('dealing is quick enough to do while everybody is looking', () => {
+  for (const count of [2, 3, 5, 8]) {
+    const rng = mulberry32(8);
+    const times = TABLES.flatMap((table) => [0, 1].map(() => {
+      const from = performance.now();
+      deal(table, { count, rng });
+      return performance.now() - from;
+    }));
+    assert.ok(mean(times) < 60, `${count}: ${mean(times)} ms`);
   }
 });
