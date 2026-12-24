@@ -13,7 +13,7 @@ const LISTS = {
   'docs/games/covers.js': (m) => m.COVER_PICTURES,
   'docs/games/seesaw/things.js': (m) => m.THINGS.map((t) => t.picture),
 };
-const wanted = new Set();
+const wanted = new Set(['balance-scale']);
 for (const [file, names] of Object.entries(LISTS)) {
   if (fs.existsSync(path.join(root, file))) names(await import(path.join(root, file))).forEach((n) => wanted.add(n));
   else console.log(`not written yet: ${file}`);
