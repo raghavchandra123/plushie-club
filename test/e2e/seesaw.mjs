@@ -1,3 +1,4 @@
+import { tiltFor } from '../../docs/games/seesaw/physics.js';
 import { check, sleep, start, until } from './kit.mjs';
 
 const { tv, inClub, pair, open, done } = await start();
@@ -232,7 +233,16 @@ async function draw() {
     await open(phones, 'seesaw');
     plan = wayToDraw(await saved());
   }
-  for (const move of plan.slice(0, -1)) await putSafely(move);
+  // The second picture takes longer to arrive than the thing takes to land.
+  const { picture } = (await saved()).hands.flat().find((t) => t.id === plan[1].id);
+  await putSafely(plan[0]);
+  await tv.setRequestInterception(true);
+  tv.on('request', (r) => setTimeout(() => r.continue(), r.url().endsWith(`/${picture}.svg`) ? 4500 : 0));
+  await putSafely(plan[1]);
+  const angle = () => tv.$eval('.ss-plank', (n) => Number(n.style.transform.match(/-?[\d.]+(?:e-\d+)?(?=rad)/)[0]));
+  const { lean } = await state();
+  check('a slow picture still ends up on a beam that leans as it should', await until(async () => await count(tv, '.ss-load') === 2, 9000) && await until(async () => Math.abs(await angle() - tiltFor(lean)) < 0.005, 3000), `${await angle()} for ${tiltFor(lean)}`);
+  for (const move of plan.slice(2, -1)) await putSafely(move);
   await sleep(500);
   await shots('11-nearly-a-draw');
   await put(plan.at(-1));

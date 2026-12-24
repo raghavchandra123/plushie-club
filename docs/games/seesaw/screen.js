@@ -77,7 +77,7 @@ export function mount(root, { players, cast, play }) {
     if (!fresh.length) return;
     const last = settled ? null : fresh.find(({ t }) => t.isLast);
     for (const item of fresh) if (item !== last) stage.stand(cuts.get(item.t.picture), item.s, item.aim);
-    if (late) stage.rest(leanOf(state.sides) - (last ? (last.s ? 1 : -1) * last.t.share : 0));
+    if (late || !last) stage.rest(leanOf(state.sides) - (last ? (last.s ? 1 : -1) * last.t.share : 0));
     if (last) stage.place(cuts.get(last.t.picture), last.s, last.aim, state.lean);
     if (last && state.phase !== 'fall') stage.finish();
   }

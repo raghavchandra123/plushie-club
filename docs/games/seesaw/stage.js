@@ -9,7 +9,7 @@ const LONG_ENOUGH = 5;
 // The balance on the TV: what stands on it, how it moves, and what is still to happen after a thing was let go.
 export function createStage(root, { players, play, onSlam }) {
   const parts = createScene(root, players);
-  const { scene, plank, tags, loads } = parts;
+  const { plank, tags, loads } = parts;
   let saw = new Seesaw();
   let items = [];
   let script = [];
