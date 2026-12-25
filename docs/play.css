@@ -40,4 +40,18 @@ h1 { font-size: 2.1rem; line-height: 1.1; text-align: center; }
 .ending .me { width: 12.5rem; }
 .ending-buttons { display: flex; gap: 1.8rem; margin-top: .8rem; }
 
+/* A game for two thumbs is held sideways. A phone that keeps its screen upright shows it turned a quarter. */
+[data-view="sideways"] { font-size: min(4.2vmin, 2.25vmax, 22px); }
+[data-view="sideways"] .ending { display: grid; grid-template-columns: auto auto; place-content: center; justify-items: center; gap: .5rem 2.6rem; }
+[data-view="sideways"] .ending .me { grid-row: 1 / span 3; align-self: center; }
+@media (orientation: portrait) {
+  [data-view="sideways"] #app { inset: env(safe-area-inset-top) auto auto calc(100vw - env(safe-area-inset-right)); width: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); height: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)); transform: rotate(90deg); transform-origin: 0 0; }
+  [data-view="sideways"] .notice { inset: 50% auto auto 0; transform: rotate(90deg) translate(-50%, calc(-100% - 1rem)); transform-origin: 0 0; }
+}
+@media (orientation: landscape) {
+  [data-view="menu"] { font-size: min(4.2vmin, 2.25vmax, 22px); }
+  [data-view="menu"] .cards { max-width: none; }
+  [data-view="menu"] .game-card { width: 10rem; height: 7.6rem; }
+}
+
 @keyframes roll { to { transform: rotate(360deg); } }

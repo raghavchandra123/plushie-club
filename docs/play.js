@@ -64,6 +64,7 @@ function show(name, build) {
   ui.game?.close();
   ui = {};
   app.className = name.split('-')[0];
+  document.documentElement.dataset.view = app.className;
   app.replaceChildren();
   build();
 }
@@ -120,6 +121,7 @@ function renderMenu(mine) {
 
 async function buildGame(key, mine) {
   const { gameId } = state;
+  if (GAMES.find((g) => g.id === gameId).isSideways) document.documentElement.dataset.view = 'sideways';
   const root = h('div', { class: `game game-${gameId}` });
   const leave = h('div', { class: 'leave', hidden: true },
     h('button', { class: 'chip', type: 'button', 'aria-label': 'Leave this game', html: ICONS.home, onclick: () => net.send('home') }),

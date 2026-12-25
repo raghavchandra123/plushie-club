@@ -5,7 +5,7 @@ export const GAMES = [
   { id: 'afterhours', name: 'After Hours' },
   { id: 'nibbles', name: 'Nibbles' },
   { id: 'rowdy', name: 'Rowdy Sudoku' },
-  { id: 'blackrun', name: 'Black Run' },
+  { id: 'blackrun', name: 'Black Run', isSideways: true },
 ];
 
 const part = (id, name) => import(`./${id}/${name}.js`);

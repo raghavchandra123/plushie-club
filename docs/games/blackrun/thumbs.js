@@ -31,9 +31,12 @@ export function createThumbs(pad, tuck, { onRide, onShow }) {
     else later ??= setTimeout(tell, soon);
   }
 
-  const at = ({ clientX }) => {
-    const { left, width } = pad.getBoundingClientRect();
-    return clamp(((clientX - left) / width - 0.5) / (0.5 - INSET));
+  // On a phone that stays upright everything is turned, so that its left is at the top of the screen.
+  const upright = matchMedia('(orientation: portrait)');
+  const at = ({ clientX, clientY }) => {
+    const { left, top, width, height } = pad.getBoundingClientRect();
+    const along = upright.matches ? (clientY - top) / height : (clientX - left) / width;
+    return clamp((along - 0.5) / (0.5 - INSET));
   };
   const steerers = new Set();
   const holders = new Set();

@@ -4,6 +4,8 @@ import { HALF, LENGTH, RAMP, ROUND, SLED, createHill, isHit, isOnIce } from './h
 
 export const RUNS = 3;
 export const GATE_S = 3.6;
+// Before the first run there is time to turn the phone.
+export const FIRST_GATE_S = 5.6;
 export const SAFE_S = 1.6;
 export const TUMBLE_S = 1;
 export const AIR_S = 0.8;
@@ -72,7 +74,7 @@ export class Game {
     state.sleds.forEach((sled, seat) => Object.assign(sled, {
       x: gates[seat], s: 0, v: 0, vx: 0, want: gates[seat], tuck: false, said: 0, tumble: 0, safe: 0, air: 0, bumped: 0, draft: false, pull: 0, roll: 0, time: null, place: null, rank: null, won: 0,
     }));
-    Object.assign(state, { run, phase: 'gate', isFinal: false, timer: GATE_S, ran: 0, first: null, order: players.map((_, seat) => seat), ordered: 0 });
+    Object.assign(state, { run, phase: 'gate', isFinal: false, timer: run ? GATE_S : FIRST_GATE_S, ran: 0, first: null, order: players.map((_, seat) => seat), ordered: 0 });
     this.survey();
   }
 

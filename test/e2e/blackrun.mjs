@@ -1,5 +1,5 @@
 // Plays the Black Run on one TV page and several phones, with two thumbs on each.
-// Usage: node tools/guard.mjs node test/e2e/blackrun.mjs [controls|race|leaver|late|sizes] [how many in a race]
+// Usage: node tools/guard.mjs node test/e2e/blackrun.mjs [controls|sideways|race|leaver|late|sizes] [how many in a race]
 import { createHill } from '../../docs/games/blackrun/hill.js';
 import { EDGE, HOME_S, RUNS } from '../../docs/games/blackrun/logic.js';
 import { mulberry32 } from '../../docs/shared/rng.js';
@@ -23,7 +23,10 @@ const middle = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
 async function thumbsOf(page) {
   const [pad, tuck] = await Promise.all(['.br-pad', '.br-tuck'].map(async (name) => (await page.$(name)).boundingBox()));
   const hands = { steer: null, tuck: null };
-  const at = (x) => [pad.x + pad.width * (0.5 + x * (0.5 - INSET)), pad.y + pad.height * 0.6];
+  // A phone that stays upright shows the game turned a quarter, with its left at the top of the screen.
+  const isTurned = await page.evaluate(() => innerHeight > innerWidth);
+  const along = (x) => 0.5 + x * (0.5 - INSET);
+  const at = (x) => (isTurned ? [pad.x + pad.width * 0.4, pad.y + pad.height * along(x)] : [pad.x + pad.width * along(x), pad.y + pad.height * 0.6]);
   return {
     pad, tuck, hands,
     async steer(x) {
@@ -113,6 +116,82 @@ if (part === 'controls') {
   await sleep(400);
   await tv.shot('br-waiting.png');
   check('and says for whom', /Peter/.test(await tv.$eval('.br-sign', (s) => s.textContent)));
+}
+
+const hold = (page, width, height) => page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+// Where things are for whoever holds the phone sideways, whichever way its screen is drawn.
+const held = (page, ...names) => page.evaluate((all) => {
+  const isTurned = innerHeight > innerWidth;
+  const boxes = all.map((name) => {
+    const { left, right, top, bottom } = document.querySelector(name).getBoundingClientRect();
+    return isTurned ? { left: top, right: bottom, top: innerWidth - right, bottom: innerWidth - left } : { left, right, top, bottom };
+  });
+  return { boxes, wide: Math.max(innerWidth, innerHeight), tall: Math.min(innerWidth, innerHeight) };
+}, names);
+const isIn = (box, { wide, tall }) => box.left > -0.5 && box.top > -0.5 && box.right < wide + 0.5 && box.bottom < tall + 0.5;
+
+async function fits(page) {
+  const { boxes, ...screen } = await held(page, '.br-pad', '.br-tuck', '.br-knob', 'header', '.br-top', '.corner-button', 'header .tiny-head');
+  const [pad, tuck, knob, header, top, home, head] = boxes;
+  return boxes.every((box) => isIn(box, screen)) && pad.right <= tuck.left && knob.right <= pad.right && pad.top >= header.bottom - 1
+    && top.bottom <= pad.top + 1 && head.right <= top.left && top.right <= home.left && pad.right - pad.left > 0.4 * screen.wide;
+}
+
+if (part === 'sideways') {
+  const [henry, peter] = await party('dino', 'peter');
+  await open([henry, peter], 'blackrun');
+  check('a phone that stays upright shows it turned', await fits(henry));
+  await henry.shot('br-phone-turned-gate.png');
+  await phaseIs('run');
+  await clear();
+  let thumbs = await thumbsOf(henry);
+  await thumbs.steer(-0.8);
+  check('a thumb on the left goes left', await comes(({ sleds }) => Math.abs(sleds[0].x + 0.8 * EDGE) < 0.5, 3500), `${(await sledOf(0)).x}`);
+  await thumbs.steer(0.8);
+  check('and one on the right goes right', await comes(({ sleds }) => Math.abs(sleds[0].x - 0.8 * EDGE) < 0.5, 3500), `${(await sledOf(0)).x}`);
+  await thumbs.off();
+
+  await hold(henry, 750, 340);
+  await sleep(300);
+  check('a phone that turns shows it the right way up', await fits(henry));
+  thumbs = await thumbsOf(henry);
+  await thumbs.steer(-0.8);
+  check('where left is left', await comes(({ sleds }) => Math.abs(sleds[0].x + 0.8 * EDGE) < 0.5, 3500), `${(await sledOf(0)).x}`);
+  await thumbs.steer(0.8);
+  check('and right is right', await comes(({ sleds }) => Math.abs(sleds[0].x - 0.8 * EDGE) < 0.5, 3500), `${(await sledOf(0)).x}`);
+  await thumbs.hold(true);
+  check('with the other thumb on the tuck', await comes(({ sleds }) => sleds[0].tuck, 800));
+  await sleep(200);
+  await henry.shot('br-phone-landscape.png');
+  await thumbs.off();
+
+  await henry.tap('.corner-button');
+  const inside = async (...names) => { const { boxes, ...screen } = await held(henry, ...names); return boxes.every((box) => isIn(box, screen)); };
+  check('the way out fits', await inside('.leave .chip', '.leave .chip.quiet'));
+  await henry.tap('.leave .chip.quiet');
+  await inClub(({ club }) => {
+    const { game } = club;
+    game.line(2);
+    Object.assign(game.state, { phase: 'run', points: [4, 2] });
+    game.state.sleds.forEach((sled, seat) => { sled.s = 455 - seat * 4; });
+  });
+  await Promise.all([henry, peter].map((page) => page.waitForSelector('.ending', { timeout: 25_000 })));
+  await sleep(500);
+  const ends = ['.ending .me', '.ending h1', '.ending p', '.ending .chip', '.ending .chip.quiet'];
+  check('the end fits the right way up', await inside(...ends));
+  await henry.shot('br-phone-end-landscape.png');
+  await hold(henry, 360, 560);
+  await sleep(300);
+  check('and turned', await inside(...ends));
+  await henry.shot('br-phone-end-turned.png');
+  await hold(henry, 750, 340);
+  await henry.tap('.ending .chip.quiet');
+  await henry.waitForSelector('.cards', { timeout: 8000 });
+  await sleep(300);
+  check('the menu fits a phone still held sideways', await henry.evaluate(() => [...document.querySelectorAll('.game-card, .small-button')].every((one) => { const box = one.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth && (!one.matches('.game-card') || box.width > 120); })));
+  await henry.shot('br-menu-landscape.png');
+  check('and is not turned on one that is upright', await peter.evaluate(() => getComputedStyle(document.querySelector('#app')).transform) === 'none');
+  await peter.shot('br-menu-upright.png');
 }
 
 // These people see the TV and move their thumbs a little late, like real ones.
@@ -262,17 +341,14 @@ if (part === 'sizes') {
   }
   const page = phones[1];
   await thumbs[1].off();
-  for (const [width, height] of [[360, 560], [390, 664], [430, 800]]) {
-    await page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  for (const [width, height] of [[360, 560], [390, 664], [430, 800], [568, 256], [667, 331], [750, 340], [915, 412]]) {
+    await hold(page, width, height);
     await sleep(300);
     const { steer, off } = await thumbsOf(page);
     await steer(1);
     await sleep(150);
     await page.shot(`br-phone-${width}.png`);
-    check(`both thumbs fit a phone of ${width} by ${height}`, await page.evaluate(() => {
-      const [pad, tuck, knob, header] = ['.br-pad', '.br-tuck', '.br-knob', 'header'].map((name) => document.querySelector(name).getBoundingClientRect());
-      return pad.left >= 0 && pad.right <= tuck.left && tuck.right <= innerWidth && pad.bottom <= innerHeight && knob.right <= pad.right && pad.top >= header.bottom;
-    }));
+    check(`both thumbs fit a phone of ${width} by ${height}`, await fits(page));
     await off();
   }
 }

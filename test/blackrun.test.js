@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HALF, LENGTH, createHill, isHit, wayDown } from '../docs/games/blackrun/hill.js';
-import { EDGE, GATE_S, Game, LATE_S, RUNS, SILENT_S } from '../docs/games/blackrun/logic.js';
+import { EDGE, FIRST_GATE_S, GATE_S, Game, LATE_S, RUNS, SILENT_S } from '../docs/games/blackrun/logic.js';
 import { look, project, rowAt } from '../docs/games/blackrun/view.js';
 import { mulberry32 } from '../docs/shared/rng.js';
 import { play } from './blackrun.bots.js';
@@ -32,7 +32,7 @@ function begin(count = 2, { seed = 1, keepsake = null } = {}) {
   game.tick(table.now, players);
   return table;
 }
-const running = (count, options) => begin(count, options).clear().go(GATE_S + 0.05);
+const running = (count, options) => begin(count, options).clear().go(FIRST_GATE_S + 0.05);
 
 test('every hill has a way down from everywhere along the start, with room to spare', () => {
   for (let seed = 0; seed < 40; seed++) {
@@ -67,12 +67,19 @@ test('nothing stands where a sled comes down after a ramp', () => {
 });
 
 test('nobody moves before the start', () => {
-  const table = begin(3).go(GATE_S - 0.1);
+  const table = begin(3).go(FIRST_GATE_S - 0.1);
   assert.equal(table.game.state.phase, 'gate');
   assert.ok(table.game.state.sleds.every((sled) => sled.s === 0));
   table.go(0.5);
   assert.equal(table.game.state.phase, 'run');
   assert.ok(table.game.state.sleds.every((sled) => sled.s > 0));
+});
+
+test('there is time to turn the phone, but only before the first run', () => {
+  const table = begin(3);
+  assert.ok(table.game.state.timer > GATE_S + 1.5);
+  table.game.line(1);
+  assert.equal(table.game.state.timer, GATE_S);
 });
 
 test('everybody starts somewhere else, and nobody always at the same place', () => {
@@ -366,12 +373,12 @@ test('with one person left everything waits, and starts again with a short count
 test('a phone hears where its plushie stands before the start', () => {
   const table = begin(2);
   assert.ok(Math.abs(table.game.privateState('p1').x * EDGE - table.sled(1).x) < 0.01);
-  table.go(GATE_S + 1);
+  table.go(FIRST_GATE_S + 1);
   assert.deepEqual(table.game.privateState('p1'), {});
 });
 
 test('it goes on where it was after the TV has been reloaded', () => {
-  const table = begin(3).go(GATE_S + 6);
+  const table = begin(3).go(FIRST_GATE_S + 6);
   const saved = JSON.parse(JSON.stringify(table.game.save()));
   const other = Game.load(saved, { rng: mulberry32(2) });
   assert.deepEqual(other.hill, table.game.hill);
@@ -383,7 +390,7 @@ test('it goes on where it was after the TV has been reloaded', () => {
 });
 
 test('what goes over the network is small and seldom changes', () => {
-  const table = begin(8).go(GATE_S);
+  const table = begin(8).go(FIRST_GATE_S);
   let changes = 0;
   let last = '';
   table.go(20, () => {
