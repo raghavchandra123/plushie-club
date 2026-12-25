@@ -275,7 +275,10 @@ export function mount(root, { players, play, tune, live }) {
       draw(game, dt, now);
       drawBoard(game.state, game.over);
       drawCount(game.state);
-      riders.forEach(({ me }, seat) => { dots[seat].style.top = `${Math.min(1, me.s / LENGTH) * 100}%`; });
+      riders.forEach(({ me }, seat) => {
+        dots[seat].hidden = me.sled.away;
+        dots[seat].style.top = `${Math.min(1, me.s / LENGTH) * 100}%`;
+      });
     }
     frame = frameOf(loop);
   });

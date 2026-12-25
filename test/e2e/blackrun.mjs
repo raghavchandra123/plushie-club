@@ -1,5 +1,5 @@
 // Plays the Black Run on one TV page and several phones, with two thumbs on each.
-// Usage: node tools/guard.mjs node test/e2e/blackrun.mjs [controls|race|late|sizes] [how many in a race]
+// Usage: node tools/guard.mjs node test/e2e/blackrun.mjs [controls|race|leaver|late|sizes] [how many in a race]
 import { createHill } from '../../docs/games/blackrun/hill.js';
 import { EDGE, HOME_S, RUNS } from '../../docs/games/blackrun/logic.js';
 import { mulberry32 } from '../../docs/shared/rng.js';
@@ -176,6 +176,27 @@ if (part === 'race') {
   await phones[0].tap('.ending .chip.quiet');
   await tv.waitForSelector('.game-cards', { timeout: 8000 });
   check('the book remembers who won', (await tv.$$eval('.game-card', (all) => all.at(-1).textContent)) !== 'Black Run', await tv.$$eval('.game-card', (all) => all.at(-1).textContent));
+}
+
+if (part === 'leaver') {
+  const [henry, peter, kenny] = await party('henry', 'peter', 'kenny');
+  await open([henry, peter, kenny], 'blackrun');
+  await phaseIs('run');
+  await clear();
+  await comes(({ ran }) => ran > 3, 6000);
+  await kenny.close();
+  check('a phone that is gone leaves the race', await comes(({ sleds }) => sleds[2].away, 15_000));
+  const before = await race();
+  await sleep(1500);
+  const after = await race();
+  check('and the others ride on', !after.alone && after.phase === 'run' && [0, 1].every((seat) => after.sleds[seat].s > before.sleds[seat].s + 8), `${(after.sleds[0].s - before.sleds[0].s).toFixed(1)} further`);
+  check('it is off the rail too', await tv.$$eval('.br-rail i', (dots) => dots.map((dot) => getComputedStyle(dot).display === 'none').join()) === 'false,false,true');
+  await tv.shot('br-leaver.png');
+  await inClub(({ club }) => { club.game.state.sleds.slice(0, 2).forEach((sled, seat) => { sled.s = 452 - seat * 4; }); });
+  check('the run ends without it', await phaseIs('home', 8000));
+  const { points } = await race();
+  check('which gets nothing for it', points[2] === 0 && points[0] > points[1], points.join());
+  check('and the next run begins', await comes((now) => now.run === 1 && now.phase === 'run', 16_000));
 }
 
 if (part === 'late') {
