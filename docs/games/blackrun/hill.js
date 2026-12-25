@@ -10,8 +10,10 @@ const LAST = LENGTH - 20;
 // Sleds hit less than they see.
 export const ROUND = { pine: 0.55, rock: 0.85, snowman: 0.65 };
 const LOG = 0.4;
-const NARROWS = [6.8, 6.4, 6];
-const GLADES = [27, 24, 21];
+// The first hill is a gentle one, and the last is not.
+const NARROWS = [8, 7, 6.2];
+const GLADES = [31, 26, 21];
+const WOODS = [{ apart: 5.2, way: 3.3 }, { apart: 4.5, way: 3 }, { apart: 4, way: 2.7 }];
 const ROWS = 11;
 const TRIES = 40;
 const RUN_STEP = 31;
@@ -92,11 +94,12 @@ function draw(rng, run) {
     },
     wood(s) {
       const long = 38;
+      const { apart, way } = WOODS[run % WOODS.length];
       const mine = [];
       for (let tries = 0; tries < 160; tries++) {
         const [x, on] = [between(-HALF, HALF), between(3, long - 3)];
         const middle = lane + Math.sin(on / 6) * 2.6;
-        if (Math.abs(x - middle) < 2.7 || mine.some((one) => Math.hypot(one.x - x, one.on - on) < 4)) continue;
+        if (Math.abs(x - middle) < way || mine.some((one) => Math.hypot(one.x - x, one.on - on) < apart)) continue;
         mine.push({ x, on });
         stand(x, s + on);
       }

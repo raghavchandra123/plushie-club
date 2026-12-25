@@ -55,7 +55,7 @@ export function mount(root, { me, players, send, buzz, now }) {
     const isHome = phase === 'home';
     place.textContent = alone || phase === 'gate' ? '' : ordinal(order.indexOf(me.seat));
     about.textContent = alone ? `Waiting for ${others.length > 1 ? 'the others' : nameOf((others[0] ?? me).plushie)}` : isHome ? `+${won[me.seat]}` : phase === 'gate' ? 'Slide to steer' : '';
-    root.dataset.is = alone ? 'waiting' : isHome || is[me.seat] === 'home' ? 'home' : is[me.seat];
+    root.dataset.is = alone ? 'waiting' : phase === 'gate' ? 'gate' : isHome || is[me.seat] === 'home' ? 'home' : is[me.seat];
     root.dataset.points = points[me.seat];
   }
 

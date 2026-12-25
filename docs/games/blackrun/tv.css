@@ -35,7 +35,7 @@
 .br-home .br-rail { opacity: 0; }
 .br-count { position: absolute; left: 0; right: 0; top: 58%; text-align: center; font: 15rem/1 Yeseva, serif; color: #fff7df; text-shadow: 0 .035em 0 #a8762a, 0 .08em .16em #0b1236a0; }
 .br-beat { animation: br-beat .7s cubic-bezier(.2, 1.5, .4, 1); }
-.br-sign { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: .7rem 2.2rem .8rem; border-radius: .4rem; font: 2.6rem/1.2 Yeseva, serif; color: var(--brass-light); background: #17151af0; box-shadow: 0 0 0 .14rem var(--brass); }
+.br-sign { position: absolute; left: 50%; top: 68%; transform: translate(-50%, -50%); padding: .7rem 2.2rem .8rem; border-radius: .4rem; font: 2.6rem/1.2 Yeseva, serif; color: var(--brass-light); background: #17151af0; box-shadow: 0 0 0 .14rem var(--brass); }
 @keyframes br-beat { from { transform: scale(1.8); opacity: 0; } }
 @keyframes br-in { from { transform: scale(0); } }
 @keyframes br-shook { 25% { transform: rotate(-24deg) scale(1.15); } 50% { transform: rotate(20deg) scale(1.15); } 75% { transform: rotate(-10deg); } }

@@ -1,5 +1,5 @@
 .phone .game-blackrun { background: none; }
-.br-phone { position: absolute; inset: 0; display: grid; grid-template: 5.6rem 1fr / 1.7fr 1fr; gap: .5rem .9rem; padding: 0 1rem max(1.1rem, env(safe-area-inset-bottom)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.br-phone { --pines: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='54' viewBox='0 0 26 54'%3E%3Cg fill='%23285f50'%3E%3Cpath d='M12 6L22 26H2Z'/%3E%3Cpath d='M12 17L24 41H0Z'/%3E%3C/g%3E%3Cpath d='M12 6L17 16Q12 13 7 16Z M12 17L19 31Q12 26 5 31Z' fill='%23f4f8ff'/%3E%3C/svg%3E"); position: absolute; inset: 0; display: grid; grid-template: 5.6rem 1fr / 1.7fr 1fr; gap: .5rem .9rem; padding: 0 1rem max(1.1rem, env(safe-area-inset-bottom)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .br-top { grid-column: 1 / -1; display: grid; place-content: center; justify-items: center; }
 .br-rank { font: 3.4rem/1.05 Yeseva, serif; }
 .br-rank:empty { display: none; }
@@ -7,11 +7,11 @@
 .br-about:empty { display: none; }
 
 /* The piste from above, with the plushie where the thumb is. */
-.br-pad { position: relative; overflow: hidden; border-radius: 1.5rem; touch-action: none; background:
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='54' viewBox='0 0 26 54'%3E%3Cg fill='%23285f50'%3E%3Cpath d='M12 6L22 26H2Z'/%3E%3Cpath d='M12 17L24 41H0Z'/%3E%3C/g%3E%3Cpath d='M12 6L17 16Q12 13 7 16Z M12 17L19 31Q12 26 5 31Z' fill='%23f4f8ff'/%3E%3C/svg%3E") left 0 top 0 / 1.55rem 3.2rem repeat-y,
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='54' viewBox='0 0 26 54'%3E%3Cg fill='%23285f50'%3E%3Cpath d='M12 6L22 26H2Z'/%3E%3Cpath d='M12 17L24 41H0Z'/%3E%3C/g%3E%3Cpath d='M12 6L17 16Q12 13 7 16Z M12 17L19 31Q12 26 5 31Z' fill='%23f4f8ff'/%3E%3C/svg%3E") right 0 top 1.6rem / 1.55rem 3.2rem repeat-y,
-  linear-gradient(90deg, #6f8fd0 8%, #a9c1ee 15%, #dbe7ff 50%, #a9c1ee 85%, #6f8fd0 92%);
-  box-shadow: inset 0 0 0 .22rem var(--brass-deep), inset 0 .5rem 1.4rem #1b2f6d80, 0 .3rem .9rem #0006; }
+.br-pad { position: relative; overflow: hidden; border-radius: 1.5rem; touch-action: none; background: linear-gradient(90deg, #6f8fd0 8%, #a9c1ee 15%, #dbe7ff 50%, #a9c1ee 85%, #6f8fd0 92%); box-shadow: 0 .3rem .9rem #0006; }
+.br-pad::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(100% + 3.2rem); background: var(--pines) left 0 top 0 / 1.55rem 3.2rem repeat-y, var(--pines) right 0 top 1.6rem / 1.55rem 3.2rem repeat-y; animation: br-glide .42s infinite linear paused; }
+.br-pad::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .22rem var(--brass-deep), inset 0 .5rem 1.4rem #1b2f6d80; pointer-events: none; }
+[data-is="up"] .br-pad::before, [data-is="safe"] .br-pad::before { animation-play-state: running; }
+.br-tucked .br-pad::before { animation-duration: .3s; }
 .br-lane { position: absolute; left: 19%; right: 19%; top: 50%; height: 0; pointer-events: none; }
 .br-lane::before { content: ''; position: absolute; left: -.6rem; right: -.6rem; top: -.28rem; height: .56rem; border-radius: 1rem; background: #4a68b45e; box-shadow: inset 0 .12rem .2rem #2d4690a0; }
 .br-knob { position: absolute; left: 50%; width: 5rem; height: 5rem; margin: -2.5rem; border-radius: 50%; display: grid; place-items: center; background: #14233f; box-shadow: 0 0 0 .3rem var(--thread), 0 .55rem 1rem #14235a99; }
@@ -35,6 +35,7 @@
 [data-is="safe"] .br-knob { box-shadow: 0 0 0 .3rem var(--thread), 0 0 0 .75rem #e9fbffb8, 0 0 1.5rem .8rem #bfeeff; }
 [data-is="home"] .br-pad, [data-is="home"] .br-tuck, [data-is="waiting"] .br-pad, [data-is="waiting"] .br-tuck { opacity: .45; }
 .br-jolt { animation: br-jolt .4s; }
+@keyframes br-glide { to { transform: translateY(-3.2rem); } }
 @keyframes br-dive { from { transform: translateY(-.35rem); } 50% { transform: translateY(.35rem); } to { transform: translateY(-.35rem); } }
 @keyframes br-roll { to { rotate: 360deg; } }
 @keyframes br-jolt { 25% { transform: translateX(-.6rem) rotate(-1.5deg); } 50% { transform: translateX(.6rem) rotate(1.5deg); } 75% { transform: translateX(-.3rem); } }

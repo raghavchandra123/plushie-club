@@ -116,8 +116,8 @@ export class Game {
     state.sleds.forEach((sled, seat) => {
       const away = !here.includes(this.players[seat]);
       if (sled.away && !away && state.phase === 'run' && sled.time === null) {
-        const s = Math.min(...others(seat).map((one) => one.s), LENGTH - 1);
-        Object.assign(sled, { s: Math.max(sled.s, s), v: PACE.upright, vx: 0, want: sled.x, tuck: false, tumble: 0, air: 0, safe: SAFE_S });
+        const company = others(seat).map((one) => one.s);
+        Object.assign(sled, { s: company.length ? Math.max(sled.s, Math.min(...company)) : sled.s, v: PACE.upright, vx: 0, want: sled.x, tuck: false, tumble: 0, air: 0, safe: SAFE_S });
         this.past[seat] = [];
       }
       sled.away = away;

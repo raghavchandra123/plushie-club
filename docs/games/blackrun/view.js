@@ -9,7 +9,7 @@ const [TOP, BOTTOM] = [cot(TILT - HALF_VIEW), cot(TILT + HALF_VIEW)];
 
 // How much of the hill is always to be seen below the first sled.
 export const AHEAD = 28.5;
-export const HEADROOM = 13;
+export const HEADROOM = 14;
 
 // How wide the piste may be in the last line of the picture, in units, before the sides of it are cut off.
 const ACROSS = 17;

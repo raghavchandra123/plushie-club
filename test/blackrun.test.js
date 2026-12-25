@@ -403,6 +403,16 @@ test('everybody stays in the same picture', () => {
   assert.ok(play(['keen', 'shaky', 'timid'], 3).gap < 28);
 });
 
+test('when everybody was gone, each goes on from where they were', () => {
+  const table = running(2);
+  table.sled(0).s = 60;
+  table.sled(1).s = 50;
+  table.game.tick(table.now + 20, []);
+  table.game.tick(table.now + 40, ['p0']);
+  table.game.tick(table.now + 60, ['p0', 'p1']);
+  assert.deepEqual([table.sled(0).s, table.sled(1).s], [60, 60]);
+});
+
 test('at the lodge everybody stops beside the others, with the first in front', () => {
   const table = running(8);
   table.game.state.sleds.forEach((sled, seat) => Object.assign(sled, { x: seat % 3, s: LENGTH - 1 - seat * 1.5, v: 9 }));
