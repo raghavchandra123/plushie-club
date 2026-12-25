@@ -22,7 +22,7 @@ const SEEDS = 1e6;
 const PACE = { upright: 8, tucked: 11 };
 const GAIN = { up: 0.95, down: 2.2 };
 // How fast a sled can move sideways, and how quickly it gets there.
-const STEER = { upright: [7.6, 55], tucked: [1.4, 11], ice: [2, 6], air: [2.8, 9] };
+const STEER = { upright: [7.6, 55], tucked: [1.1, 9], ice: [2, 6], air: [2.8, 9] };
 const ICE = 0.7;
 // Even the slowest sled gets over the log.
 const AIR_PACE = 11.5;
@@ -33,9 +33,10 @@ const PULL = { from: 9.5, full: 17, gain: 1.5, far: 6 };
 // Whoever tumbles far behind the first does not lie there, but rolls after the others.
 const ROLL = { from: 11, by: 1.6, most: 17 };
 const BRUSH = 0.6;
-const BUMP = { wide: 1.15, long: 1.1, force: 5, again: 0.7 };
+const BUMP = { wide: 1.5, long: 1.3, force: 5, again: 0.7 };
 const BRAKE = 1.6;
-const RUN_OUT = 13;
+// They stop like geese in the sky: the first in front, and the others by turns to the left and the right behind.
+const LINE_UP = { from: 13, behind: 1.25, beside: 2.1, quick: 2.4 };
 const APART = 2.1;
 const PLACES_EVERY = 0.4;
 
@@ -267,11 +268,12 @@ export class Game {
   }
 
   runOut(sled) {
-    const left = LENGTH + RUN_OUT - (sled.place % 3) * 1.6 - sled.s;
-    sled.v = Math.max(0, Math.min(sled.v, left * BRAKE));
+    const row = Math.ceil(sled.place / 2);
+    const stop = { x: (sled.place % 2 ? -1 : 1) * row * LINE_UP.beside, s: LENGTH + LINE_UP.from - row * LINE_UP.behind };
+    sled.v = Math.max(0, Math.min(sled.v, (stop.s - sled.s) * BRAKE));
+    sled.vx = near(sled.vx, (stop.x - sled.x) * LINE_UP.quick, STEER.upright[1] * STEP);
     sled.s += sled.v * STEP;
     sled.x += sled.vx * STEP;
-    sled.vx = near(sled.vx, 0, 20 * STEP);
   }
 
   // The order of the race. It is looked at now and then only, so that two who are level do not swap all the time.

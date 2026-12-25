@@ -1,6 +1,6 @@
 // The camera stands further down the piste and looks up at it, so the sleds come towards us and what is ahead of them lies below.
 const DEGREE = Math.PI / 180;
-const TILT = 30 * DEGREE;
+const TILT = 24 * DEGREE;
 const FOCUS = 3;
 const HALF_VIEW = Math.atan(0.5 / FOCUS);
 const [SIN, COS] = [Math.sin(TILT), Math.cos(TILT)];
@@ -9,12 +9,16 @@ const [TOP, BOTTOM] = [cot(TILT - HALF_VIEW), cot(TILT + HALF_VIEW)];
 
 // How much of the hill is always to be seen below the first sled.
 export const AHEAD = 28.5;
-export const HEADROOM = 8;
+export const HEADROOM = 13;
+
+// How wide the piste may be in the last line of the picture, in units, before the sides of it are cut off.
+const ACROSS = 17;
 
 // Shows everything from the last sled to well ahead of the first, whatever that takes.
-export function look(first, last, wide, tall, room = HEADROOM) {
-  const high = (AHEAD + room + first - last) / (TOP - BOTTOM);
-  return { high, eye: first + AHEAD + high * BOTTOM, wide, tall };
+export function look(first, last, wide, tall, room = HEADROOM, ahead = AHEAD) {
+  const long = ahead + room + first - last;
+  const high = Math.max(long / (TOP - BOTTOM), (ACROSS * FOCUS * tall) / (wide * (BOTTOM * COS + SIN)));
+  return { high, eye: first + ahead + high * BOTTOM, wide, tall };
 }
 
 // Where a place on the hill is in the picture, and how many pixels a unit is there.

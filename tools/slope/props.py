@@ -125,11 +125,11 @@ def pine(seed, tall, wide, snowy):
 def rock(seed):
     rng = random.Random(seed)
     toy = Toy()
-    lumps = ball((0, 0, .3), (.86, .62, .5)) + ball((-.42, -.1, .5), (.5, .46, .46)) + ball((.4, .05, .42), (.54, .48, .42)) + ball((.05, .1, .72), (.46, .4, .34))
+    lumps = ball((0, 0, .3), (.86, .62, .5)) + ball((-.42, -.1, .5), (.5, .46, .46)) + ball((.4, .05, .42), (.54, .48, .42)) + ball((.05, .1, .86), (.44, .4, .4))
     lumps = [((c[0] + rng.uniform(-.26, .26), c[1], c[2] + rng.uniform(-.1, .2)), [v * rng.uniform(.86, 1.12) for v in r], t) for c, r, t in lumps]
-    toy.part('all', lumps, '#77859f', voxel=.045, smooth=3)
+    toy.part('all', lumps, '#566382', voxel=.045, smooth=3)
     toy.part('all', [((c[0] * .94, c[1] + .04, c[2] + .2), (r[0] * .84, r[1] * .84, r[2] * .74), t) for c, r, t in lumps[1:]], SNOW, voxel=.03, smooth=10)
-    toy.part('all', around(9, .72, .0, (.32, .24, .12), 0, rng, .15), SNOW, voxel=.03, smooth=10)
+    toy.part('all', ball((0, -.04, .0), (1.12, .84, .2)) + around(11, .86, .02, (.34, .26, .17), 0, rng, .15), SNOW, voxel=.03, smooth=10)
     toy.build()
     return 24, -1.35, 1.35, -.62, 1.6, 105, None
 

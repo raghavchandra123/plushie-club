@@ -395,12 +395,23 @@ test('what goes over the network is small and seldom changes', () => {
 
 test('knowing when to tuck beats always and never', () => {
   const points = [0, 0, 0];
-  for (let seed = 0; seed < 5; seed++) play(['keen', 'always', 'never'], seed).points.forEach((sum, seat) => { points[seat] += sum; });
+  for (let seed = 0; seed < 8; seed++) play(['keen', 'always', 'never'], seed).points.forEach((sum, seat) => { points[seat] += sum; });
   assert.ok(points[0] > points[1] * 1.08 && points[1] > points[2], `${points}`);
 });
 
 test('everybody stays in the same picture', () => {
   assert.ok(play(['keen', 'shaky', 'timid'], 3).gap < 28);
+});
+
+test('at the lodge everybody stops beside the others, with the first in front', () => {
+  const table = running(8);
+  table.game.state.sleds.forEach((sled, seat) => Object.assign(sled, { x: seat % 3, s: LENGTH - 1 - seat * 1.5, v: 9 }));
+  table.go(5);
+  assert.equal(table.game.state.phase, 'home');
+  const { sleds } = table.game.state;
+  for (const one of sleds) for (const two of sleds) if (one !== two) assert.ok(Math.abs(one.x - two.x) > 1.9);
+  assert.equal(Math.max(...sleds.map((sled) => sled.s)), sleds.find((sled) => sled.place === 0).s);
+  assert.ok(sleds.every((sled) => sled.v < 0.3 && Math.abs(sled.x) < HALF));
 });
 
 test('there is always enough of the hill to be seen, and nobody is out of the picture', () => {
@@ -409,7 +420,7 @@ test('there is always enough of the hill to be seen, and nobody is out of the pi
     const below = rowAt(view, 1080).s - 100;
     assert.ok(below / 11 >= 2.5, `${below}`);
     const last = project(view, 0, 100 - gap);
-    assert.ok(last.y - 2.6 * last.size > 0, `the last has its head in the picture: ${last.y}, ${last.size}`);
+    assert.ok(last.y - 3.2 * last.size > 0, `the last has its head in the picture: ${last.y}, ${last.size}`);
     assert.ok(project(view, 9, 100).x < 1920 && project(view, 0, 100).size > 34);
   }
 });

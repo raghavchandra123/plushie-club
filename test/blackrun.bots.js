@@ -13,7 +13,7 @@ export const PEOPLE = {
   timid: { sees: 1.9, every: 0.4, slow: 0.4, off: 0.7, tuck: false },
 };
 const PACE = { true: 11, false: 8 };
-const ACROSS = { true: 1.4, false: 7.6 };
+const ACROSS = { true: 1.1, false: 7.6 };
 const LOOK = 0.06;
 
 export class Bot {
