@@ -27,8 +27,8 @@ html { font-size: min(1.25vw, 2.2222vh); }
 .frame::before { content: ''; position: absolute; left: 50%; top: -1.5rem; width: 5.4rem; height: .7rem; margin-left: -2.7rem; border-radius: .35rem; background: var(--metal); box-shadow: 0 .5rem 2.4rem .3rem #ffe3a466; }
 .frame-left { left: 5.6rem; }
 .frame-right { right: 5.6rem; }
-.with-menu .frame-left { left: 1.9rem; }
-.with-menu .frame-right { right: 1.9rem; }
+.with-menu .frame-left { left: 1.1rem; }
+.with-menu .frame-right { right: 1.1rem; }
 .canvas.scan { place-items: center; background: var(--ivory); color: var(--ink); }
 .scan .qr { width: 8.7rem; padding: 0; background: none; }
 .scan code { font: inherit; font-size: 1.15rem; font-weight: 700; letter-spacing: .16em; text-indent: .16em; margin-top: -.9rem; }
@@ -46,17 +46,19 @@ html { font-size: min(1.25vw, 2.2222vh); }
 .join-how b { font-family: Yeseva, serif; font-size: 2.1rem; font-weight: 400; }
 .join-how code { font: inherit; font-size: 1.7rem; font-weight: 700; letter-spacing: .16em; text-indent: .16em; }
 
-.game-cards { display: grid; grid-template-columns: repeat(3, 16.6rem); gap: .8rem; }
-.game-card { height: 7.2rem; padding: .7rem; display: grid; grid-template: 1fr auto auto 1fr / 5.8rem 1fr; column-gap: .9rem; text-align: left; font-size: 1rem; transition: transform .2s; animation: deal .5s cubic-bezier(.2, .9, .3, 1) backwards; }
+.game-cards { display: flex; flex-wrap: wrap; justify-content: center; width: 53rem; gap: .8rem .7rem; }
+.game-card { width: 12.6rem; height: 7.2rem; padding: .6rem; display: grid; grid-template: 1fr auto auto 1fr / 4.5rem 1fr; column-gap: .55rem; text-align: left; font-size: 1rem; transition: transform .2s; animation: deal .5s cubic-bezier(.2, .9, .3, 1) backwards; }
 .game-card:nth-child(2) { animation-delay: .1s; }
 .game-card:nth-child(3) { animation-delay: .2s; }
 .game-card:nth-child(4) { animation-delay: .3s; }
 .game-card:nth-child(5) { animation-delay: .4s; }
 .game-card:nth-child(6) { animation-delay: .5s; }
+.game-card:nth-child(7) { animation-delay: .6s; }
+.game-card:nth-child(8) { animation-delay: .7s; }
 .game-card:hover { transform: translateY(-.4rem); }
-.game-card .cover { grid-row: 1 / -1; height: 100%; font-size: .6rem; border-radius: .35rem; }
-.game-card > b { grid-area: 2 / 2; font-family: Yeseva, serif; font-size: 1.45rem; font-weight: 400; line-height: 1.05; }
-.game-card small { grid-area: 3 / 2; font-size: 1rem; line-height: 1.15; margin-top: .25rem; color: var(--leather); }
+.game-card .cover { grid-row: 1 / -1; height: 100%; font-size: .56rem; border-radius: .3rem; }
+.game-card > b { grid-area: 2 / 2; font-family: Yeseva, serif; font-size: 1.16rem; font-weight: 400; line-height: 1.05; }
+.game-card small { grid-area: 3 / 2; font-size: .85rem; line-height: 1.1; margin-top: .25rem; color: var(--leather); }
 
 .sofa { position: absolute; left: 50%; bottom: 1.2rem; width: 77rem; height: 15.6rem; transform: translateX(-50%); }
 .sofa-back { position: absolute; left: 2.4rem; right: 2.4rem; top: 0; height: 10.5rem; border-radius: 1.7rem 1.7rem 0 0; background:

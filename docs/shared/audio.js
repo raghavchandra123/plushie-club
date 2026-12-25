@@ -57,6 +57,21 @@ const LEAP = 0.6;
 const CLOCKWORK = [[45, [69, 72, 76, 81]], [41, [69, 72, 77, 81]], [38, [69, 74, 77, 81]], [40, [68, 74, 76, 80]]];
 const CLIMB = [0, 2, 1, 3, 2, 1, 2, 0];
 const HALF_BEAT = 0.25;
+// The tune for the hill, in G: [the walking bass, the chord on the off-beats].
+const PEAKS = {
+  G: [[43, 47, 50, 47], [59, 62, 67]], Em: [[40, 43, 47, 43], [59, 64, 67]], Am: [[45, 48, 52, 48], [60, 64, 69]], D7: [[38, 42, 45, 48], [60, 66, 69]],
+  E7: [[40, 44, 47, 50], [59, 62, 68]], C: [[36, 40, 43, 40], [60, 64, 67]], Cis: [[37, 40, 43, 46], [61, 64, 70]], A7: [[45, 49, 52, 43], [61, 64, 67]],
+};
+const RISES = {
+  glide: ['G Em Am D7 G E7 Am D7', [[79, 0, 83, 0, 86, 0, 83, 79], [76, 0, 79, 0, 83, 0, 0, 0], [84, 0, 81, 0, 76, 0, 81, 84], [83, 0, 81, 0, 78, 0, 74, 0], [79, 0, 83, 0, 86, 0, 88, 86], [0, 0, 83, 0, 80, 0, 76, 0], [81, 84, 0, 81, 0, 76, 0, 81], [78, 0, 81, 0, 84, 83, 81, 78]]],
+  carve: ['C Cis G E7 A7 D7 G D7', [[88, 0, 0, 84, 0, 0, 79, 0], [88, 0, 0, 85, 0, 0, 82, 0], [86, 0, 83, 0, 79, 0, 83, 86], [88, 0, 86, 0, 83, 0, 80, 0], [85, 0, 81, 0, 79, 0, 76, 0], [84, 0, 81, 0, 78, 0, 81, 0], [79, 0, 83, 86, 91, 0, 86, 0], [90, 0, 86, 0, 84, 0, 81, 78]]],
+  schuss: ['Em Em Am Am D7 D7 G D7', [[83, 0, 83, 82, 83, 0, 79, 0], [76, 0, 0, 0, 79, 81, 83, 0], [84, 0, 84, 83, 84, 0, 81, 0], [76, 0, 0, 0, 81, 83, 84, 0], [86, 0, 84, 0, 81, 0, 78, 0], [74, 0, 78, 0, 81, 0, 84, 0], [83, 0, 0, 79, 0, 0, 74, 0], [78, 79, 81, 83, 84, 0, 0, 0]]],
+};
+const HILL = ['glide', 'carve', 'schuss', 'carve'].flatMap((name) => {
+  const [chords, verse] = RISES[name];
+  return chords.split(' ').map((chord, bar) => ({ notes: verse[bar], chord: PEAKS[chord], isSung: name === 'schuss' }));
+});
+const HILL_PACE = [60 / 152, 60 / 172];
 
 export function createAudio(ctx = new AudioContext()) {
   const master = ctx.createGain();
@@ -193,7 +208,23 @@ export function createAudio(ctx = new AudioContext()) {
     if (isLate && i % 2 === 0) chop(chord.slice(0, 3).map((n) => n + lift - 12), at, 0.045);
     return HALF_BEAT;
   }
-  const TUNES = { lounge, nibbles: kitchen, figures: clockwork };
+  // Sleigh bells all the way, and the last run faster and a tone higher.
+  function hill(s, at) {
+    const beat = HILL_PACE[Math.min(warmth, 1)];
+    const up = warmth ? 2 : 0;
+    const now = s % 8;
+    const { notes, chord: [walk, strings], isSung } = HILL[Math.floor(s / 8) % HILL.length];
+    hiss({ at, long: 0.045, gain: now % 2 ? 0.05 : 0.1, freq: 8600, out: music });
+    if (now % 4 === 0) tone({ freq: 3150, at, long: 0.05, type: 'triangle', gain: 0.022, out: music });
+    if (now % 2 === 0) bass(walk[now / 2] + up, at);
+    else chop(strings.map((n) => n + up), at, now % 4 === 3 ? 0.075 : 0.045);
+    if (notes[now]) {
+      if (isSung) clarinet(notes[now] + up - 12, at, beat * 0.62, 0.2);
+      vibes(notes[now] + up, at, isSung ? 0.08 : 0.17, music, 0.55);
+    }
+    return beat / 2;
+  }
+  const TUNES = { lounge, nibbles: kitchen, figures: clockwork, blackrun: hill };
 
   // Another tune starts on a gain of its own, so that what was already lined up of the old one fades with the old gain.
   function tune(name, heat = 0) {
@@ -228,7 +259,6 @@ export function createAudio(ctx = new AudioContext()) {
     yes: () => run([70, 74, 77], 0.08, 0.26),
     no: () => { tone({ freq: 196, to: 116, long: 0.42, type: 'triangle', gain: 0.32 }); tone({ freq: 208, to: 123, long: 0.42, type: 'triangle', gain: 0.16 }); },
     thump: () => { tone({ freq: 150, to: 46, long: 0.26, gain: 0.6 }); hiss({ long: 0.09, gain: 0.14, filter: 'lowpass', freq: 900 }); },
-    crash: () => { tone({ freq: 96, to: 28, long: 0.9, gain: 0.85 }); hiss({ long: 0.6, gain: 0.5, filter: 'lowpass', freq: 1800, to: 200 }); },
     pop: () => tone({ freq: 380, to: 760, long: 0.08, gain: 0.2 }),
     creak: () => { tone({ freq: 170, to: 240, long: 0.42, type: 'sawtooth', gain: 0.09 }); tone({ freq: 176, to: 228, long: 0.42, type: 'sawtooth', gain: 0.08 }); },
     whoosh: () => hiss({ long: 0.4, gain: 0.35, freq: 500, to: 2600 }),
@@ -251,6 +281,20 @@ export function createAudio(ctx = new AudioContext()) {
       for (let i = 0; i < count; i++) clink(ctx.currentTime + 0.1 + ((i + Math.random() * 0.6) * 0.15) / count, 0.36 / Math.sqrt(count) + 0.1);
     },
     gong: () => { [57, 64, 69, 76].forEach((n, i) => tone({ freq: midi(n), long: 2.4 - i * 0.4, gain: 0.3 - i * 0.05, attack: 0.008 })); tone({ freq: midi(81) * 1.37, long: 0.5, gain: 0.1 }); hiss({ long: 0.16, gain: 0.2, freq: 2400 }); },
+    // The hill.
+    beep: (left = 1) => { tone({ freq: midi(left > 1 ? 74 : 79), long: 0.22, type: 'triangle', gain: 0.4 }); hiss({ long: 0.03, gain: 0.12, freq: 4000 }); },
+    horn: () => [55, 62, 67, 71].forEach((n) => { tone({ freq: midi(n), long: 0.75, type: 'sawtooth', gain: 0.1, attack: 0.03 }); tone({ freq: midi(n + 12) * 1.004, long: 0.6, type: 'triangle', gain: 0.1, attack: 0.03 }); }),
+    tumble: () => {
+      const t = ctx.currentTime;
+      tone({ freq: 170, to: 42, long: 0.3, gain: 0.6 });
+      hiss({ long: 0.55, gain: 0.45, filter: 'lowpass', freq: 3200, to: 300 });
+      [0.12, 0.34, 0.53].forEach((late, i) => tone({ freq: 520 - i * 90, to: 190 - i * 25, at: t + late, long: 0.16, type: 'triangle', gain: 0.17 - i * 0.03 }));
+    },
+    rustle: () => [0, 0.06, 0.13].forEach((late, i) => hiss({ at: ctx.currentTime + late, long: 0.12, gain: 0.26 - i * 0.05, freq: 3200 - i * 600, to: 1400 })),
+    jump: (i = 0) => { tone({ freq: 330 + i * 18, to: 990 + i * 40, long: 0.42, type: 'triangle', gain: 0.17 }); hiss({ long: 0.3, gain: 0.2, freq: 700, to: 3000 }); },
+    landing: () => { tone({ freq: 130, to: 60, long: 0.16, gain: 0.4 }); hiss({ long: 0.22, gain: 0.32, filter: 'lowpass', freq: 2600, to: 500 }); },
+    clack: () => { tone({ freq: 820, to: 610, long: 0.05, type: 'triangle', gain: 0.24 }); tone({ freq: 1240, at: ctx.currentTime + 0.03, long: 0.045, type: 'triangle', gain: 0.15 }); },
+    bell: (place = 0) => run(place ? [79, 83] : [79, 83, 86, 91], 0.07, place ? 0.2 : 0.28),
     wake: (i = 0) => run([SCALE[4 + i], SCALE[7 + i]], 0.1, 0.28),
   };
 

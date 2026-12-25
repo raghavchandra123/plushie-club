@@ -124,6 +124,14 @@ svg { display: block; }
 .cover-nibbles .nb-place { position: absolute; left: 50%; top: 50%; font-size: 4.3em; margin: -.5em; transform: translate(-.52em, -.46em) rotate(-8deg); }
 .cover-nibbles .nb-place:nth-child(2) { transform: translate(.52em, -.4em) rotate(7deg); }
 .cover-nibbles .nb-place:nth-child(3) { transform: translate(.04em, .48em) rotate(-3deg); mask: radial-gradient(circle at 98% 34%, #0000 .2em, #000 .21em), radial-gradient(circle at 86% 4%, #0000 .24em, #000 .25em); mask-composite: intersect; }
+.cover-blackrun { background: radial-gradient(circle at 50% 62%, #fff6 0, transparent 46%), linear-gradient(#26397c, #5b77c0 38%, #a9c1ee 60%, #d3e1fb); }
+.cover-blackrun .left, .cover-blackrun .right { position: absolute; bottom: 34%; width: 4.4em; }
+.cover-blackrun .left { left: -1.5em; }
+.cover-blackrun .right { right: -1.7em; width: 5em; }
+.cover-blackrun div { position: absolute; left: 50%; bottom: .2em; width: 5.6em; margin-left: -2.8em; aspect-ratio: 1; transform: rotate(-6deg); }
+.cover-blackrun .sled { position: absolute; left: 0; bottom: 0; width: 100%; }
+.cover-blackrun span { position: absolute; left: 0; right: 0; bottom: 32%; }
+.cover-blackrun span .plush { display: block; width: 100%; height: auto; }
 
 @keyframes hop { 0%, 100% { transform: translateY(0) scale(1); } 20% { transform: scale(1.04, .95); } 50% { transform: translateY(-10%) scale(.98, 1.03); } 80% { transform: scale(1.03, .97); } }
 @keyframes shake { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(-5deg); } 40%, 80% { transform: rotate(5deg); } }
