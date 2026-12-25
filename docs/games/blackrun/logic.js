@@ -13,6 +13,8 @@ export const SILENT_S = 1.2;
 export const LATE_S = 0.35;
 export const EDGE = HALF - 0.6;
 export const HOME_S = 6.5;
+// So long after a run its points are added, and after the last they line up by all their points.
+export const COUNTED_S = 2.6;
 const WAIT_S = 11;
 const COMPANY = 2;
 const STEP = 1 / 60;
@@ -68,9 +70,9 @@ export class Game {
     const { state, players } = this;
     const gates = shuffle(players.map((_, i) => (i - (players.length - 1) / 2) * APART), this.rng);
     state.sleds.forEach((sled, seat) => Object.assign(sled, {
-      x: gates[seat], s: 0, v: 0, vx: 0, want: gates[seat], tuck: false, said: 0, tumble: 0, safe: 0, air: 0, bumped: 0, draft: false, pull: 0, roll: 0, time: null, place: null, won: 0,
+      x: gates[seat], s: 0, v: 0, vx: 0, want: gates[seat], tuck: false, said: 0, tumble: 0, safe: 0, air: 0, bumped: 0, draft: false, pull: 0, roll: 0, time: null, place: null, rank: null, won: 0,
     }));
-    Object.assign(state, { run, phase: 'gate', timer: GATE_S, ran: 0, first: null, order: players.map((_, seat) => seat), ordered: 0 });
+    Object.assign(state, { run, phase: 'gate', isFinal: false, timer: GATE_S, ran: 0, first: null, order: players.map((_, seat) => seat), ordered: 0 });
     this.survey();
   }
 
@@ -143,7 +145,10 @@ export class Game {
     const { state } = this;
     if (state.phase === 'run') return this.race();
     state.timer -= STEP;
-    if (state.phase === 'home') state.sleds.forEach((sled) => { if (sled.time !== null) this.runOut(sled); });
+    if (state.phase === 'home') {
+      if (state.run + 1 === RUNS && !state.isFinal && state.timer < HOME_S - COUNTED_S) this.lineUp();
+      state.sleds.forEach((sled) => { if (sled.time !== null) this.runOut(sled); });
+    }
     if (state.timer > 0) return;
     if (state.phase === 'gate') {
       state.phase = 'run';
@@ -264,13 +269,14 @@ export class Game {
     Object.assign(sled, { tumble: 0, safe: 0, air: 0, draft: false, pull: 0, tuck: false });
     state.first ??= state.ran;
     sled.place = state.sleds.filter((one) => one.time !== null).length - 1;
+    sled.rank = sled.place;
     this.events.push({ type: 'home', seat, place: sled.place });
   }
 
   runOut(sled) {
     const row = Math.ceil(sled.place / 2);
-    const stop = { x: (sled.place % 2 ? -1 : 1) * row * LINE_UP.beside, s: LENGTH + LINE_UP.from - row * LINE_UP.behind };
-    sled.v = Math.max(0, Math.min(sled.v, (stop.s - sled.s) * BRAKE));
+    const stop = { x: (sled.place % 2 ? 1 : -1) * row * LINE_UP.beside, s: LENGTH + LINE_UP.from - row * LINE_UP.behind };
+    sled.v = this.state.isFinal ? (stop.s - sled.s) * LINE_UP.quick : Math.max(0, Math.min(sled.v, (stop.s - sled.s) * BRAKE));
     sled.vx = near(sled.vx, (stop.x - sled.x) * LINE_UP.quick, STEER.upright[1] * STEP);
     sled.s += sled.v * STEP;
     sled.x += sled.vx * STEP;
@@ -299,11 +305,20 @@ export class Game {
     state.order = this.standing();
     state.order.forEach((seat, place) => {
       const sled = state.sleds[seat];
-      Object.assign(sled, { place, won: sled.away && sled.time === null ? 0 : players.length - place, tuck: false });
+      Object.assign(sled, { place, rank: place, won: sled.away && sled.time === null ? 0 : players.length - place, tuck: false });
       state.points[seat] += sled.won;
     });
     Object.assign(state, { phase: 'home', timer: HOME_S });
     this.events.push({ type: 'home-all' });
+  }
+
+  lineUp() {
+    const { state } = this;
+    const { points, sleds } = state;
+    state.isFinal = true;
+    sleds.map((_, seat) => seat).sort((a, b) => points[b] - points[a] || sleds[a].place - sleds[b].place).forEach((seat, place) => {
+      Object.assign(sleds[seat], { place, rank: points.filter((sum) => sum > points[seat]).length });
+    });
   }
 
   finish() {
@@ -324,9 +339,10 @@ export class Game {
 
   // Goes to the phones over the network, so it holds only what changes now and then. The TV reads the rest directly.
   publicState() {
-    const { phase, run, alone, points, order, sleds } = this.state;
+    const { phase, run, alone, points, order, sleds, isFinal } = this.state;
     return {
-      phase, run, alone, points, order,
+      phase, run, alone, points, order, isFinal,
+      rank: sleds.map((sled) => sled.rank),
       is: sleds.map((sled) => (sled.away ? 'away' : sled.time !== null ? 'home' : sled.tumble ? 'down' : sled.safe > 0.5 ? 'safe' : 'up')),
       won: sleds.map((sled) => sled.won),
     };

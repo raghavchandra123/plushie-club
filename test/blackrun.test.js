@@ -424,6 +424,20 @@ test('at the lodge everybody stops beside the others, with the first in front', 
   assert.ok(sleds.every((sled) => sled.v < 0.3 && Math.abs(sled.x) < HALF));
 });
 
+test('at the very end they stand by what they have won altogether', () => {
+  const table = running(3);
+  const { game } = table;
+  game.line(RUNS - 1);
+  Object.assign(game.state, { phase: 'run', points: [6, 5, 0] });
+  game.state.sleds.forEach((sled, seat) => { sled.s = LENGTH - 1 - [4, 2, 0][seat]; });
+  table.go(20);
+  assert.ok(game.over);
+  assert.deepEqual(game.state.points, [7, 7, 3]);
+  assert.deepEqual(game.state.sleds.map((sled) => sled.rank), [0, 0, 2]);
+  const [one, two, last] = game.state.sleds;
+  assert.ok(Math.min(one.s, two.s) >= last.s - 0.1 && Math.max(one.s, two.s) > last.s + 1);
+});
+
 test('there is always enough of the hill to be seen, and nobody is out of the picture', () => {
   for (const gap of [0, 6, 14, 24]) {
     const view = look(100, 100 - gap, 1920, 1080);

@@ -38,23 +38,23 @@ export function mount(root, { me, players, send, buzz, now }) {
     },
   });
 
-  function moodNow({ phase, is, order }) {
+  function moodNow({ phase, is, rank }) {
     const mine = is[me.seat];
     if (mine === 'down') return 'oops';
-    if (mine === 'home' || phase === 'home') return order[0] === me.seat ? 'joy' : 'happy';
+    if (mine === 'home' || phase === 'home') return rank[me.seat] === 0 ? 'joy' : 'happy';
     return isTucked ? 'think' : 'happy';
   }
 
   function draw() {
     if (!state) return;
-    const { phase, alone, order, points, is, won } = state;
+    const { phase, alone, order, points, is, won, rank, isFinal } = state;
     const next = moodNow(state);
     if (next !== mood) face.innerHTML = plushieHead(me.plushie, next);
     mood = next;
     const others = players.filter((p) => is[p.seat] === 'away' && p.id !== me.id);
     const isHome = phase === 'home';
-    place.textContent = alone || phase === 'gate' ? '' : ordinal(order.indexOf(me.seat));
-    about.textContent = alone ? `Waiting for ${others.length > 1 ? 'the others' : nameOf((others[0] ?? me).plushie)}` : isHome ? `+${won[me.seat]}` : phase === 'gate' ? 'Slide to steer' : '';
+    place.textContent = alone || phase === 'gate' ? '' : ordinal(rank[me.seat] ?? order.indexOf(me.seat));
+    about.textContent = alone ? `Waiting for ${others.length > 1 ? 'the others' : nameOf((others[0] ?? me).plushie)}` : isFinal ? `${points[me.seat]} points` : isHome ? `+${won[me.seat]}` : phase === 'gate' ? 'Slide to steer' : '';
     root.dataset.is = alone ? 'waiting' : phase === 'gate' ? 'gate' : isHome || is[me.seat] === 'home' ? 'home' : is[me.seat];
     root.dataset.points = points[me.seat];
   }

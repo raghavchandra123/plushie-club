@@ -137,7 +137,7 @@ export function createRider(player, colors, faces) {
   function moodNow(game) {
     const { sled } = me;
     if (sled.tumble) return 'oops';
-    if (game.phase === 'home' || sled.time !== null) return (sled.place ?? 0) === 0 || me.hop ? 'joy' : 'happy';
+    if (game.phase === 'home' || sled.time !== null) return !sled.rank || me.hop ? 'joy' : 'happy';
     return sled.air ? 'joy' : sled.tuck ? 'think' : 'happy';
   }
 
@@ -158,7 +158,7 @@ export function createRider(player, colors, faces) {
   }
 
   function drawMedal(ctx, size) {
-    const [face, ink] = MEDALS[Math.min(me.sled.place, 3)];
+    const [face, ink] = MEDALS[Math.min(me.sled.rank, 3)];
     const [y, r] = [-2.75 * size - Math.sin(me.wave * 0.7) * size * 0.05, 0.42 * size];
     ctx.fillStyle = ink;
     ctx.beginPath();
@@ -172,7 +172,7 @@ export function createRider(player, colors, faces) {
     ctx.font = `${r * 1.35}px Yeseva, serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(me.sled.place + 1, 0, y + r * 0.06);
+    ctx.fillText(me.sled.rank + 1, 0, y + r * 0.06);
   }
 
   function draw(ctx, view, art, game) {
@@ -211,7 +211,8 @@ export function createRider(player, colors, faces) {
       ctx.translate(0, size);
       drawToy(ctx, mood, size);
     } else {
-      const hop = me.hop ? Math.abs(Math.sin(me.hop * 9)) * 0.45 * size : 0;
+      const isCheering = game.isFinal && sled.rank === 0;
+      const hop = me.hop || isCheering ? Math.abs(Math.sin(isCheering ? me.wave * 2 : me.hop * 9)) * 0.4 * size : 0;
       ctx.rotate(me.lean * 0.55 + (sled.air ? Math.sin(me.wave) * 0.07 : 0));
       drawScarf(ctx, size);
       put(ctx, art[`sled-${player.seat}`], size);
@@ -223,7 +224,7 @@ export function createRider(player, colors, faces) {
       ctx.restore();
       put(ctx, art[`sled-${player.seat}-bow`], size);
       if (sled.safe > 0.05) drawBubble(ctx, size, Math.min(sled.safe, SAFE_S));
-      if (sled.place !== null && !sled.away) drawMedal(ctx, size);
+      if (sled.rank !== null && !sled.away) drawMedal(ctx, size);
     }
     ctx.restore();
     return spot;

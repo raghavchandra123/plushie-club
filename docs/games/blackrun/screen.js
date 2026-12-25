@@ -1,7 +1,7 @@
 import { nameOf, plushieHead, warm } from '../../art/plushies.js';
 import { h, replay } from '../../shared/ui.js';
 import { LENGTH } from './hill.js';
-import { HOME_S, RUNS } from './logic.js';
+import { COUNTED_S, HOME_S, RUNS } from './logic.js';
 import { createRider } from './riders.js';
 import { drawFlat, drawThing, fetchArt, plant } from './scenery.js';
 import { LIGHTS, drawIce, drawLine, freeze, lay, sheet, weave } from './snow.js';
@@ -11,10 +11,12 @@ const COUNT = 3;
 const MOST_PIXELS = 1920 * 1080;
 const FACES = ['happy', 'joy', 'oops', 'think'];
 const GATE = { ahead: 12, room: 9, over: 1.6 };
+// Leaves a place for the plaque above everybody.
+const FINAL = { ahead: AHEAD - 3.4, room: HEADROOM + 3.4 };
+const RACE = { ahead: AHEAD, room: HEADROOM };
 const MIST = 0.17;
 const RUN_OUT = 22;
 const MOST_PUFFS = 420;
-const COUNTED_AT = 2.6;
 const LONGEST_FRAME = 0.1;
 
 const ease = (from, to, dt, quick) => from + (to - from) * (1 - Math.exp(-dt * quick));
@@ -152,7 +154,7 @@ export function mount(root, { players, play, tune, live }) {
     const [first, last] = [Math.min(Math.max(...here, 0), LENGTH - 6), Math.min(...(under.length ? under : [LENGTH]), LENGTH - 6)];
     // A close look at everybody first, and then at the hill below them.
     const isClose = phase === 'gate' && game.state.timer > GATE.over;
-    const [room, ahead] = isClose ? [GATE.room, GATE.ahead] : [HEADROOM, AHEAD];
+    const { room, ahead } = isClose ? GATE : game.state.isFinal ? FINAL : RACE;
     if (!camera) camera = { first, gap: 0, room, ahead };
     // The picture never goes back up the hill, and changes its size gently.
     const next = Math.max(camera.first, first);
@@ -234,7 +236,7 @@ export function mount(root, { players, play, tune, live }) {
   // ---- what stands beside it ----
 
   function drawBoard({ phase, timer, points, sleds, order }, isOver) {
-    const isCounting = phase === 'home' && !isOver && HOME_S - timer < COUNTED_AT;
+    const isCounting = phase === 'home' && !isOver && HOME_S - timer < COUNTED_S;
     const sum = (seat) => points[seat] - (isCounting ? sleds[seat].won : 0);
     const isRunning = phase === 'run' || isCounting;
     const list = isRunning ? order : order.map((seat) => seat).sort((a, b) => points[b] - points[a]);
