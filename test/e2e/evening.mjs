@@ -16,7 +16,7 @@ const inMenu = async () => {
 };
 const ending = () => tv.$eval('.ending', (n) => n.textContent);
 
-check('an evening starts with an empty book', await boasts() === ' |  |  |  |  | ');
+check('an evening starts with an empty book', await boasts() === ' |  |  |  |  |  | ');
 
 // Say One Word: the first game is won, and the next is lost to a trap.
 const starters = [];
@@ -34,7 +34,7 @@ await inClub(({ club }) => {
 check('Say One Word is won', await over() && await until(async () => (await ending().catch(() => '')).includes('Cracked it'), 8000));
 await go('home');
 await inMenu();
-check('the book says that the next one is level 2', await boasts() === ' | Level 2 |  |  |  | ', await boasts());
+check('the book says that the next one is level 2', await boasts() === ' | Level 2 |  |  |  |  | ', await boasts());
 
 await open(phones, 'oneword');
 starters.push(await inClub(({ club }) => club.players.findIndex((p) => p.id === club.game.giver)));
@@ -48,7 +48,7 @@ await inClub(({ club }) => {
 check('a trap loses it', await over());
 await go('home');
 await inMenu();
-check('and the level goes down again', await boasts() === ' |  |  |  |  | ', await boasts());
+check('and the level goes down again', await boasts() === ' |  |  |  |  |  | ', await boasts());
 
 // Patchwork: one word is sewn, and then the needles go.
 await open(phones, 'patchwork');
@@ -76,7 +76,7 @@ for (let i = 0; i < 3; i++) {
 check('Patchwork is lost with three broken needles', await over() && await until(async () => (await ending().catch(() => '')).includes('Frayed'), 8000));
 await go('home');
 await inMenu();
-check('its best score is in the book', /^Best \d+ \|  \|  \|  \|  \| $/.test(await boasts()), await boasts());
+check('its best score is in the book', /^Best \d+ \|  \|  \|  \|  \|  \| $/.test(await boasts()), await boasts());
 check('and what was sewn hangs on the wall', await tv.$$eval('.framed-quilt i', (all) => all.filter((n) => n.style.background).length) >= 4);
 
 // Seesaw: two matches, each cut short at one chip all.
@@ -101,7 +101,7 @@ await match(1);
 check('and Mr. Henry wins the next', await over() && await until(async () => (await ending().catch(() => '')).includes('Mr. Henry wins'), 8000));
 await go('home');
 await inMenu();
-check('the book says one all', (await boasts()).endsWith('| 1 all |  |  | '), await boasts());
+check('the book says one all', (await boasts()).endsWith('| 1 all |  |  |  | '), await boasts());
 
 // After Hours: the last crumb of the last room.
 await open(phones, 'afterhours');
@@ -116,7 +116,7 @@ await inClub(({ club }) => {
 check('After Hours is won', await over() && await until(async () => (await ending().catch(() => '')).includes('Not a crumb left'), 8000));
 await go('home');
 await inMenu();
-check('and its best score is in the book', /\| Best 3,010 \|  \| $/.test(await boasts()), await boasts());
+check('and its best score is in the book', /\| Best 3,010 \|  \|  \| $/.test(await boasts()), await boasts());
 
 // Nibbles: one word, and then the time is up.
 await open(phones, 'nibbles');
@@ -138,7 +138,7 @@ await inClub(({ club }) => { club.game.ends = Date.now() - 1; });
 check('Nibbles ends when the time is up', await over() && await until(async () => (await ending().catch(() => '')).includes('Peter wins'), 8000));
 await go('home');
 await inMenu();
-check('and the longest word is in the book', (await boasts()).endsWith(`| Longest: ${eaten} | `), await boasts());
+check('and the longest word is in the book', (await boasts()).endsWith(`| Longest: ${eaten} |  | `), await boasts());
 
 // Rowdy Sudoku: Peter fills every square, and Mr. Henry runs out of time.
 await open(phones, 'rowdy');
@@ -153,7 +153,20 @@ await inClub(({ club }) => { club.game.state.deadline = Date.now() - 1; });
 check('Peter wins at Rowdy Sudoku', await over() && await until(async () => (await ending().catch(() => '')).includes('Peter wins'), 8000));
 await go('home');
 await inMenu();
-check('and that time is in the book', /\| Quick 0:0\d$/.test(await boasts()), await boasts());
+check('and that time is in the book', /\| Quick 0:0\d \| $/.test(await boasts()), await boasts());
+
+// The Black Run: Mr. Henry is just above the lodge on the last run, and Peter a little behind.
+await open(phones, 'blackrun');
+await inClub(({ club }) => {
+  const { game } = club;
+  game.line(2);
+  Object.assign(game.state, { phase: 'run', points: [4, 2] });
+  game.state.sleds.forEach((sled, seat) => { sled.s = 455 - seat * 4; });
+});
+check('Mr. Henry wins the Black Run', await over() && await until(async () => (await ending().catch(() => '')).includes('Mr. Henry wins'), 8000));
+await go('home');
+await inMenu();
+check('and that is in the book', (await boasts()).endsWith('| Mr. Henry 1–0'), await boasts());
 
 // Leaving in the middle of a game, and a TV that is switched off and on.
 const before = await boasts();
