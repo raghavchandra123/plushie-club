@@ -32,12 +32,23 @@ test('the kitchen tune goes on without a hole for three minutes, whatever the he
   assert.ok(longestGap(notes) < 0.4, `${longestGap(notes)}`);
 });
 
+test('the tune for the hill goes on without a hole as well, and may get faster on the way', () => {
+  const notes = listen(120, { 0: (a) => a.tune('blackrun', 0), 60: (a) => a.tune('blackrun', 1) });
+  assert.ok(notes.at(-1) > 119);
+  assert.ok(longestGap(notes) < 0.4, `${longestGap(notes)}`);
+});
+
 test('every sound can be played, however long the word was', () => {
   const ctx = deafContext();
   const { sounds } = createAudio(ctx);
   Object.values(sounds).forEach((play) => play());
   for (const points of [1, 3, 6, 10, 15, 21, 28, 91]) sounds.eat(points);
   for (let count = 1; count <= 12; count++) sounds.land(count);
+  for (let at = 0; at < 8; at++) {
+    sounds.bell(at);
+    sounds.jump(at);
+    sounds.beep(at);
+  }
 });
 
 test('a longer word sounds richer', () => {
