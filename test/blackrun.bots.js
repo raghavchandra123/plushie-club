@@ -12,8 +12,8 @@ export const PEOPLE = {
   reckless: { sees: 1.9, every: 0.4, slow: 0.4, off: 0.7, tuck: true },
   timid: { sees: 1.9, every: 0.4, slow: 0.4, off: 0.7, tuck: false },
 };
-const PACE = { true: 12.8, false: 9.4 };
-const ACROSS = { true: 1.5, false: 8.5 };
+const PACE = { true: 11, false: 8 };
+const ACROSS = { true: 1.4, false: 7.6 };
 const LOOK = 0.06;
 
 export class Bot {
@@ -30,7 +30,7 @@ export class Bot {
     for (let t = 0; t < this.person.sees; t += LOOK) {
       v += (PACE[tuck] - v) * 0.95 * LOOK;
       s += v * LOOK;
-      const most = (close.some((thing) => isOnIce(thing, at, s)) ? 2.2 : ACROSS[tuck]) * LOOK;
+      const most = (close.some((thing) => isOnIce(thing, at, s)) ? 2 : ACROSS[tuck]) * LOOK;
       at += Math.max(-most, Math.min(most, x - at));
       if (t > sled.air + sled.safe && close.some((thing) => isHit(thing, at, s, 0.15))) return t;
     }

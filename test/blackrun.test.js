@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HALF, LENGTH, createHill, isHit, wayDown } from '../docs/games/blackrun/hill.js';
-import { GATE_S, Game, LATE_S, RUNS, SILENT_S } from '../docs/games/blackrun/logic.js';
+import { EDGE, GATE_S, Game, LATE_S, RUNS, SILENT_S } from '../docs/games/blackrun/logic.js';
+import { look, project, rowAt } from '../docs/games/blackrun/view.js';
 import { mulberry32 } from '../docs/shared/rng.js';
 import { play } from './blackrun.bots.js';
 
@@ -60,7 +61,7 @@ test('nothing stands where a sled comes down after a ramp', () => {
   for (let seed = 0; seed < 60; seed++) {
     const { things } = createHill(seed, seed % RUNS);
     for (const ramp of things.filter((thing) => thing.kind === 'ramp')) {
-      for (let on = 9; on < 17; on += 0.5) assert.ok(!things.some((thing) => isHit(thing, ramp.x, ramp.s + on)), `hill ${seed}`);
+      for (let on = 8; on < 17; on += 0.5) assert.ok(!things.some((thing) => isHit(thing, ramp.x, ramp.s + on)), `hill ${seed}`);
     }
   }
 });
@@ -144,7 +145,7 @@ test('a ramp lifts a sled over what is behind it', () => {
   Object.assign(table.sled(1), { x: 8, want: 8 });
   table.clear({ kind: 'ramp', x: 0, s: s + 9 }, { kind: 'log', x: 0, s: s + 15, l: 4 });
   while (!table.sled(0).air) table.go(1 / 60);
-  table.go(1.2);
+  table.go(1.4);
   assert.ok(table.sled(0).s > s + 16);
   assert.deepEqual(table.heard.filter((e) => e.seat === 0).map((e) => e.type), ['jump', 'land']);
 });
@@ -231,6 +232,17 @@ test('if the message comes just after the crash that it avoids, there was no cra
   table.ride(0, 0.8, false, table.now - sent);
   assert.equal(table.sled(0).tumble, 0);
   assert.ok(table.sled(0).x > 0.9);
+});
+
+test('saying the same thing again changes nothing', () => {
+  const table = running();
+  Object.assign(table.sled(0), { x: 0, s: 60 });
+  Object.assign(table.sled(1), { x: 0.4, want: 0.4, s: 60 });
+  table.ride(0, 0);
+  table.go(0.3);
+  const { x, s } = table.sled(0);
+  table.ride(0, 0, false, 200);
+  assert.deepEqual([table.sled(0).x, table.sled(0).s], [x, s]);
 });
 
 test('only the newest message counts, and a very late one is not taken back further than that', () => {
@@ -349,6 +361,13 @@ test('with one person left everything waits, and starts again with a short count
   assert.ok(table.sled(0).s > s);
 });
 
+test('a phone hears where its plushie stands before the start', () => {
+  const table = begin(2);
+  assert.ok(Math.abs(table.game.privateState('p1').x * EDGE - table.sled(1).x) < 0.01);
+  table.go(GATE_S + 1);
+  assert.deepEqual(table.game.privateState('p1'), {});
+});
+
 test('it goes on where it was after the TV has been reloaded', () => {
   const table = begin(3).go(GATE_S + 6);
   const saved = JSON.parse(JSON.stringify(table.game.save()));
@@ -382,4 +401,24 @@ test('knowing when to tuck beats always and never', () => {
 
 test('everybody stays in the same picture', () => {
   assert.ok(play(['keen', 'shaky', 'timid'], 3).gap < 28);
+});
+
+test('there is always enough of the hill to be seen, and nobody is out of the picture', () => {
+  for (const gap of [0, 6, 14, 24]) {
+    const view = look(100, 100 - gap, 1920, 1080);
+    const below = rowAt(view, 1080).s - 100;
+    assert.ok(below / 11 >= 2.5, `${below}`);
+    const last = project(view, 0, 100 - gap);
+    assert.ok(last.y - 2.6 * last.size > 0, `the last has its head in the picture: ${last.y}, ${last.size}`);
+    assert.ok(project(view, 9, 100).x < 1920 && project(view, 0, 100).size > 34);
+  }
+});
+
+test('a line of the picture and a place on the snow agree', () => {
+  const view = look(50, 40, 1920, 1080);
+  for (const y of [0, 300, 700, 1080]) {
+    const { s, size } = rowAt(view, y);
+    const spot = project(view, 3, s);
+    assert.ok(Math.abs(spot.y - y) < 1e-6 && Math.abs(spot.size - size) < 1e-6);
+  }
 });

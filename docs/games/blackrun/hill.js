@@ -2,7 +2,7 @@ import { mulberry32, shuffle } from '../../shared/rng.js';
 
 // Lengths are in sled widths, more or less. x goes across the piste and s down it.
 export const HALF = 9;
-export const LENGTH = 530;
+export const LENGTH = 460;
 export const SLED = 0.5;
 export const RAMP = 1.7;
 const FIRST = 26;
@@ -11,8 +11,8 @@ const LAST = LENGTH - 20;
 export const ROUND = { pine: 0.55, rock: 0.85, snowman: 0.65 };
 const LOG = 0.4;
 const NARROWS = [6.8, 6.4, 6];
-const GLADES = [30, 27, 24];
-const ROWS = 12;
+const GLADES = [27, 24, 21];
+const ROWS = 11;
 const TRIES = 40;
 const RUN_STEP = 31;
 const KINDS = ['pine', 'rock', 'log', 'ice', 'ramp'];

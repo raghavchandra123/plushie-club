@@ -12,24 +12,26 @@ export const SILENT_S = 1.2;
 // A thumb's message takes a while to arrive. Up to so late, in seconds, it counts from when it was sent.
 export const LATE_S = 0.35;
 export const EDGE = HALF - 0.6;
-const HOME_S = 6.5;
+export const HOME_S = 6.5;
 const WAIT_S = 11;
 const COMPANY = 2;
 const STEP = 1 / 60;
 const LONGEST_TICK = 0.25;
 const SEEDS = 1e6;
 
-const PACE = { upright: 9.4, tucked: 12.8 };
+const PACE = { upright: 8, tucked: 11 };
 const GAIN = { up: 0.95, down: 2.2 };
 // How fast a sled can move sideways, and how quickly it gets there.
-const STEER = { upright: [8.5, 60], tucked: [1.5, 12], ice: [2.2, 7], air: [3, 9] };
-const ICE = 0.8;
-const AIR_PACE = 12.5;
+const STEER = { upright: [7.6, 55], tucked: [1.4, 11], ice: [2, 6], air: [2.8, 9] };
+const ICE = 0.7;
+// Even the slowest sled gets over the log.
+const AIR_PACE = 11.5;
+const LEAP = 10.5;
 const POWDER = 0.65;
-const DRAFT = { gain: 1.1, near: 1.3, far: 7, wide: 1.1 };
-const PULL = { from: 11, full: 21, gain: 1.8, far: 7 };
+const DRAFT = { gain: 0.9, near: 1.3, far: 7, wide: 1.1 };
+const PULL = { from: 9.5, full: 17, gain: 1.5, far: 6 };
 // Whoever tumbles far behind the first does not lie there, but rolls after the others.
-const ROLL = { from: 13, by: 1.5, most: 19 };
+const ROLL = { from: 11, by: 1.6, most: 17 };
 const BRUSH = 0.6;
 const BUMP = { wide: 1.15, long: 1.1, force: 5, again: 0.7 };
 const BRAKE = 1.6;
@@ -81,8 +83,9 @@ export class Game {
     const sled = this.state.sleds[seat];
     if (!sled || msg.do !== 'ride' || !Number.isFinite(msg.x) || !Number.isFinite(msg.n) || !(msg.n > sled.heard)) return;
     const said = { want: Math.max(-1, Math.min(1, msg.x)) * EDGE, tuck: msg.tuck === true, heard: msg.n, said: 0 };
+    const isSame = said.want === sled.want && said.tuck === sled.tuck;
     const late = Math.min(LATE_S, (this.clock - msg.n) / 1000);
-    if (late > STEP && this.state.phase === 'run' && !sled.away && sled.time === null) this.goBack(sled, seat, said, late);
+    if (!isSame && late > STEP && this.state.phase === 'run' && !sled.away && sled.time === null) this.goBack(sled, seat, said, late);
     else Object.assign(sled, said);
   }
 
@@ -202,7 +205,7 @@ export class Game {
     } else if (!sled.tumble) {
       const ramp = close.find((thing) => thing.kind === 'ramp' && Math.abs(thing.x - sled.x) < RAMP + 0.2 && sled.s >= thing.s && sled.s - sled.v * dt < thing.s);
       if (ramp) {
-        sled.air = AIR_S;
+        Object.assign(sled, { air: AIR_S, v: Math.max(sled.v, LEAP) });
         out.jump = true;
       } else if (!sled.safe) out.bumps = this.meet(sled, close);
     }
@@ -327,8 +330,10 @@ export class Game {
     };
   }
 
-  privateState() {
-    return {};
+  // Where the thumb is to begin.
+  privateState(playerId) {
+    if (this.state.phase !== 'gate') return {};
+    return { x: Math.round((this.state.sleds[this.players.indexOf(playerId)].want / EDGE) * 1000) / 1000 };
   }
 
   save() {
