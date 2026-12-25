@@ -299,6 +299,7 @@ test('wins add up over the evening', () => {
   table.game.state.points = [5, 3];
   table.game.finish();
   assert.deepEqual(table.game.keepsake, { wins: { peter: 2, henry: 2 } });
+  assert.equal(table.game.result.note, '5 points');
 });
 
 test('whoever is level at the end shares the win', () => {
@@ -306,6 +307,7 @@ test('whoever is level at the end shares the win', () => {
   table.game.state.points = [7, 7, 4];
   table.game.finish();
   assert.deepEqual(table.game.result.winners, ['p0', 'p1']);
+  assert.equal(table.game.result.note, '7 points each');
 });
 
 test('a run ends some time after the first is down, for whoever is still under way', () => {

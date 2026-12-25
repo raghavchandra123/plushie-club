@@ -332,7 +332,7 @@ export class Game {
     this.result = {
       winners: winners.map((seat) => this.players[seat]),
       title: winTitle(plushies),
-      note: [...points].sort((a, b) => b - a).slice(0, 4).join(' · '),
+      note: `${most} points${winners[1] === undefined ? '' : ' each'}`,
     };
     this.keepsake = { wins };
   }
