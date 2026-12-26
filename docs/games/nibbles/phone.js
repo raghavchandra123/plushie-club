@@ -1,11 +1,13 @@
 import { createTaps } from '../../shared/taps.js';
 import { h, replay } from '../../shared/ui.js';
+import { createDemo } from './demo.js';
+import { KINDS } from './kinds.js';
 import { createTray } from './tray.js';
 
 const SHORTEST = 3;
 const SAY_MS = 1300;
 const GIVE_UP_MS = 2500;
-const WHY = { gone: 'Too late', word: 'Not a word' };
+const WHY = { gone: 'Too late', word: 'Not a word', had: 'Already found' };
 
 export function mount(root, { me, players, send, buzz, now }) {
   const clock = h('b', { class: 'nb-clock display' });
@@ -13,7 +15,15 @@ export function mount(root, { me, players, send, buzz, now }) {
   const word = h('div', { class: 'nb-word display' });
   const cover = h('div', { class: 'nb-cover display' });
   const table = h('div', { class: 'nb-table' });
-  root.append(h('div', { class: 'nb-top' }, clock, score), word, table);
+  const found = h('div', { class: 'nb-found' });
+  const demos = [];
+  const choice = h('div', { class: 'nb-choose' }, Object.entries(KINDS).map(([kind, { name, says }]) => {
+    const demo = createDemo(kind, me.seat);
+    demos.push(demo);
+    return h('button', { class: 'card nb-kind', type: 'button', 'data-kind': kind, onclick: () => { buzz(15); send({ do: 'choose', kind }); } },
+      demo.node, h('span', {}, h('b', {}, name), says.map((line) => h('small', {}, line))));
+  }));
+  root.append(choice, h('div', { class: 'nb-top' }, clock, score), word, table, found);
   let state = null;
   let tray = null;
   let path = [];
@@ -23,7 +33,8 @@ export function mount(root, { me, players, send, buzz, now }) {
   const taps = createTaps();
 
   const letters = (cells) => cells.map((cell) => state.tiles[cell].letter).join('');
-  const isOpen = (cell) => !sent?.cells.includes(cell);
+  const isClassic = () => state.kind === 'classic';
+  const isOpen = (cell) => isClassic() || !sent?.cells.includes(cell);
   const touches = (a, b) => Math.max(Math.abs((a % state.size) - (b % state.size)), Math.abs(Math.floor(a / state.size) - Math.floor(b / state.size))) === 1;
 
   function say(text, kind = '') {
@@ -41,7 +52,7 @@ export function mount(root, { me, players, send, buzz, now }) {
   }
 
   function draw() {
-    tray.trace(sent?.cells ?? path);
+    tray.trace(path.length ? path : sent?.cells ?? []);
   }
 
   function extend(cell) {
@@ -107,7 +118,7 @@ export function mount(root, { me, players, send, buzz, now }) {
 
   let shown = '';
   function tell() {
-    if (!state) return;
+    if (!state || state.phase === 'choose') return;
     const { phase, ends, left } = state;
     const seconds = phase === 'over' ? 0 : Math.max(0, Math.ceil((ends === null ? left : ends - now()) / 1000));
     const print = `${phase} ${seconds} ${ends === null}`;
@@ -122,16 +133,29 @@ export function mount(root, { me, players, send, buzz, now }) {
   }
   const timer = setInterval(tell, 100);
 
-  function update(next) {
-    const isFirst = !state;
+  function endChoice() {
+    demos.splice(0).forEach((demo) => demo.close());
+    choice.remove();
+  }
+
+  function drawFound(words) {
+    const list = state.lists?.[me.seat] ?? words.map((one) => ({ word: one })).reverse();
+    found.replaceChildren(...list.map((one) => h('span', { class: one.shared && 'shared' }, one.word)));
+  }
+
+  function update(next, mine) {
     const isEaten = (cell) => next.tiles[cell].id !== state.tiles[cell].id;
     const lost = finger && path.some(isEaten) ? path : null;
     state = next;
+    root.dataset.phase = state.phase;
+    if (state.phase === 'choose') return;
+    const isFirst = !tray;
     if (isFirst) {
+      endChoice();
       tray = createTray(state.size);
       table.append(tray.node, cover);
+      root.dataset.kind = state.kind;
     }
-    root.dataset.phase = state.phase;
     root.style.setProperty('--n', state.size);
     tray.update(state.tiles);
     if (state.phase === 'over') drop();
@@ -143,9 +167,10 @@ export function mount(root, { me, players, send, buzz, now }) {
       taps.bad();
       buzz(60);
     }
-    const mine = String(state.scores[me.seat]);
-    if (score.textContent !== mine) {
-      score.textContent = mine;
+    if (isClassic()) drawFound(mine.words);
+    const mark = String(isClassic() && state.phase !== 'over' ? state.counts[me.seat] : state.scores[me.seat]);
+    if (score.textContent !== mark) {
+      score.textContent = mark;
       if (!isFirst) replay(score, 'nb-up');
     }
     score.classList.toggle('nb-first', state.scores[me.seat] > 0 && state.scores[me.seat] === Math.max(...state.scores));
@@ -156,23 +181,32 @@ export function mount(root, { me, players, send, buzz, now }) {
   function event(e) {
     if (e.type === 'start') buzz(80);
     if (e.type === 'ate') tray.ate(e.ids, players.find((p) => p.id === e.by).seat);
-    if (e.by !== me.id || !['ate', 'no'].includes(e.type)) return;
-    const { cells } = sent ?? { cells: e.ids.map((id) => id % state.tiles.length) };
-    clearTimeout(sent?.timer);
-    sent = null;
+    if (e.by !== me.id || !['ate', 'found', 'no'].includes(e.type)) return;
+    const cells = e.ids.map((id) => id % state.tiles.length);
+    if (String(sent?.cells) === String(cells)) {
+      clearTimeout(sent.timer);
+      sent = null;
+    }
     draw();
     if (e.type === 'no') {
       tray.refuse(cells);
       taps.bad();
-    } else taps.good(e.points);
-    buzz(e.type === 'ate' ? [20, 30, 40] : 60);
-    if (!finger) say(e.type === 'ate' ? `${e.word.toUpperCase()} +${e.points}` : WHY[e.why], e.type === 'ate' ? 'good' : 'bad');
+      buzz(60);
+      if (!finger) say(WHY[e.why], 'bad');
+      return;
+    }
+    const made = e.word ?? letters(cells);
+    const points = KINDS[state.kind].worth(made.length);
+    taps.good(points);
+    buzz([20, 30, 40]);
+    if (!finger) say(`${made.toUpperCase()} +${points}`, 'good');
   }
 
   return {
     update,
     event,
     close() {
+      endChoice();
       tray?.close();
       taps.close();
       clearInterval(timer);

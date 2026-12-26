@@ -1,5 +1,5 @@
 // Plays Nibbles on one TV page and several phones, by swiping.
-// Usage: node tools/guard.mjs node test/e2e/nibbles.mjs <game|race|sizes> [how many]
+// Usage: node tools/guard.mjs node test/e2e/nibbles.mjs <game|race|classic|sizes> [how many] [fresh|classic]
 import { COMMON, Lexicon } from '../../docs/games/patchwork/lexicon.js';
 import { makeQuilt, search } from '../../docs/games/patchwork/board.js';
 import { WORDS } from '../../docs/games/patchwork/words.js';
@@ -7,6 +7,7 @@ import { check, sleep, start, until } from './kit.mjs';
 
 const part = process.argv[2] ?? 'game';
 const count = Number(process.argv[3] ?? 2);
+const kind = part === 'classic' ? 'classic' : process.argv[4] ?? 'fresh';
 const ALL = ['henry', 'peter', 'kenny', 'dino', 'pugly', 'brock', 'jasper', 'jeffrey'];
 const lexicon = new Lexicon(WORDS);
 const { tv, party, open, watchFor, inClub, done } = await start();
@@ -42,8 +43,13 @@ async function swipe(page, path, { letGo = true, steps = 3 } = {}) {
   }
   if (letGo) await page.touchscreen.touchEnd();
 }
+async function choose() {
+  await phones.at(-1).waitForSelector(`.nb-kind[data-kind=${kind}]`, { timeout: 15_000 });
+  await phones.at(-1).tap(`.nb-kind[data-kind=${kind}]`);
+}
 async function begin() {
   await open(phones, 'nibbles');
+  await choose();
   await phaseIs('play');
   await phones[0].waitForSelector('.nb-cover', { hidden: true });
 }
@@ -53,6 +59,9 @@ const hurry = (ms) => inClub(({ club }, left) => { club.game.ends = Date.now() +
 if (part === 'game') {
   const hasWaited = await watchFor([tv, ...phones], 'Waiting for company');
   await open(phones, 'nibbles');
+  await sleep(2000);
+  await shots('choose');
+  await choose();
   await sleep(900);
   check('nobody can read the letters before it starts', (await Promise.all(phones.map((page) => page.$eval('.nb-cover', (n) => !n.hidden)))).every(Boolean));
   await shots('ready');
@@ -86,7 +95,7 @@ if (part === 'game') {
   await sleep(900);
   await shots('over');
   await phones[0].tap('.ending-buttons .chip');
-  check('they can play again', await phaseIs('play', 12_000) && (await state()).scores.every((n) => n === 0));
+  check('they can play again, and choose again', await phaseIs('choose', 12_000) && (await state()).scores.every((n) => n === 0));
 }
 
 if (part === 'race') {
@@ -134,8 +143,69 @@ if (part === 'race') {
   await ann.shot('nibbles-alone-phone.png');
 }
 
-if (part === 'sizes') {
+// The letters stay, words are secret, and what two have found is crossed out in the end.
+const EACH = Number(process.env.EACH ?? 6);
+if (part === 'classic') {
   await begin();
+  const before = await state();
+  check('the board is one of the classic game', before.size === (count > 3 ? 5 : 4) && before.tiles.length === before.size ** 2);
+  const quilt = makeQuilt(before.size, before.tiles.map((t) => t.letter));
+  const all = new Map();
+  search(quilt, lexicon, COMMON, [], (path) => { all.set(path.map((cell) => quilt.letters[cell]).join('').toLowerCase(), [...path]); });
+  const words = [...all].sort(([a], [b]) => b.length - a.length);
+  const [shared, ...own] = words;
+  const [ann, bob] = phones;
+  await swipe(ann, shared[1]);
+  check('a word shows with its points on the phone of its finder', await until(async () => (await text(ann, '.nb-word')).startsWith(`${shared[0].toUpperCase()} +`), 2000), await text(ann, '.nb-word'));
+  check('and stays among the words found', await until(async () => await text(ann, '.nb-found') === shared[0], 2000));
+  await sleep(300);
+  check('nobody else can read it', !(await Promise.all([tv, ...phones.slice(1)].map((page) => page.$eval('body', (n) => n.innerText)))).some((t) => t.toLowerCase().includes(shared[0])));
+  check('but the TV counts it', await until(async () => await text(tv, '.nb-row.seat0 .nb-score') === '1') && await text(tv, '.nb-row.seat0 .nb-unit') === 'word');
+  await swipe(ann, shared[1]);
+  check('the same word counts only once', await until(async () => await text(ann, '.nb-word') === 'Already found', 2000) && (await state()).counts[0] === 1);
+  await swipe(bob, shared[1]);
+  check('the others can find it too', await until(async () => (await state()).counts[1] === 1));
+  // Everybody swipes at once, without waiting for an answer in between.
+  await Promise.all(phones.map(async (page, i) => { for (const [, path] of own.filter((_, k) => k % count === i).slice(0, EACH)) await swipe(page, path); }));
+  const wanted = phones.map((_, i) => own.filter((_word, k) => k % count === i).slice(0, EACH).length + (i < 2 ? 1 : 0));
+  check('fast words all arrive', await until(async () => (await state()).counts.join() === wanted.join(), 5000), `${(await state()).counts} of ${wanted}`);
+  check('and the letters have stayed', JSON.stringify((await state()).tiles) === JSON.stringify(before.tiles));
+  await shots('classic');
+  await ann.reload();
+  await ann.waitForSelector('.nb-found span', { timeout: 20_000 });
+  check('a phone that comes back still has its words', (await ann.$$('.nb-found span')).length === wanted[0]);
+  await hurry(1500);
+  await phaseIs('over', 8000);
+  await sleep(500);
+  await tv.shot(`nibbles-${count}-classic-reveal-tv.png`);
+  await sleep(1500);
+  await shots('classic-struck');
+  const { scores, lists } = await state();
+  check('the shared word is crossed out for both', lists.slice(0, 2).every((list) => list.some((one) => one.word === shared[0] && one.shared)) && (count > 4 || (await tv.$$('.nb-list .shared')).length === 2));
+  const { title, note } = await inClub(({ club }) => club.game.result);
+  check('the TV and every phone say who won', await until(async () => (await Promise.all([tv, ...phones].map((page) => text(page, '.ending')))).every((t) => t.includes(title) && t.includes(note)), 12_000), `${title}, ${note}, ${scores}`);
+  await sleep(700);
+  const isClear = await tv.evaluate(() => {
+    const box = (n) => document.querySelector(n).getBoundingClientRect();
+    const [plaque, sheet] = [box('.plaque'), box('.nb-sheet')];
+    return plaque.bottom <= sheet.top && [...document.querySelectorAll('.nb-list')].every((n) => n.scrollHeight <= n.clientHeight + 1 && n.getBoundingClientRect().bottom <= sheet.bottom);
+  });
+  check('and all of it is readable', isClear);
+  await shots('classic-over');
+}
+
+if (part === 'sizes') {
+  await open(phones, 'nibbles');
+  await phones[0].waitForSelector('.nb-kind');
+  for (const [width, height] of [[360, 560], [430, 800], [390, 664]]) {
+    await phones[0].setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await sleep(350);
+    check(`both kinds fit a phone of ${width} by ${height}`, await phones[0].$$eval('.nb-kind, .nb-kind > *', (all) => all.every((n) => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && n.scrollWidth <= n.clientWidth + 1; })));
+    await phones[0].shot(`nibbles-choose-${width}-phone.png`);
+  }
+  await choose();
+  await phaseIs('play');
+  await phones[0].waitForSelector('.nb-cover', { hidden: true });
   const words = wordsOn(await state());
   await swipe(phones[0], words[0][1], { letGo: false });
   for (const [width, height] of [[1024, 768], [1280, 720], [1920, 1080]]) {
@@ -148,8 +218,8 @@ if (part === 'sizes') {
     await phones[0].setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await sleep(350);
     const { bite, inside } = await phones[0].evaluate(() => {
-      const all = [...document.querySelectorAll('.nb-place, .nb-top > *, .nb-table')].map((n) => n.getBoundingClientRect());
-      return { bite: document.querySelector('.nb-place').getBoundingClientRect().width, inside: all.every((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight) };
+      const all = [...document.querySelectorAll('.nb-table .nb-place, .nb-top > *, .nb-table, .nb-found')].map((n) => n.getBoundingClientRect());
+      return { bite: document.querySelector('.nb-table .nb-place').getBoundingClientRect().width, inside: all.every((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight) };
     });
     check(`everything fits a phone of ${width} by ${height}, and the biscuits are big enough to hit`, inside && bite >= 48, `${bite.toFixed(0)}px`);
     await phones[0].shot(`nibbles-${count}-${width}-phone.png`);

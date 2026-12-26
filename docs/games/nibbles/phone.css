@@ -15,3 +15,21 @@
 .nb-cover.words { padding: 1rem; font-size: 2.2rem; text-align: center; }
 @keyframes nb-beat { 50% { transform: scale(1.12); } }
 @keyframes nb-up { from { transform: scale(1.35); } }
+
+/* The two kinds of game. */
+.nb-choose { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.2rem; padding: 0 1.1rem 2rem; z-index: 6; }
+.nb-kind { width: 100%; display: flex; align-items: center; gap: 1.4rem; padding: 1.4rem 1.3rem; text-align: left; }
+.nb-kind:active { transform: scale(.98); }
+.nb-kind .nb-demo { flex: none; padding: .35rem; border-radius: .7rem; background: linear-gradient(160deg, #d8dde0, #8f999e 45%, #c9d0d3 70%, #7f898e); --bite: 2.9rem; }
+.nb-kind > span { display: grid; gap: .35rem; }
+.nb-kind b { margin-bottom: .2rem; font-family: Yeseva, serif; font-weight: 400; font-size: 2.3rem; line-height: 1; }
+.nb-kind small { font-size: 1.1rem; line-height: 1.15; color: var(--leather); }
+.phone [data-phase=choose] .nb-top, .phone [data-phase=choose] .nb-table { visibility: hidden; }
+
+/* Classic: the words you have, the newest first, and which of them did not count. */
+.nb-found { display: none; }
+.phone .game-nibbles[data-kind=classic] { --bite: min((100cqw - 1.8rem) / var(--n), (100cqh - 14.6rem) / var(--n)); }
+[data-kind=classic] .nb-table { margin-bottom: .8rem; }
+[data-kind=classic] .nb-found { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: .35rem; width: 100%; height: 4.4rem; padding: 0 .9rem; margin-bottom: .8rem; overflow: hidden; }
+.nb-found span { height: 2rem; padding: 0 .6rem; border-radius: 1rem; font-size: 1.15rem; line-height: 2rem; font-weight: 650; font-stretch: 80%; text-transform: uppercase; color: var(--ivory); background: #0005; }
+.nb-found .shared { opacity: .55; text-decoration: line-through; text-decoration-thickness: .13em; }

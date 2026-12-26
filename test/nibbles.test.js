@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Game, READY_MS, SECONDS, lexicon, pointsFor } from '../docs/games/nibbles/logic.js';
+import { KINDS } from '../docs/games/nibbles/kinds.js';
+import { Game, READY_MS, lexicon } from '../docs/games/nibbles/logic.js';
 import { EVERYDAY } from '../docs/games/patchwork/lexicon.js';
 import { makeQuilt, search } from '../docs/games/patchwork/board.js';
 import { mulberry32 } from '../docs/shared/rng.js';
 
 const IDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const TOYS = ['henry', 'peter', 'kenny', 'dino', 'pugly', 'brock', 'jasper', 'jeffrey'];
-function begin(count = 2, { keepsake = null, seed = 1 } = {}) {
+const { seconds: SECONDS, worth } = KINDS.fresh;
+function begin(count = 2, { keepsake = null, seed = 1, kind = 'fresh' } = {}) {
   const game = new Game({ players: IDS.slice(0, count), plushies: TOYS.slice(0, count), rng: mulberry32(seed), keepsake });
   const here = [...game.state.players];
   const at = { now: 1000 };
   const go = (ms, who = here) => { for (let left = ms; left > 0; left -= 100) game.tick(at.now += Math.min(100, left), who); };
+  if (kind) game.act('a', { do: 'choose', kind });
   game.tick(at.now, here);
   return { game, go, at, here };
 }
@@ -27,7 +30,7 @@ const idsOf = (game, ...cells) => cells.map((cell) => game.state.tiles[cell].id)
 const events = (game) => game.events.splice(0);
 
 test('a longer word is worth far more', () => {
-  assert.deepEqual([3, 4, 5, 6, 7, 8].map(pointsFor), [1, 3, 6, 10, 15, 21]);
+  assert.deepEqual([3, 4, 5, 6, 7, 8].map(worth), [1, 3, 6, 10, 15, 21]);
 });
 
 test('two or three share a tray of 5 by 5, and larger companies one of 6 by 6', () => {
@@ -196,5 +199,126 @@ test('there are always plenty of everyday words on the tray', () => {
       game.act('a', { do: 'eat', ids: path.map((cell) => tiles[cell].id) });
     }
     assert.ok(least >= 15, `${count} players: ${least}`);
+  }
+});
+
+// ---- the two kinds of game ----
+
+test('it waits until somebody chooses a kind, and the first choice counts', () => {
+  const { game, go } = begin(3, { kind: null });
+  go(60_000);
+  assert.equal(game.state.phase, 'choose');
+  assert.deepEqual(game.publicState().tiles, []);
+  for (const kind of ['boggle', 'toString', null, 7]) game.act('b', { do: 'choose', kind });
+  game.act('stranger', { do: 'choose', kind: 'classic' });
+  assert.equal(game.state.phase, 'choose');
+  game.act('b', { do: 'choose', kind: 'classic' });
+  game.act('a', { do: 'choose', kind: 'fresh' });
+  assert.equal(game.publicState().kind, 'classic');
+  assert.equal(game.publicState().phase, 'ready');
+  assert.notEqual(game.publicState().ends, null, 'and the clock runs at once');
+  go(READY_MS + 100);
+  assert.equal(game.state.phase, 'play');
+});
+
+const classic = (count = 2, more = {}) => playing(count, { kind: 'classic', ...more });
+const BOARD = ['CATS', 'XREX', 'XXDX', 'DOGX'];
+const spell = (game, by, ...cells) => game.act(by, { do: 'eat', ids: idsOf(game, ...cells) });
+const [CAT, CATS, RED, DOG] = [[0, 1, 2], [0, 1, 2, 3], [5, 6, 10], [12, 13, 14]];
+
+test('classic: two or three share a board of 4 by 4, and larger companies one of 5 by 5', () => {
+  assert.deepEqual(IDS.slice(1).map((_, i) => begin(i + 2, { kind: 'classic' }).game.state.size), [4, 4, 5, 5, 5, 5, 5]);
+});
+
+test('classic: the letters stay, so everybody can use them again and again', () => {
+  const { game } = classic();
+  lay(game, BOARD);
+  const before = JSON.stringify(game.publicState().tiles);
+  events(game);
+  spell(game, 'a', ...CAT);
+  spell(game, 'a', ...CATS);
+  spell(game, 'b', ...CAT);
+  assert.deepEqual(game.publicState().counts, [2, 1]);
+  assert.equal(JSON.stringify(game.publicState().tiles), before);
+  assert.deepEqual(events(game).map((e) => [e.type, e.by]), [['found', 'a'], ['found', 'a'], ['found', 'b']]);
+});
+
+test('classic: nobody finds the same word twice, on any path', () => {
+  const { game } = classic();
+  lay(game, ['CATX', 'XXCX', 'XXXX', 'XXXX']);
+  spell(game, 'a', ...CAT);
+  events(game);
+  spell(game, 'a', 6, 1, 2);
+  assert.deepEqual(events(game).map((e) => [e.type, e.why]), [['no', 'had']]);
+  assert.deepEqual(game.publicState().counts, [1, 0]);
+});
+
+test('classic: words are secret until the time is up', () => {
+  const { game, go } = classic(3);
+  lay(game, BOARD);
+  events(game);
+  spell(game, 'a', ...CATS);
+  assert.ok(!JSON.stringify([game.publicState(), events(game)]).toLowerCase().includes('cats'));
+  assert.deepEqual(game.publicState().scores, [0, 0, 0]);
+  assert.deepEqual(game.privateState('a'), { words: ['cats'] });
+  assert.deepEqual(game.privateState('b'), { words: [] });
+  go(KINDS.classic.seconds * 1000 + 100);
+  assert.deepEqual(game.publicState().lists[0], [{ word: 'cats', shared: false }]);
+});
+
+test('classic: a word that two have found counts for neither', () => {
+  const { game, go } = classic();
+  lay(game, BOARD);
+  spell(game, 'a', ...CAT);
+  spell(game, 'a', ...RED);
+  spell(game, 'a', ...CATS);
+  spell(game, 'b', ...CAT);
+  spell(game, 'b', ...DOG);
+  go(KINDS.classic.seconds * 1000 - 500);
+  assert.equal(game.over, false, 'three minutes are longer than two');
+  go(600);
+  assert.deepEqual(game.publicState().scores, [2, 1]);
+  assert.deepEqual(game.publicState().lists, [
+    [{ word: 'cats', shared: false }, { word: 'red', shared: false }, { word: 'cat', shared: true }],
+    [{ word: 'dog', shared: false }, { word: 'cat', shared: true }],
+  ]);
+  assert.deepEqual(game.result, { winners: ['a'], title: 'Mr. Henry wins', note: '2 points' });
+  assert.deepEqual(game.keepsake, { best: { word: 'cats', plushie: 'henry' } });
+});
+
+test('classic: the points are those of the game in the box', () => {
+  assert.deepEqual([3, 4, 5, 6, 7, 8, 12].map(KINDS.classic.worth), [1, 1, 2, 3, 5, 11, 11]);
+});
+
+test('classic: it can end with no points at all', () => {
+  const { game, go } = classic();
+  lay(game, BOARD);
+  spell(game, 'a', ...CAT);
+  spell(game, 'b', ...CAT);
+  go(KINDS.classic.seconds * 1000 + 100);
+  assert.deepEqual(game.result, { winners: [], title: 'Great minds', note: 'Every word cancelled out' });
+  const quiet = classic();
+  quiet.go(KINDS.classic.seconds * 1000 + 100);
+  assert.deepEqual(quiet.game.result, { winners: [], title: 'Lost for words', note: 'Nobody found one' });
+});
+
+test('classic: a saved game keeps its words', () => {
+  const { game, at, here } = classic();
+  lay(game, BOARD);
+  spell(game, 'a', ...CAT);
+  const again = Game.load(JSON.parse(JSON.stringify(game.save())), { rng: mulberry32(2) });
+  again.tick(at.now + 1000, here);
+  assert.deepEqual(again.privateState('a'), { words: ['cat'] });
+  assert.equal(again.publicState().kind, 'classic');
+});
+
+test('classic: every board has plenty of everyday words', () => {
+  for (const count of [2, 8]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { size, tiles } = begin(count, { seed, kind: 'classic' }).game.state;
+      const words = new Set();
+      search(makeQuilt(size, tiles.map((t) => t.letter)), lexicon, EVERYDAY, [], (_, node) => { words.add(node); });
+      assert.ok(words.size >= 25, `${count} players, board ${seed}: ${words.size}`);
+    }
   }
 });

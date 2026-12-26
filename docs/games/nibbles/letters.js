@@ -4,9 +4,9 @@ import { pick } from '../../shared/rng.js';
 
 const TRIES = 80;
 // At most so many of one letter, by the size of the tray.
-const SAME_LETTER = { 5: 4, 6: 6 };
+const SAME_LETTER = { 4: 3, 5: 4, 6: 6 };
 // So many everyday words of four letters or more on a tray are plenty, by its size.
-const PLENTY = { 5: 45, 6: 80 };
+const PLENTY = { 4: 30, 5: 45, 6: 80 };
 
 // Every letter as often as everyday words have it.
 export const larderOf = (lexicon) => stockOf(lexicon).flat(2);

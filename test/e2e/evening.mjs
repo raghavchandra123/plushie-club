@@ -125,6 +125,8 @@ check('and its best score is in the book', /\| Best 3,010 \|  \|  \| $/.test(awa
 
 // Nibbles: one word, and then the time is up.
 await open(phones, 'nibbles');
+await phones[1].waitForSelector('.nb-kind[data-kind=fresh]', { timeout: 15_000 });
+await phones[1].tap('.nb-kind[data-kind=fresh]');
 await until(() => inClub(({ club }) => club.game.state.phase === 'play'), 8000);
 const eaten = await inClub(async ({ club }) => {
   const { makeQuilt, search } = await import(new URL('games/patchwork/board.js', document.baseURI));

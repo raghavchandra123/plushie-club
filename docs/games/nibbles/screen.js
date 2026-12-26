@@ -1,13 +1,20 @@
 import { plushieHead } from '../../art/plushies.js';
 import { h, replay } from '../../shared/ui.js';
-import { READY_MS, SECONDS } from './logic.js';
+import { createDemo } from './demo.js';
+import { KINDS } from './kinds.js';
 import { createTray } from './tray.js';
 
 const URGENT = 10;
 const WARM = 30;
 const JOY_MS = 1100;
 const WORD_MS = 2200;
-const TOTAL = { ready: READY_MS, play: SECONDS * 1000 };
+// The sheet at the end: how many words fit under one head, and how high their lines may be, in rem.
+const LINES = 17;
+const layoutFor = (count, longest) => {
+  if (count > 4) return { room: 7, line: 1.42 };
+  const isDouble = count === 2 && longest > LINES;
+  return { isDouble, room: isDouble ? LINES * 2 : LINES, line: Math.min(count === 2 ? 2.1 : 1.8, Math.max(1.42, 25 / Math.min(longest, LINES))) };
+};
 
 const CROWN = '<svg viewBox="0 0 40 26" aria-hidden="true"><path d="M3 23L1 6l10 7L20 1l9 12 10-7-2 17z"/></svg>';
 const CLOCHE = `<svg viewBox="0 0 100 100" aria-hidden="true">
@@ -30,16 +37,21 @@ export function mount(root, { players, cast, play, tune }) {
   const cloche = h('div', { class: 'nb-cloche', html: CLOCHE });
   const board = h('div', { class: 'nb-silver' });
   cloche.append(count);
+  const demos = Object.keys(KINDS).map(createDemo);
+  const menu = h('div', { class: 'nb-menu' }, Object.values(KINDS).map(({ name, says, seconds }, i) => (
+    h('div', { class: 'nb-card card' }, demos[i].node, h('b', { class: 'display' }, name), says.map((line) => h('p', {}, line)), h('small', {}, `${seconds / 60} minutes`)))));
+  const sheet = h('div', { class: 'nb-sheet', hidden: true });
   const rows = players.map(({ seat, plushie }) => {
     const score = h('b', { class: 'nb-score display' }, '0');
+    const unit = h('small', { class: 'nb-unit' });
     const word = h('div', { class: 'nb-word', hidden: true });
     const node = h('div', { class: `nb-row seat${seat}` },
-      h('div', { class: 'nb-face' }, h('span', { html: plushieHead(plushie) }), h('i', { html: CROWN })), score, word);
-    return { node, score, word, said: 0 };
+      h('div', { class: 'nb-face' }, h('span', { html: plushieHead(plushie) }), h('i', { html: CROWN })), score, unit, word);
+    return { node, score, unit, word, said: 0 };
   });
   const sides = [0, 1].map((side) => h('div', { class: `nb-side nb-side${side}` }, rows.filter((_, seat) => seat % 2 === side).map((row) => row.node)));
   root.classList.add(players.length > 4 ? 'nb-crowd' : 'nb-few');
-  root.append(h('div', { class: 'nb-clock' }, time, h('div', { class: 'nb-sand' }, sand)), h('div', { class: 'nb-middle' }, board, cloche), ...sides);
+  root.append(h('div', { class: 'nb-clock' }, time, h('div', { class: 'nb-sand' }, sand)), h('div', { class: 'nb-middle' }, board, cloche), ...sides, menu, sheet);
 
   let state = null;
   let tray = null;
@@ -49,24 +61,26 @@ export function mount(root, { players, cast, play, tune }) {
   // The tune of the kitchen warms up as the time runs out, and the lounge has its own again when nobody races.
   function setTune(seconds) {
     const { phase, ends } = state;
+    const isQuiet = ends === null || phase === 'over';
     const heat = phase === 'ready' ? 0 : seconds <= URGENT ? 3 : seconds <= WARM ? 2 : 1;
-    const wanted = phase === 'over' || ends === null ? ['lounge'] : ['nibbles', heat];
+    const wanted = isQuiet ? ['lounge'] : ['nibbles', heat];
     if (heard === wanted.join()) return;
     heard = wanted.join();
     tune(...wanted);
   }
 
   function tellTime() {
-    const { phase, ends, left } = state;
-    if (phase === 'over') return setTune(0);
+    const { kind, phase, ends, left } = state;
+    if (phase === 'over' || phase === 'choose') return setTune(0);
+    const total = KINDS[kind].seconds;
     const ms = Math.max(0, ends === null ? left : ends - Date.now());
     const seconds = Math.ceil(ms / 1000);
     const isWaiting = ends === null;
     setTune(seconds);
     root.classList.toggle('waiting', isWaiting);
     root.classList.toggle('urgent', phase === 'play' && !isWaiting && seconds <= URGENT);
-    time.textContent = isWaiting ? 'Waiting for company' : clockFace(phase === 'ready' ? SECONDS : seconds);
-    sand.style.transform = `scaleX(${phase === 'ready' ? 1 : ms / TOTAL.play})`;
+    time.textContent = isWaiting ? 'Waiting for company' : clockFace(phase === 'ready' ? total : seconds);
+    sand.style.transform = `scaleX(${phase === 'ready' ? 1 : ms / (total * 1000)})`;
     count.textContent = Math.min(3, Math.max(1, seconds));
     const second = phase + seconds;
     if (second === lastSecond || isWaiting) return;
@@ -87,18 +101,51 @@ export function mount(root, { players, cast, play, tune }) {
     label.replaceChildren(h('b', {}, word), h('span', {}, `+${points}`));
   }
 
-  function drawScores({ scores, phase, best }) {
+  // Everybody's words, on a sheet of paper: first all of them, and then what two have found is crossed out.
+  function drawSheet(lists) {
+    const { room, line, isDouble } = layoutFor(players.length, Math.max(...lists.map((list) => list.length)));
+    sheet.hidden = false;
+    sheet.classList.toggle('double', Boolean(isDouble));
+    sheet.style.setProperty('--line', `${line}rem`);
+    sheet.style.setProperty('--heads', Math.min(4, players.length));
+    sheet.replaceChildren(...players.map(({ seat, plushie }) => {
+      const list = lists[seat];
+      return h('div', { class: `nb-list seat${seat}` },
+        h('h3', { class: 'display' }, h('span', { html: plushieHead(plushie) }), state.scores[seat]),
+        h('p', {}, list.slice(0, room).map(({ word, shared }) => h('span', { class: shared && 'shared' }, h('b', {}, word), !shared && h('i', {}, KINDS.classic.worth(word.length))))),
+        list.length > room && h('small', {}, `and ${list.length - room} more`));
+    }));
+  }
+
+  function drawScores({ kind, scores, counts, phase, best }) {
     const most = Math.max(...scores);
-    rows.forEach(({ node, score, word }, seat) => {
-      if (score.textContent !== String(scores[seat])) {
-        score.textContent = scores[seat];
+    const isCounting = kind === 'classic' && phase !== 'over';
+    rows.forEach(({ node, score, unit, word }, seat) => {
+      const mark = String(isCounting ? counts[seat] : scores[seat]);
+      if (score.textContent !== mark) {
+        score.textContent = mark;
         replay(score, 'nb-bump');
       }
+      unit.textContent = !isCounting ? '' : counts[seat] === 1 ? 'word' : 'words';
       node.classList.toggle('lead', most > 0 && scores[seat] === most);
-      if (phase !== 'over') return;
+      if (phase !== 'over' || !best) return;
       word.hidden = !best[seat];
       if (best[seat]) say(seat, best[seat]);
     });
+  }
+
+  function endChoice() {
+    demos.splice(0).forEach((demo) => demo.close());
+    menu.remove();
+  }
+
+  function cheer(by, row) {
+    const turn = ++row.said;
+    const after = (ms, what) => later(ms, () => { if (row.said === turn && state.phase !== 'over') what(); });
+    cast.mood(by, 'joy');
+    cast.hop(by);
+    after(JOY_MS, () => cast.mood(by, 'happy'));
+    after(WORD_MS, () => { row.word.hidden = true; });
   }
 
   const clock = setInterval(() => { if (state) tellTime(); }, 100);
@@ -106,12 +153,16 @@ export function mount(root, { players, cast, play, tune }) {
   return {
     update(next) {
       state = next;
+      root.dataset.phase = state.phase;
+      if (state.phase === 'choose') return tellTime();
       if (!tray) {
+        endChoice();
+        root.dataset.kind = state.kind;
         tray = createTray(state.size);
         board.style.setProperty('--places', state.size);
         board.append(tray.node);
       }
-      root.dataset.phase = state.phase;
+      if (state.lists && sheet.hidden) drawSheet(state.lists);
       tray.update(state.tiles);
       drawScores(state);
       tellTime();
@@ -123,18 +174,18 @@ export function mount(root, { players, cast, play, tune }) {
         const { seat } = players.find((p) => p.id === e.by);
         const row = rows[seat];
         tray.ate(e.ids, seat);
-        const turn = ++row.said;
+        cheer(e.by, row);
         say(seat, e);
         replay(row.word, 'nb-pop');
-        cast.mood(e.by, 'joy');
-        cast.hop(e.by);
         play('eat', e.points);
         play('land', e.ids.length);
-        later(JOY_MS, () => { if (row.said === turn && state.phase !== 'over') cast.mood(e.by, 'happy'); });
-        later(WORD_MS, () => { if (row.said === turn && state.phase !== 'over') row.word.hidden = true; });
+      } else if (e.type === 'found') {
+        cheer(e.by, rows[players.find((p) => p.id === e.by).seat]);
+        play('eat', 1);
       }
     },
     close() {
+      endChoice();
       tray?.close();
       clearInterval(clock);
       timers.forEach(clearTimeout);
