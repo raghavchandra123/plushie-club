@@ -6,8 +6,8 @@ import { createAudio } from '../docs/shared/audio.js';
 function deafContext() {
   const notes = [];
   const check = (...numbers) => numbers.forEach((n) => assert.ok(Number.isFinite(n), 'every sound has real numbers'));
-  const param = () => ({ value: 0, setValueAtTime: check, exponentialRampToValueAtTime: (value, at) => { check(value, at); assert.ok(value > 0); }, setTargetAtTime: check });
-  const node = () => ({ gain: param(), frequency: param(), connect: (to) => to, start: (at) => { check(at); notes.push(at); }, stop: check });
+  const param = () => ({ value: 0, setValueAtTime: check, exponentialRampToValueAtTime: (value, at) => { check(value, at); assert.ok(value > 0); }, linearRampToValueAtTime: check, setTargetAtTime: check });
+  const node = () => ({ gain: param(), frequency: param(), Q: param(), connect: (to) => to, start: (at) => { check(at); notes.push(at); }, stop: check });
   return {
     notes, currentTime: 0, sampleRate: 100, destination: {},
     createGain: node, createOscillator: node, createBufferSource: node, createBiquadFilter: node, createDynamicsCompressor: node,
@@ -44,10 +44,34 @@ test('the band in the lounge goes on where it was after a race', () => {
   assert.notEqual(heard({ 0: (a) => a.tune('lounge'), 9: (a) => a.tune('figures', 1), 20: (a) => a.tune('lounge') }), heard({ 0: (a) => a.tune('figures', 1), 20: (a) => a.tune('lounge') }));
 });
 
-test('the tune for the hill goes on without a hole as well, and may get faster on the way', () => {
-  const notes = listen(120, { 0: (a) => a.tune('blackrun', 0), 60: (a) => a.tune('blackrun', 1) });
-  assert.ok(notes.at(-1) > 119);
-  assert.ok(longestGap(notes) < 0.4, `${longestGap(notes)}`);
+const perSecond = (notes, from, to) => notes.filter((at) => at >= from && at < to).length / (to - from);
+
+for (const [name, heats] of [['lounge', [0, 1]], ['slope', [0, 1]], ['blackrun', [0, 1, 2]], ['afterhours', [0, 1]]]) {
+  test(`${name} never leaves a hole, whatever the heat`, () => {
+    for (const heat of heats) {
+      const notes = listen(120, { 0: (a) => a.tune(name, heat) });
+      assert.ok(notes.at(-1) > 119);
+      const gap = longestGap(notes.filter((at) => at < 119));
+      assert.ok(gap < 0.3, `${heat}: ${gap}`);
+    }
+  });
+}
+
+test('the band plays less under a game than between games', () => {
+  const [between, under] = [0, 1].map((heat) => perSecond(listen(60, { 0: (a) => a.tune('lounge', heat) }), 5, 55));
+  assert.ok(under < between * 0.8, `${under} and ${between}`);
+});
+
+test('the ride starts from the top the moment it is allowed to', () => {
+  const notes = listen(12, { 0: (a) => a.tune('slope', 0), 3: (a) => a.tune('slope', 1), 6: (a) => a.tune('blackrun', 0) });
+  assert.ok(perSecond(notes, 3.6, 6) > perSecond(notes, 0, 3), 'the drums roll before the start');
+  assert.ok(notes.filter((at) => at >= 6 && at < 6.1).length > 6, 'and everybody comes in at once');
+});
+
+test('the last run is faster, and so is hunting ghosts', () => {
+  const steps = (name, heat) => new Set(listen(40, { 0: (a) => a.tune(name, heat) }).map((at) => at.toFixed(2))).size;
+  assert.ok(steps('blackrun', 2) > steps('blackrun', 0));
+  assert.ok(steps('afterhours', 1) > steps('afterhours', 0));
 });
 
 test('every sound can be played, however long the word was', () => {

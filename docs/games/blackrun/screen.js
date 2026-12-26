@@ -26,6 +26,7 @@ export function mount(root, { players, play, tune, live }) {
   let art = null;
   let riders = null;
   let shown = {};
+  let heard = '';
   let view = null;
   let camera = null;
   let light = LIGHTS[0];
@@ -254,6 +255,15 @@ export function mount(root, { players, play, tune, live }) {
     });
   }
 
+  // The drums roll while the last seconds are counted, and on "go" the race has a tune of its own.
+  function setTune() {
+    const { phase, run, alone } = state;
+    const wanted = phase === 'run' && !alone ? ['blackrun', run] : ['slope', shown.count ? 1 : 0];
+    if (heard === wanted.join()) return;
+    heard = wanted.join();
+    tune(...wanted);
+  }
+
   function drawCount({ phase, timer, alone }) {
     const left = phase === 'gate' && !alone ? Math.ceil(timer) : 0;
     const text = left > 0 && left <= COUNT ? String(left) : '';
@@ -261,6 +271,7 @@ export function mount(root, { players, play, tune, live }) {
     shown.count = text;
     count.hidden = !text;
     count.textContent = text;
+    if (state) setTune();
     if (!text) return;
     replay(count, 'br-beat');
     play('beep', left);
@@ -309,8 +320,7 @@ export function mount(root, { players, play, tune, live }) {
       sign.hidden = !alone;
       if (alone) sign.textContent = `Waiting for ${gone.length > 1 ? 'the others' : nameOf(gone[0]?.plushie ?? players[0].plushie)}`;
       rows.forEach((row, seat) => row.classList.toggle('br-away', is[seat] === 'away'));
-      if (phase === 'run' || phase === 'gate') tune('blackrun', run === RUNS - 1 ? 1 : 0);
-      else tune('blackrun', 0);
+      setTune();
       root.classList.toggle('br-home', phase === 'home');
     },
     event: (e) => MOMENTS[e.type]?.(e),

@@ -19,8 +19,9 @@ const JUMP = [0.3, 3];
 const put = (node, x, y) => { node.style.transform = `translate(${(x - VIEW.x).toFixed(3)}em, ${(y - VIEW.y).toFixed(3)}em) translate(-50%, -50%)`; };
 const set = (node, name, value) => { if (node.dataset[name] !== String(value)) node.dataset[name] = value; };
 
-export function mount(root, { players, cast, play, live }) {
+export function mount(root, { players, cast, play, tune, live }) {
   let shown = {};
+  let heard = null;
   let state = null;
   let crumbs = new Map();
   let message = null;
@@ -235,6 +236,9 @@ export function mount(root, { players, cast, play, live }) {
       root.classList.toggle('ah-out', !burning);
       showSign();
       talk(state);
+      const heat = state.brave ? 1 : 0;
+      if (heat !== heard) tune('afterhours', heat);
+      heard = heat;
     },
     event: (e) => MOMENTS[e.type]?.(e),
     close: () => cancelAnimationFrame(frame),

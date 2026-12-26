@@ -175,6 +175,7 @@ async function finale(key, { winners, title, note }) {
   await wait(FINALE_MS);
   if (view !== key) return;
   stage.append(h('div', { class: 'ending' }, h('div', { class: 'plaque' }, h('h1', { class: 'brass-text' }, title), note && h('p', {}, note))));
+  tune('lounge');
   play(winners.length ? 'win' : 'lose');
   for (const id of state.lineup) {
     const won = winners.includes(id);
@@ -212,7 +213,7 @@ function show(name, build) {
   if (view === name) return;
   view = name;
   ui.game?.close();
-  tune('lounge');
+  tune('lounge', name === 'lounge' ? 0 : 1);
   ui = {};
   stage.className = `at-${name.split('-')[0]}`;
   stage.replaceChildren();

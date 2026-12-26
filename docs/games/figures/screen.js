@@ -196,7 +196,7 @@ export function mount(root, { players, cast, play, tune }) {
     clock.show(isCounting ? ms : phase === 'pick' || phase === 'deal' ? COUNT_MS : 0);
     root.classList.toggle('waiting', isWaiting);
     if (isCounting && !isWaiting) setTune('figures', ms <= URGENT_MS ? 2 : 1);
-    else setTune('lounge');
+    else setTune('lounge', 1);
     cue.textContent = isWaiting ? 'Waiting for company' : '';
     const second = Math.ceil(ms / 1000);
     if (!isCounting || isWaiting || second === lastSecond) return;

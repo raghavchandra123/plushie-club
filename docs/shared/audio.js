@@ -1,24 +1,8 @@
+import { createBand } from './band.js';
+
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const FLOURISH = [74, 77, 79, 81, 84, 86, 89, 91];
 const SCALE = [58, 60, 62, 65, 67, 70, 72, 74, 77, 79, 82, 84, 86, 89, 91];
-
-// A slow tune in B flat for vibraphone, bass and brushes: the walking bass, then the chord above it, bar by bar.
-const BARS = [
-  { bass: [36, 40, 43, 39], chord: [58, 63, 65, 70] },
-  { bass: [41, 45, 48, 47], chord: [57, 63, 65, 68] },
-  { bass: [46, 50, 53, 49], chord: [57, 62, 65, 72] },
-  { bass: [43, 47, 50, 44], chord: [59, 63, 65, 68] },
-  { bass: [36, 39, 43, 42], chord: [58, 63, 65, 74] },
-  { bass: [41, 43, 45, 47], chord: [57, 63, 67, 70] },
-  { bass: [46, 45, 43, 41], chord: [57, 62, 65, 69] },
-  { bass: [38, 42, 43, 37], chord: [59, 63, 65, 71] },
-];
-const PHRASES = [
-  [74, 0, 0, 72, 70, 0, 67, 0], [0, 0, 69, 0, 72, 75, 0, 0], [74, 0, 0, 0, 0, 0, 70, 72], [0, 0, 68, 0, 67, 0, 0, 0],
-  [0, 70, 72, 0, 75, 0, 74, 0], [72, 0, 0, 69, 0, 67, 0, 0], [70, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 65, 67, 68],
-];
-const BEAT = 0.62;
-const SWING = 0.64;
 
 // The tune for a race in the kitchen, in D minor: [the walking bass, the chord that is chopped on the guitar].
 const CHORDS = {
@@ -57,27 +41,14 @@ const LEAP = 0.6;
 const CLOCKWORK = [[45, [69, 72, 76, 81]], [41, [69, 72, 77, 81]], [38, [69, 74, 77, 81]], [40, [68, 74, 76, 80]]];
 const CLIMB = [0, 2, 1, 3, 2, 1, 2, 0];
 const HALF_BEAT = 0.25;
-// The tune for the hill, in G: [the walking bass, the chord on the off-beats].
-const PEAKS = {
-  G: [[43, 47, 50, 47], [59, 62, 67]], Em: [[40, 43, 47, 43], [59, 64, 67]], Am: [[45, 48, 52, 48], [60, 64, 69]], D7: [[38, 42, 45, 48], [60, 66, 69]],
-  E7: [[40, 44, 47, 50], [59, 62, 68]], C: [[36, 40, 43, 40], [60, 64, 67]], Cis: [[37, 40, 43, 46], [61, 64, 70]], A7: [[45, 49, 52, 43], [61, 64, 67]],
-};
-const RISES = {
-  glide: ['G Em Am D7 G E7 Am D7', [[79, 0, 83, 0, 86, 0, 83, 79], [76, 0, 79, 0, 83, 0, 0, 0], [84, 0, 81, 0, 76, 0, 81, 84], [83, 0, 81, 0, 78, 0, 74, 0], [79, 0, 83, 0, 86, 0, 88, 86], [0, 0, 83, 0, 80, 0, 76, 0], [81, 84, 0, 81, 0, 76, 0, 81], [78, 0, 81, 0, 84, 83, 81, 78]]],
-  carve: ['C Cis G E7 A7 D7 G D7', [[88, 0, 0, 84, 0, 0, 79, 0], [88, 0, 0, 85, 0, 0, 82, 0], [86, 0, 83, 0, 79, 0, 83, 86], [88, 0, 86, 0, 83, 0, 80, 0], [85, 0, 81, 0, 79, 0, 76, 0], [84, 0, 81, 0, 78, 0, 81, 0], [79, 0, 83, 86, 91, 0, 86, 0], [90, 0, 86, 0, 84, 0, 81, 78]]],
-  schuss: ['Em Em Am Am D7 D7 G D7', [[83, 0, 83, 82, 83, 0, 79, 0], [76, 0, 0, 0, 79, 81, 83, 0], [84, 0, 84, 83, 84, 0, 81, 0], [76, 0, 0, 0, 81, 83, 84, 0], [86, 0, 84, 0, 81, 0, 78, 0], [74, 0, 78, 0, 81, 0, 84, 0], [83, 0, 0, 79, 0, 0, 74, 0], [78, 79, 81, 83, 84, 0, 0, 0]]],
-};
-const HILL = ['glide', 'carve', 'schuss', 'carve'].flatMap((name) => {
-  const [chords, verse] = RISES[name];
-  return chords.split(' ').map((chord, bar) => ({ notes: verse[bar], chord: PEAKS[chord], isSung: name === 'schuss' }));
-});
-const HILL_PACE = [60 / 152, 60 / 172];
-
+// How loud each tune is, cold and hot, so that all are alike and the sounds of a game are heard above them.
+const LEVELS = { lounge: [0.21, 0.15], slope: [0.2], blackrun: [0.2], afterhours: [0.16], nibbles: [0.56], figures: [0.6] };
 export function createAudio(ctx = new AudioContext()) {
   const master = ctx.createGain();
   master.gain.value = 0.7;
   master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
   let music = null;
+  let pump = null;
 
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const samples = noise.getChannelData(0);
@@ -144,22 +115,8 @@ export function createAudio(ctx = new AudioContext()) {
   let loungeAt = 0;
   let nextAt = 0;
 
-  // Both tunes have two steps to a beat, and the second one comes late, which is what makes them swing.
   // Each plays one step and returns how long it lasts.
-  function lounge(s, at) {
-    const i = s % 8;
-    const count = Math.floor(s / 8);
-    const bar = BARS[count % 8];
-    if (i % 2 === 0) {
-      bass(bar.bass[i / 2], at);
-      hiss({ at, long: i % 4 ? 0.12 : 0.3, gain: i % 4 ? 0.05 : 0.022, freq: 5200, out: music });
-    } else if (i % 4 === 3) hiss({ at, long: 0.08, gain: 0.02, freq: 7600, out: music });
-    if (i === 0 || i === 5) bar.chord.forEach((n, k) => vibes(n, at + k * 0.012, i ? 0.03 : 0.05, music, i ? 0.7 : 2.1));
-    const note = PHRASES[(count * 3 + Math.floor(count / 8)) % 8 === 2 ? (count + 4) % 8 : count % 8][i];
-    if (note && Math.floor(count / 8) % 3 !== 2) vibes(note, at, 0.12, music);
-    return BEAT * (s % 2 ? 1 - SWING : SWING);
-  }
-
+  // The kitchen has two steps to a beat, and the second one comes late, which is what makes it swing.
   function kitchen(s, at) {
     const beat = pace(warmth);
     const up = lift(warmth);
@@ -208,34 +165,25 @@ export function createAudio(ctx = new AudioContext()) {
     if (isLate && i % 2 === 0) chop(chord.slice(0, 3).map((n) => n + lift - 12), at, 0.045);
     return HALF_BEAT;
   }
-  // Sleigh bells all the way, and the last run faster and a tone higher.
-  function hill(s, at) {
-    const beat = HILL_PACE[Math.min(warmth, 1)];
-    const up = warmth ? 2 : 0;
-    const now = s % 8;
-    const { notes, chord: [walk, strings], isSung } = HILL[Math.floor(s / 8) % HILL.length];
-    hiss({ at, long: 0.045, gain: now % 2 ? 0.05 : 0.1, freq: 8600, out: music });
-    if (now % 4 === 0) tone({ freq: 3150, at, long: 0.05, type: 'triangle', gain: 0.022, out: music });
-    if (now % 2 === 0) bass(walk[now / 2] + up, at);
-    else chop(strings.map((n) => n + up), at, now % 4 === 3 ? 0.075 : 0.045);
-    if (notes[now]) {
-      if (isSung) clarinet(notes[now] + up - 12, at, beat * 0.62, 0.2);
-      vibes(notes[now] + up, at, isSung ? 0.08 : 0.17, music, 0.55);
-    }
-    return beat / 2;
-  }
-  const TUNES = { lounge, nibbles: kitchen, figures: clockwork, blackrun: hill };
+  const TUNES = { ...createBand(ctx, { tone, hiss, bus: () => ({ music, pump }) }), nibbles: kitchen, figures: clockwork };
 
   // Another tune starts on a gain of its own, so that what was already lined up of the old one fades with the old gain.
   function tune(name, heat = 0) {
+    const levels = LEVELS[name];
+    const level = levels[Math.min(heat, levels.length - 1)];
     warmth = heat;
-    if (name === tuned) return;
+    if (name === tuned) {
+      music.gain.setTargetAtTime(level, ctx.currentTime, 0.4);
+      return;
+    }
     if (tuned === 'lounge') loungeAt = step;
     tuned = name;
     music?.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     music = ctx.createGain();
-    music.gain.value = 0.42;
+    music.gain.value = level;
     music.connect(master);
+    pump = ctx.createGain();
+    pump.connect(music);
     // The band in the lounge goes on where it was, and a race always starts from the top.
     step = name === 'lounge' ? loungeAt : 0;
     nextAt = 0;
@@ -265,7 +213,7 @@ export function createAudio(ctx = new AudioContext()) {
     trap: () => { [46, 47, 52, 58].forEach((n) => tone({ freq: midi(n), long: 1.9, type: 'triangle', gain: 0.24, attack: 0.02 })); tone({ freq: 70, to: 30, long: 1.2, gain: 0.7 }); },
     win: () => run([58, 62, 65, 69, 72, 74, 81], 0.1, 0.28),
     lose: () => run([70, 69, 68, 67, 63], 0.19, 0.24),
-    crumb: (left = 0) => tone({ freq: left % 2 ? 330 : 262, to: left % 2 ? 247 : 349, long: 0.055, type: 'triangle', gain: 0.13 }),
+    crumb: (left = 0) => tone({ freq: left % 2 ? 330 : 262, to: left % 2 ? 247 : 349, long: 0.055, type: 'triangle', gain: 0.17 }),
     cheers: () => { [79, 84, 91].forEach((n, i) => tone({ freq: midi(n), at: ctx.currentTime + i * 0.05, long: 0.7, type: 'triangle', gain: 0.16 })); hiss({ long: 0.25, gain: 0.08, freq: 7200 }); },
     gulp: () => { tone({ freq: 240, to: 880, long: 0.17, type: 'square', gain: 0.09 }); tone({ freq: 880, to: 160, at: ctx.currentTime + 0.17, long: 0.2, type: 'triangle', gain: 0.26 }); },
     // The points say how long the word was: one more note for each letter more.
@@ -307,7 +255,7 @@ export function createAudio(ctx = new AudioContext()) {
       while (nextAt < until) {
         // The race can begin before the run up to it is over.
         if (tuned === 'nibbles' && warmth && step % 2 === 0) step = Math.max(step, PICKUP.length);
-        nextAt += TUNES[tuned](step++, nextAt);
+        nextAt += TUNES[tuned](step++, nextAt, warmth);
       }
     },
   };
