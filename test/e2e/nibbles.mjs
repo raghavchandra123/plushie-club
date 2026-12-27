@@ -148,7 +148,7 @@ const EACH = Number(process.env.EACH ?? 6);
 if (part === 'classic') {
   await begin();
   const before = await state();
-  check('the board is one of the classic game', before.size === (count > 3 ? 5 : 4) && before.tiles.length === before.size ** 2);
+  check('the board is one of the classic game', before.size === 5 && before.tiles.length === before.size ** 2);
   const quilt = makeQuilt(before.size, before.tiles.map((t) => t.letter));
   const all = new Map();
   search(quilt, lexicon, COMMON, [], (path) => { all.set(path.map((cell) => quilt.letters[cell]).join('').toLowerCase(), [...path]); });

@@ -60,7 +60,7 @@ export class Game {
   choose(kind) {
     const { state } = this;
     if (state.phase !== 'choose' || typeof kind !== 'string' || !Object.hasOwn(KINDS, kind)) return;
-    const size = KINDS[kind].sizes[state.players.length > 3 ? 1 : 0];
+    const size = KINDS[kind].size(state.players.length);
     const cells = Array.from({ length: size * size }, (_, i) => i);
     const tiles = serve(size, cells.map(() => ''), cells, kitchen, this.rng).map((letter, id) => ({ id, letter }));
     Object.assign(state, { kind, size, tiles, phase: 'ready', left: READY_MS });

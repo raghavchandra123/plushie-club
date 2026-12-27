@@ -222,12 +222,12 @@ test('it waits until somebody chooses a kind, and the first choice counts', () =
 });
 
 const classic = (count = 2, more = {}) => playing(count, { kind: 'classic', ...more });
-const BOARD = ['CATS', 'XREX', 'XXDX', 'DOGX'];
+const BOARD = ['CATSX', 'XREXX', 'XXDXX', 'DOGXX', 'XXXXX'];
 const spell = (game, by, ...cells) => game.act(by, { do: 'eat', ids: idsOf(game, ...cells) });
-const [CAT, CATS, RED, DOG] = [[0, 1, 2], [0, 1, 2, 3], [5, 6, 10], [12, 13, 14]];
+const [CAT, CATS, RED, DOG] = [[0, 1, 2], [0, 1, 2, 3], [6, 7, 12], [15, 16, 17]];
 
-test('classic: two or three share a board of 4 by 4, and larger companies one of 5 by 5', () => {
-  assert.deepEqual(IDS.slice(1).map((_, i) => begin(i + 2, { kind: 'classic' }).game.state.size), [4, 4, 5, 5, 5, 5, 5]);
+test('classic: the board is 5 by 5, however many play', () => {
+  assert.deepEqual(IDS.slice(1).map((_, i) => begin(i + 2, { kind: 'classic' }).game.state.size), [5, 5, 5, 5, 5, 5, 5]);
 });
 
 test('classic: the letters stay, so everybody can use them again and again', () => {
@@ -245,10 +245,10 @@ test('classic: the letters stay, so everybody can use them again and again', () 
 
 test('classic: nobody finds the same word twice, on any path', () => {
   const { game } = classic();
-  lay(game, ['CATX', 'XXCX', 'XXXX', 'XXXX']);
+  lay(game, ['CATXX', 'XXCXX', 'XXXXX', 'XXXXX', 'XXXXX']);
   spell(game, 'a', ...CAT);
   events(game);
-  spell(game, 'a', 6, 1, 2);
+  spell(game, 'a', 7, 1, 2);
   assert.deepEqual(events(game).map((e) => [e.type, e.why]), [['no', 'had']]);
   assert.deepEqual(game.publicState().counts, [1, 0]);
 });
