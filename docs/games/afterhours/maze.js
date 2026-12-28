@@ -13,6 +13,7 @@ const SIZES = { 1: 1, 2: 4, 3: 6, 4: 3 };
 const MOST_SINGLES = 2;
 const LONGEST = 3;
 const JOINED = 0.55;
+const FIRST_LETTER = 'a'.charCodeAt(0);
 
 export const DEN = { x: 13, y: 8.5 };
 export const DOOR = { x: 13, y: 7 };
@@ -26,6 +27,10 @@ export const DIRS = { up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0] };
 export const BACK = { up: 'down', left: 'right', down: 'up', right: 'left' };
 
 export const wrap = (x) => (x + WIDE) % WIDE;
+// What lies on every tile when the plates are full.
+export const CRUMB = 1;
+export const DRINK = 2;
+export const platesOf = ({ rows }) => [...rows.join('')].map((c) => (c === '.' ? CRUMB : c === 'o' ? DRINK : 0));
 export const isOpen = ({ rows }, x, y) => y >= 0 && y < TALL && rows[y][wrap(x)] !== '#';
 
 export function distances(maze, { x, y }) {
@@ -87,9 +92,27 @@ export function createMaze(rng, players) {
   let half = null;
   while (!half) half = cutHalf(rng);
   const blocks = half.flatMap((block) => bothSides(block, rng));
+  return build(blocks, CURTAINS[Math.floor(rng() * CURTAINS.length)], players);
+}
+
+// A letter for the block that each cell belongs to, and one number for the curtains.
+export function packMaze({ blocks, curtains }) {
+  const cells = new Array(ACROSS * DOWN).fill('-');
+  blocks.forEach((block, i) => block.forEach(([c, r]) => { cells[r * ACROSS + c] = String.fromCharCode(FIRST_LETTER + i); }));
+  return `${cells.join('')}${CURTAINS.findIndex((rows) => String(rows) === String(curtains))}`;
+}
+
+export function unpackMaze(code, players) {
+  const blocks = [];
+  [...code.slice(0, -1)].forEach((letter, i) => {
+    if (letter !== '-') (blocks[letter.charCodeAt(0) - FIRST_LETTER] ??= []).push([i % ACROSS, Math.floor(i / ACROSS)]);
+  });
+  return build(blocks, CURTAINS[code.at(-1)], players);
+}
+
+function build(blocks, curtains, players) {
   const den = [[HALF - 1, DEN_ROW], [HALF, DEN_ROW]];
   const owner = new Map([...blocks, den].flatMap((block, i) => block.map((cell) => [String(cell), i])));
-  const curtains = CURTAINS[Math.floor(rng() * CURTAINS.length)];
 
   // Tiles on the lattice lines are corridor unless the cells on both sides belong together.
   const isWall = (x, y) => {

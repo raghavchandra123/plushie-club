@@ -146,3 +146,75 @@
 .ah-untouchable .ah-cue { color: #d9fbff; }
 .ah-down .ah-pad { filter: saturate(.35) brightness(.7); }
 .ah-pause { margin: .3rem 0 1rem; }
+
+/* ---- without a TV the phone shows the maze itself, sideways, and all else stands in the strips beside it ---- */
+.phone:has(.ah-hand) { background: radial-gradient(ellipse 70% 70% at 50% 45%, #2a2145, #120e20 90%); }
+#app:has(> .ah-hand) { container-type: size; --tile: min((100cqw - 6.8rem) / 25.8, (100cqh - .9rem) / 16.8); --side: calc((100cqw - 25.8 * var(--tile)) / 2); }
+#app header:has(+ .ah-hand) { position: absolute; top: 0; right: 0; width: var(--side); padding: .5rem 0; justify-content: center; z-index: 6; }
+header:has(+ .ah-hand) .tiny-head { display: none; }
+.phone .ah-hand { position: absolute; inset: 0; touch-action: none; }
+.ah-hand button { touch-action: none; }
+.ah-hand button svg { pointer-events: none; }
+.ah-hand .ah-maze { font-size: var(--tile); transition: box-shadow .2s; }
+.ah-hand .ah-maze, .ah-hand .ah-maze * { pointer-events: none; }
+.ah-hand .ah-toy, .ah-hand .ah-ghost { will-change: transform; }
+
+.ah-side { position: absolute; left: 0; top: 0; width: var(--side); padding-top: .5rem; display: grid; grid-template-columns: 100%; justify-items: center; gap: .5rem; }
+.ah-side-right { left: auto; right: 0; padding-top: 3.8rem; }
+.ah-me { position: relative; width: 2.5rem; height: 2.5rem; margin: .1rem 0; padding: .16rem; border-radius: 50%; background: var(--thread); }
+.ah-me > .ah-ring { position: absolute; inset: -.27rem; opacity: 0; }
+[data-mode='brave'] .ah-me > .ah-ring, [data-mode='safe'] .ah-me > .ah-ring { opacity: 1; }
+[data-mode='brave'] .ah-me .ah-ring-bed { stroke: #b2560c; }
+[data-mode='brave'] .ah-me .ah-ring-left { stroke: #ffc936; }
+.ah-side > b { font-size: .88rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.ah-side > small { font-size: .8rem; line-height: 1; color: #cfc3e6; }
+.ah-hand .ah-candles { width: 2.8rem; margin-top: .2rem; }
+.ah-hand .ah-clock { scale: .34; margin: -2.4rem; }
+
+/* My own plushie has an arrow and a white rim, and before everybody runs a ring closes in on it. */
+.ah-toy.mine { z-index: 2; }
+.ah-toy.mine > i { box-shadow: inset 0 0 0 .1em var(--thread), 0 0 0 .11em #fff; }
+.ah-toy q { position: absolute; quotes: none; }
+.ah-here { left: 50%; top: -.72em; width: .92em; margin-left: -.46em; animation: ah-nod .5s ease-in-out infinite alternate; }
+.ah-here path { fill: #fff; stroke: #1d1b20; paint-order: stroke; }
+.high > .ah-here { top: 1.52em; rotate: 180deg; }
+.ah-toy.mine::before { content: ''; position: absolute; left: 50%; top: 50%; width: 6em; height: 6em; margin: -3em; border-radius: 50%; border: .3em solid #fff; opacity: 0; }
+[data-phase='ready'] .ah-toy.mine::before { animation: ah-find 1.1s ease-in infinite; }
+[data-phase='ready'] .ah-toy.mine > .ah-here { scale: 1.5; top: -1em; }
+[data-phase='ready'] .ah-toy.mine.high > .ah-here { top: 1.75em; }
+.ah-toy[data-brave='true'] > .ah-here { top: -1.25em; }
+.ah-toy.high[data-brave='true'] > .ah-here { top: 2em; }
+
+.ah-call { display: none; left: 50%; bottom: 2.5em; padding: .22em .6em .28em; border-radius: .5em; translate: -50% 0; font-size: .68em; font-weight: 700; line-height: 1.1; white-space: nowrap; color: var(--ink); background: var(--ivory); box-shadow: 0 .1em .4em #000a; }
+[data-phase='play'] .ah-toy[data-is='down'] > .ah-call { display: block; }
+.mine > .ah-call { bottom: 3.3em; }
+.high > .ah-call { bottom: auto; top: 2.5em; }
+.mine.high > .ah-call { top: 3.3em; }
+.far-left > .ah-call { left: 0; translate: none; }
+.far-right > .ah-call { left: auto; right: 0; translate: none; }
+.ah-hand[data-mode='safe'] .ah-maze { box-shadow: 0 0 0 .2em #d9fbff, 0 0 1.4em #8fe6f5; }
+
+/* So many do not fit below each other. */
+.ah-eaten > .standings:has(> :nth-child(6)) { grid-template: repeat(4, auto) / 1fr 1fr; grid-auto-flow: column; }
+
+/* A finger shows how, until its owner has done it. */
+.ah-hint { inset: 0 0 auto; height: 52%; display: grid; place-items: center; z-index: 6; }
+.ah-hint > * { grid-area: 1 / 1; }
+.ah-hint::before { content: ''; grid-area: 1 / 1; width: 7.6em; height: 7.6em; border-radius: 50%; background: #120e20d9; box-shadow: 0 0 0 .1em #ffffff24; }
+.ah-hint > i { width: 1.7em; color: #fff; transform: rotate(var(--turn)) translateY(-2.85em); }
+.ah-hint > span { width: 2.1em; margin-top: 1em; animation: ah-swipe 3s ease-in-out infinite; }
+.ah-tip { left: 50%; top: 12.05em; position: absolute; padding: .25em .9em .3em; border-radius: .4em; translate: -50% 0; font-size: .92em; white-space: nowrap; background: #120e20e0; z-index: 5; }
+.ah-side .ah-flame { filter: none; }
+
+@keyframes ah-nod { to { transform: translateY(-.16em); } }
+@keyframes ah-find { from { transform: scale(1); opacity: 0; } 40% { opacity: 1; } 85% { transform: scale(.36); opacity: 1; } to { transform: scale(.36); opacity: 0; } }
+@keyframes ah-swipe {
+  0% { transform: translate(-1.3em, 0); opacity: 0; }
+  7% { transform: translate(-1.3em, 0); opacity: 1; }
+  30% { transform: translate(1.5em, 0); opacity: 1; }
+  41% { transform: translate(1.5em, 0); opacity: 0; }
+  50% { transform: translate(0, 1em); opacity: 0; }
+  57% { transform: translate(0, 1em); opacity: 1; }
+  80% { transform: translate(0, -1.5em); opacity: 1; }
+  91%, 100% { transform: translate(0, -1.5em); opacity: 0; }
+}
