@@ -1,16 +1,22 @@
 import { nameOf, plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
+import { standings } from '../../shared/standings.js';
 import { createTaps } from '../../shared/taps.js';
-import { h, replay } from '../../shared/ui.js';
+import { createTimers, h, replay } from '../../shared/ui.js';
+import { createCompany } from '../../shared/company.js';
 import { COUNT_MS, LARGE, TOLD_MS } from './logic.js';
+import { URGENT_MS, createTune, isUnderWay, playDeal, playTelling, soundOf, tellingOrder } from './moments.js';
+import { createPlate } from './plate.js';
 import { SIGNS, TILES, combine, follow } from './sums.js';
 import { awayFrom, face, kindOf, sumLine } from './tiles.js';
 
-const URGENT = 10;
 const RESEND_MS = 700;
 
-export function mount(root, { me, players, send, buzz, now }) {
+export function mount(root, { me, players, send, buzz, now, hasTV, play, tune }) {
   const taps = createTaps();
+  const timers = createTimers();
+  const setTune = createTune(tune);
+  const company = hasTV ? null : createCompany(players, me);
   let state = null;
   let mine = null;
   let round = null;
@@ -24,8 +30,12 @@ export function mount(root, { me, players, send, buzz, now }) {
   let sign = null;
   let told = null;
   let isTold = false;
+  // What the target says while the tiles are turned over, and who has told what they made.
+  let aim = '?';
+  let plates = [];
 
   const clock = h('b', { class: 'fg-clock display' });
+  const count = h('span', { class: 'fg-count' });
   const score = h('b', { class: 'fg-score display' }, '0');
   const target = h('div', { class: 'fg-target display' });
   const sand = h('i');
@@ -38,7 +48,7 @@ export function mount(root, { me, players, send, buzz, now }) {
   const done = h('button', { class: 'plate fg-done', type: 'button', onclick: toggleDone });
   const pad = h('div', { class: 'fg-pad' }, close, h('div', { class: 'fg-tiles' }, slots), h('div', { class: 'fg-signs' }, signs), sums, h('div', { class: 'fg-tools' }, undo, clear, done));
   const other = h('div', { class: 'fg-other' });
-  root.append(h('div', { class: 'fg-top' }, clock, score), h('div', { class: 'fg-phone' }, h('div', { class: 'fg-head' }, target, h('div', { class: 'fg-sand' }, sand)), pad, other));
+  root.append(h('div', { class: 'fg-top' }, clock, !hasTV && count, score), h('div', { class: 'fg-phone' }, h('div', { class: 'fg-head' }, target, h('div', { class: 'fg-sand' }, sand)), company?.node, pad, other));
 
   const secondsLeft = () => Math.max(0, state.ends === null ? state.left : state.ends - now()) / 1000;
   const isOpen = () => state.phase === 'count' && state.ends !== null && secondsLeft() > 0 && !isDone && best?.away !== 0;
@@ -172,16 +182,48 @@ export function mount(root, { me, players, send, buzz, now }) {
     return [h('div', { class: `fg-who seat${chooser}`, html: plushieHead(players[chooser].plushie, 'think') }), h('h2', { class: 'display' }, `${nameOf(players[chooser].plushie)} is choosing`)];
   }
 
-  // The TV tells first who came closest, and the phones say no more than their own number until then.
+  // Whoever has it, and who has had enough.
+  function drawCompany() {
+    company.update(state.scores);
+    players.forEach(({ plushie }, seat) => {
+      const face = company.faces[seat];
+      const how = state.phase !== 'count' ? 'happy' : state.found[seat] ? 'joy' : state.done[seat] ? 'shh' : 'think';
+      if (face.dataset.how === how) return;
+      face.dataset.how = how;
+      face.innerHTML = plushieHead(plushie, how) + (how === 'joy' ? `<i>${ICONS.tick}</i>` : '');
+    });
+  }
+
+  // What everybody made, the closest on top. Each one turns up when it is told, and the points come after the last.
+  function drawPlates({ answers }) {
+    const most = Math.max(...state.scores);
+    plates = players.map((player, seat) => {
+      const plate = createPlate(player);
+      const { gained } = answers[seat];
+      plate.tell(answers[seat]);
+      plate.score.textContent = state.scores[seat] - (isTold ? 0 : gained);
+      if (isTold && gained) plate.win(gained);
+      plate.node.classList.toggle('lead', isTold && most > 0 && state.scores[seat] === most);
+      plate.node.classList.toggle('mine', player.id === me.id);
+      plate.node.classList.toggle('untold', !isTold);
+      return plate;
+    });
+    return h('div', { class: `fg-plates${players.length > 4 ? ' pairs' : ''}` }, tellingOrder(answers).reverse().map((seat) => plates[seat].node));
+  }
+
+  // The TV tells first who came closest, and the phones say no more than their own number until then. Without one they tell it.
   function drawShow() {
     const { answers, example } = state.show;
     const own = answers[me.seat];
     const winner = own.gained ? me.seat : answers.findIndex(({ gained }) => gained);
     const closest = winner < 0 ? null : answers[winner];
     const waysTo = example ? { sums: example, whose: 'It could be done' } : closest && { sums: closest.sums, whose: winner === me.seat ? 'Your way' : `${nameOf(players[winner].plushie)}’s way` };
+    const card = isTold && waysTo && h('div', { class: 'card fg-way' }, h('h3', { class: 'display' }, waysTo.whose), waysTo.sums.map(sumLine));
     return [
-      h('div', { class: 'fg-own' }, own.value !== null && h('b', { class: 'display' }, own.value), h('span', {}, awayFrom(own)), isTold && h('em', { class: own.gained ? 'got' : '' }, `+${own.gained}`)),
-      isTold && waysTo && h('div', { class: 'card fg-way' }, h('h3', { class: 'display' }, waysTo.whose), waysTo.sums.map(sumLine)),
+      ...hasTV ? [
+        h('div', { class: 'fg-own' }, own.value !== null && h('b', { class: 'display' }, own.value), h('span', {}, awayFrom(own)), isTold && h('em', { class: own.gained ? 'got' : '' }, `+${own.gained}`)),
+        card,
+      ] : [h('div', { class: 'fg-told' }, drawPlates(state.show), card)],
       isTold && !state.isLast && state.phase === 'show' && h('button', { class: 'plate fg-next', type: 'button', onclick: (e) => { e.currentTarget.disabled = true; buzz(20); send({ do: 'next', round }); } }, 'Next round'),
     ];
   }
@@ -193,7 +235,9 @@ export function mount(root, { me, players, send, buzz, now }) {
     const isPlaying = phase === 'count' || phase === 'deal';
     pad.hidden = !isPlaying;
     other.hidden = isPlaying;
-    target.textContent = phase === 'pick' || phase === 'deal' ? '?' : state.target;
+    target.textContent = phase === 'pick' ? '?' : phase === 'deal' ? aim : state.target;
+    count.textContent = `Round ${round + 1} of ${state.rounds}`;
+    if (company) drawCompany();
     if (isPlaying) drawPad();
     const print = `${phase} ${round} ${state.chooser} ${isTold}`;
     if (print === shown) return;
@@ -207,7 +251,9 @@ export function mount(root, { me, players, send, buzz, now }) {
     const isWaiting = isCounting && state.ends === null;
     const seconds = isCounting ? secondsLeft() : 0;
     clock.textContent = isWaiting ? 'Waiting…' : isCounting ? Math.ceil(seconds) : '';
-    clock.classList.toggle('hurry', isCounting && !isWaiting && seconds <= URGENT);
+    clock.classList.toggle('hurry', isCounting && !isWaiting && seconds * 1000 <= URGENT_MS);
+    count.hidden = isWaiting;
+    setTune(state, seconds * 1000);
     sand.style.transform = `scaleX(${isCounting ? (seconds * 1000) / COUNT_MS : state.phase === 'deal' ? 1 : 0})`;
     pad.classList.toggle('shut', isCounting && !isOpen());
   }
@@ -220,8 +266,32 @@ export function mount(root, { me, players, send, buzz, now }) {
     held = null;
     sign = null;
     isTold = false;
+    aim = '?';
     clearTimeout(told);
     told = null;
+  }
+
+  // The target spins on every phone at the moment it does on a TV. The tiles are turned over by the pad itself.
+  function deal() {
+    const say = (what) => { aim = what; target.textContent = what; };
+    playDeal({
+      timers,
+      play,
+      turn() {},
+      spin: say,
+      land() {
+        say(state.target);
+        replay(target, 'fg-land');
+      },
+    });
+  }
+
+  function tell() {
+    const reveal = (seat) => {
+      plates[seat].node.classList.remove('untold');
+      replay(plates[seat].node, 'fg-in');
+    };
+    playTelling(state.show.answers, { timers, play, answer: reveal });
   }
 
   return {
@@ -232,13 +302,21 @@ export function mount(root, { me, players, send, buzz, now }) {
       mine = own;
       if (round !== next.round && own.round === next.round) begin();
       if (round !== next.round) return;
+      if (before !== state.phase && state.phase !== 'over') timers.clear();
+      if (!hasTV && state.phase === 'deal' && before !== 'deal') {
+        if (isFirst && isUnderWay(state, now())) aim = state.target;
+        else deal();
+      }
       if (state.phase === 'count' && own.n < n && Date.now() - sentAt > RESEND_MS) submit();
       if (state.show && !told) {
         if (isFirst) isTold = true;
+        else if (!hasTV) tell();
         told = setTimeout(() => {
           isTold = true;
-          const { gained } = state.show.answers[me.seat];
+          const { answers } = state.show;
+          const { gained } = answers[me.seat];
           if (gained) taps.good(gained);
+          else if (!isFirst) play(answers.some((one) => one.gained) ? 'cheers' : 'no');
           buzz(gained ? [30, 40, 60] : 30);
           score.textContent = state.scores[me.seat];
           if (gained) replay(score, 'fg-up');
@@ -250,9 +328,18 @@ export function mount(root, { me, players, send, buzz, now }) {
       draw();
       tellTime();
     },
-    event() {},
+    event(e) {
+      const sound = soundOf(e);
+      if (sound && e.by !== me.id) play(sound);
+    },
+    sheet() {
+      const { scores } = state;
+      const most = Math.max(...scores);
+      return standings(players.map((player, seat) => ({ player, about: nameOf(player.plushie), score: scores[seat], isFirst: most > 0 && scores[seat] === most })).sort((a, b) => b.score - a.score));
+    },
     close() {
       taps.close();
+      timers.clear();
       clearInterval(timer);
       clearTimeout(told);
     },

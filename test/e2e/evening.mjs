@@ -2,19 +2,22 @@ import { check, sleep, start, until } from './kit.mjs';
 
 // One evening with all the games in a row. The turns are played on the TV itself, by the real rules, to save time:
 // every game has a test of its own that taps its way through on the phones.
-const { tv, inClub, pair, open, done } = await start();
+// Usage: node tools/guard.mjs node test/e2e/evening.mjs [phones]     With "phones" there is no TV.
+const { tv, inClub, pair, open, done } = await start({ onPhones: process.argv[2] === 'phones' ? 'henry' : null });
 const phones = await pair();
-const boasts = () => tv.$$eval('.game-card small', (all) => all.map((n) => n.textContent).join(' | '));
+const club = tv ?? phones[0];
+const boasts = () => club.$$eval('.game-card small', (all) => all.map((n) => n.textContent).join(' | '));
 const over = () => until(() => inClub(({ club }) => club.game?.over), 20_000);
 const go = async (what) => {
   for (const page of phones) await page.waitForSelector('.ending-buttons', { timeout: 12_000 });
+  if (!tv) check('with how it went on both phones', (await Promise.all(phones.map((page) => page.$('.ending-sheet > *')))).every(Boolean));
   await phones[0].tap(what === 'again' ? '.ending-buttons .chip' : '.ending-buttons .chip.quiet');
 };
 const inMenu = async () => {
   for (const page of phones) await page.waitForSelector('.cards', { timeout: 8000 });
-  await tv.waitForSelector('.game-cards', { timeout: 8000 });
+  await tv?.waitForSelector('.game-cards', { timeout: 8000 });
 };
-const ending = () => tv.$eval('.ending', (n) => n.textContent);
+const ending = () => club.$eval('.ending', (n) => n.textContent);
 
 check('an evening starts with an empty book', await boasts() === ' |  |  |  |  |  | ');
 
@@ -77,7 +80,7 @@ check('Patchwork is lost with three broken needles', await over() && await until
 await go('home');
 await inMenu();
 check('its best score is in the book', /^Best \d+ \|  \|  \|  \|  \|  \| $/.test(await boasts()), await boasts());
-check('and what was sewn hangs on the wall', await tv.$$eval('.framed-quilt i', (all) => all.filter((n) => n.style.background).length) >= 4);
+if (tv) check('and what was sewn hangs on the wall', await tv.$$eval('.framed-quilt i', (all) => all.filter((n) => n.style.background).length) >= 4);
 
 // Six Figures: two matches, and only one of them ever makes a number.
 async function match(best) {
@@ -183,11 +186,15 @@ await phones[1].waitForSelector('.leave:not([hidden]) .chip:not(.quiet)');
 await phones[1].tap('.leave .chip:not(.quiet)');
 await inMenu();
 check('a game that is left changes nothing in the book', await boasts() === before, await boasts());
-await tv.reload();
+await club.reload();
+if (!tv) {
+  await club.waitForSelector('.invite > .plate:not([hidden])', { timeout: 15_000 });
+  await club.tap('.invite > .plate');
+}
 await inMenu();
-check('the book and the quilt survive a reload of the TV', await until(async () => await boasts() === before && Boolean(await tv.$('.framed-quilt')), 12_000), await boasts());
-check('and both phones are back', await until(() => inClub(({ club }) => club.players.every((p) => p.online)), 15_000));
+check('the book and the quilt survive a reload', await until(async () => await boasts() === before && (!tv || Boolean(await tv.$('.framed-quilt'))), 12_000), await boasts());
+check('and both players are back', await until(() => inClub(({ club }) => club.players.every((p) => p.online)), 15_000));
 await sleep(700);
-await tv.shot('evening-tv.png');
+await tv?.shot('evening-tv.png');
 await phones[0].shot('evening-phone.png');
 await done();

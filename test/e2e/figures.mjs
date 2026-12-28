@@ -1,11 +1,13 @@
-// Six Figures by touch. Usage: node tools/guard.mjs node test/e2e/figures.mjs <match|clock|reloads|sizes> [how many]
+// Six Figures by touch. The part called phones does without the TV.
+// Usage: node tools/guard.mjs node test/e2e/figures.mjs <match|clock|reloads|sizes|phones> [how many]
+import { DEAL_MS } from '../../docs/games/figures/logic.js';
 import { HIGHEST, TILES, combine, follow } from '../../docs/games/figures/sums.js';
 import { check, sleep, start, until } from './kit.mjs';
 
 const part = process.argv[2] ?? 'match';
 const count = Number(process.argv[3] ?? 2);
 const ALL = ['henry', 'peter', 'kenny', 'dino', 'pugly', 'brock', 'jasper', 'jeffrey'];
-const { tv, party, open, inClub, done } = await start();
+const { tv, party, open, inClub, done } = await start({ onPhones: part === 'phones' ? ALL[0] : null });
 const phones = await party(...ALL.slice(0, count));
 
 const save = () => inClub(({ club }) => club.game.save());
@@ -238,5 +240,86 @@ async function sizes() {
   await tv.shot(`figures-${count}-pick-tv.png`);
 }
 
-await { match, clock, reloads, sizes }[part]();
+// Without a TV every phone shows how the others are doing, and tells the round by itself.
+async function phonesOnly() {
+  const SIZES = [[360, 560], [430, 800], [390, 664]];
+  const [ann, bob] = phones;
+  const winner = count - 1;
+  const all = (look, ...rest) => Promise.all(phones.map((page) => look(page, ...rest)));
+  const row = (page) => page.$$eval('.co-one', (heads) => heads.map((n) => [Number(n.style.getPropertyValue('--at')), Number(n.querySelector('b').textContent)]).sort(([a], [b]) => a - b).map(([, number]) => number).join());
+  const inOrder = async () => [...(await see()).scores].sort((a, b) => b - a).join();
+  async function everySize(name, what) {
+    for (const [width, height] of SIZES) {
+      await ann.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      await sleep(400);
+      const wrong = await ann.evaluate((names) => {
+        const boxes = names.map((one) => [one, document.querySelector(one).getBoundingClientRect()]);
+        const heads = [...document.querySelectorAll('.co-one > *')].map((n) => ['a head', n.getBoundingClientRect()]).filter(([, r]) => r.width);
+        return [
+          ...[...boxes, ...heads].filter(([, r]) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight).map(([one]) => `${one} is outside`),
+          ...boxes.slice(1).filter(([, r], i) => r.top < boxes[i][1].bottom - 1).map(([one]) => `${one} is too high`),
+        ];
+      }, what);
+      check(`${name} fits ${width} by ${height}`, !wrong.length, wrong.join());
+      await ann.shot(`figures-phones-${count}-${name}-${width}.png`);
+    }
+  }
+
+  await open(phones, 'figures');
+  const { rounds } = await see();
+  check('every phone has everybody in a row, and says which round it is', (await all(row)).every((t) => t === Array(count).fill(0).join()) && (await all(text, '.fg-count')).every((t) => t === `Round 1 of ${rounds}`));
+  await everySize('pick', ['.fg-head', '.co-row', '.fg-other h2', '.fg-choices']);
+  await choose(1);
+  const seen = new Set();
+  await until(async () => {
+    seen.add(await text(bob, '.fg-target'));
+    return (await see()).phase === 'count';
+  }, DEAL_MS + 2000);
+  const { target, way, tiles } = await save();
+  check('the number spins before it is there', seen.has('?') && seen.size > 4 && seen.has(String(target)), [...seen].join(' '));
+  await tapWay(phones[winner], way);
+  await reached(winner, target);
+  await ann.tap('.fg-done');
+  check('everybody sees who has it, and who has had enough', await until(async () => (await all((page, seats) => page.evaluate(([has, out]) => Boolean(document.querySelector(`.co-one.seat${has} i`)) && document.querySelectorAll('.co-one i').length === 1 && document.querySelector(`.co-one.seat${out} span`).dataset.how === 'shh', seats), [winner, 0])).every(Boolean)));
+  await ann.tap('.fg-done');
+  const made = (await tapWay(ann, someSum(tiles)))[TILES];
+  await reached(0, made);
+  await inClub(({ club }) => { club.game.ends += 60_000; });
+  await everySize('count', ['.fg-head', '.co-row', '.fg-close', '.fg-tiles', '.fg-signs', '.fg-sums', '.fg-tools']);
+  await giveUp(phones.map((_, seat) => seat).filter((seat) => seat !== winner));
+  await phaseIs('show');
+  check('nothing is told at once', (await text(bob, '.fg-told')) === '' || (await bob.$$('.fg-plate:not(.untold)')).length < count);
+  check('then what everybody made, the closest on top, with the points and the way', await until(async () => (await all((page) => page.$$eval('.fg-plate:not(.untold)', (plates) => plates.map((n) => [n.classList.contains('won'), n.querySelector('em').textContent, n.querySelector('.fg-score').textContent].join(' ')).join()))).every((t) => t === ['true +10 10', ...Array(count - 1).fill('false  0')].join())
+    && (await all(text, '.fg-way')).every((t) => t.includes(String(target))), 8000));
+  await everySize('show', ['.fg-head', '.fg-told', '.fg-next']);
+  await bob.tap('.fg-next');
+
+  for (let round = 1; round < rounds; round++) {
+    await phaseIs('pick');
+    await until(async () => (await all(row)).every((t, _, [first]) => t === first));
+    check(`round ${round + 1}: the scores are in order`, (await all(row)).join(' ') === Array(count).fill(await inOrder()).join(' '), await row(ann));
+    await choose(2);
+    await until(() => inClub(({ club }) => { const { ends } = club.game; if (ends) club.game.ends = Date.now(); return Boolean(ends); }));
+    await phaseIs('count');
+    const now = await save();
+    await tapWay(phones[round % count], now.way);
+    await reached(round % count, now.target);
+    await giveUp(phones.map((_, seat) => seat).filter((seat) => seat !== round % count));
+    await phaseIs('show');
+    if (round === rounds - 1) break;
+    await ann.waitForSelector('.fg-next', { timeout: 8000 });
+    await ann.tap('.fg-next');
+  }
+  await until(isOver, 15_000);
+  const { title } = await inClub(({ club }) => club.game.result);
+  check('the end comes to every phone', await until(async () => (await all(text, '.ending')).every((t) => t.includes(title)), 12_000), title);
+  const final = await inOrder();
+  check('with everybody’s points, the best first', (await all((page) => page.$$eval('.standing > b', (scores) => scores.map((n) => n.textContent).join()))).every((t) => t === final), final);
+  await everySize('over', ['.ending h1', '.ending-sheet', '.ending-buttons']);
+  check('no phone speaks of a TV', !(await all((page) => page.evaluate(() => document.body.innerText))).join(' ').includes('TV'));
+  await bob.tap('.ending-buttons .chip');
+  check('they can play again', await phaseIs('pick').then(() => true));
+}
+
+await { match, clock, reloads, sizes, phones: phonesOnly }[part]();
 await done();
