@@ -423,10 +423,10 @@ if (part === 'phones') {
   }));
   check('the thumb of a guest is answered at once', asked < 60, `${asked.toFixed(0)} ms`);
 
+  await comes(({ sleds }) => Math.abs(sleds[1].x - sleds[1].want) < 0.1, 4000);
   await inClub(({ club }) => {
     const { hill, state } = club.game;
     hill.things.push({ kind: 'rock', x: state.sleds[1].x, s: state.sleds[1].s + 6 });
-    state.sleds[1].want = state.sleds[1].x;
   });
   check('a guest sees its own sled go over', await until(() => peter.$eval('.game', (g) => g.dataset.is === 'down'), 3000) && await until(async () => (await shownOn(peter)).sleds[1].tumble > 0, 500));
   await peter.shot('br-solo-tumble.png');
