@@ -2,7 +2,7 @@ import { plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
 import { standings } from '../../shared/standings.js';
 import { h, replay } from '../../shared/ui.js';
-import { createFloor } from './floor.js';
+import { createFloor, moodOf } from './floor.js';
 import { SAFE } from './logic.js';
 import { WIDE } from './maze.js';
 import { rulesFor } from './nights.js';
@@ -81,10 +81,10 @@ export function mountHand(root, { me, players, send, buzz, now, play, tune, live
   return {
     update(next) {
       state = next;
-      const { level, room, phase, paused, down, brave } = state;
+      const { level, room, phase, paused, down } = state;
       floor.update(state);
       root.dataset.phase = phase;
-      const mood = down[me.seat] ? 'sleepy' : phase === 'lost' ? 'oops' : brave || phase === 'cleared' ? 'joy' : 'happy';
+      const mood = moodOf(down[me.seat], state);
       if (head !== mood) face.innerHTML = plushieHead(me.plushie, mood);
       head = mood;
       night.textContent = `Night ${level + 1}`;
@@ -99,7 +99,7 @@ export function mountHand(root, { me, players, send, buzz, now, play, tune, live
     sheet() {
       const most = Math.max(...state.eaten);
       const rows = players.map((player, seat) => ({ player, score: state.eaten[seat].toLocaleString('en-GB'), isFirst: state.eaten[seat] === most }));
-      return standings(rows.sort((a, b) => state.eaten[b.player.seat] - state.eaten[a.player.seat]));
+      return h('div', { class: 'ah-eaten' }, standings(rows.sort((a, b) => state.eaten[b.player.seat] - state.eaten[a.player.seat])));
     },
     close() {
       floor.close();

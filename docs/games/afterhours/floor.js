@@ -13,10 +13,11 @@ const SAY_MS = 1500;
 // A swipe that came late puts its plushie elsewhere at once. The picture slides there instead, in about this many milliseconds.
 const SLIDE_MS = 60;
 const JUMP = [0.3, 3];
-// A phone hears of what the others do a little late, so that much smaller things have to be put right all the time. How far
-// something can have gone since the last picture, and a hair more, is no jump.
-const MARGIN = [1.5, 0.03];
+// A phone hears of what the others do later than a TV, and has much smaller things to put right as well: all that is farther
+// than something can have gone since the last picture, and a hair more.
+const HAND_JUMP = { times: 1.5, more: 0.03, most: 6 };
 
+export const moodOf = (isAsleep, { phase, brave }) => (isAsleep ? 'sleepy' : phase === 'lost' ? 'oops' : brave || phase === 'cleared' ? 'joy' : 'happy');
 const put = (node, x, y) => { node.style.transform = `translate(${(x - VIEW.x).toFixed(3)}em, ${(y - VIEW.y).toFixed(3)}em) translate(-50%, -50%)`; };
 const set = (node, name, value) => { if (node.dataset[name] !== String(value)) node.dataset[name] = value; };
 
@@ -82,10 +83,8 @@ export function createFloor(root, { players, play, tune, live, onDraw, isPhone =
     if (eaten) play('crumb', game.left);
   }
 
-  const moodOf = (toy, game) => (toy.down || toy.away ? 'sleepy' : game.phase === 'lost' ? 'oops' : game.brave || game.phase === 'cleared' ? 'joy' : 'happy');
-
   function drawToy(node, toy, seat, game) {
-    const mood = moodOf(toy, game);
+    const mood = moodOf(toy.down || toy.away, game);
     if (node.dataset.mood !== mood) {
       node.dataset.mood = mood;
       node.querySelector('span').innerHTML = plushieHead(players[seat].plushie, mood);
@@ -106,8 +105,8 @@ export function createFloor(root, { players, play, tune, live, onDraw, isPhone =
     if (last) {
       const [dx, dy] = [last.at.x - x, last.at.y - y];
       const far = Math.hypot(dx, dy);
-      const least = isPhone ? (pace * MARGIN[0] * (now - last.when)) / 1000 + MARGIN[1] : JUMP[0];
-      const isJump = far > least && far < JUMP[1];
+      const [least, most] = isPhone ? [(pace * HAND_JUMP.times * (now - last.when)) / 1000 + HAND_JUMP.more, HAND_JUMP.most] : JUMP;
+      const isJump = far > least && far < most;
       const fade = Math.exp((last.when - now) / SLIDE_MS);
       slide.x = (last.x + (isJump ? dx : 0)) * fade;
       slide.y = (last.y + (isJump ? dy : 0)) * fade;

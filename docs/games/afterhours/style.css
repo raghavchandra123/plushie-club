@@ -154,6 +154,7 @@
 header:has(+ .ah-hand) .tiny-head { display: none; }
 .phone .ah-hand { position: absolute; inset: 0; touch-action: none; }
 .ah-hand button { touch-action: none; }
+.ah-hand button svg { pointer-events: none; }
 .ah-hand .ah-maze { font-size: var(--tile); transition: box-shadow .2s; }
 .ah-hand .ah-maze, .ah-hand .ah-maze * { pointer-events: none; }
 .ah-hand .ah-toy, .ah-hand .ah-ghost { will-change: transform; }
@@ -192,6 +193,9 @@ header:has(+ .ah-hand) .tiny-head { display: none; }
 .far-left > .ah-call { left: 0; translate: none; }
 .far-right > .ah-call { left: auto; right: 0; translate: none; }
 .ah-hand[data-mode='safe'] .ah-maze { box-shadow: 0 0 0 .2em #d9fbff, 0 0 1.4em #8fe6f5; }
+
+/* So many do not fit below each other. */
+.ah-eaten > .standings:has(> :nth-child(6)) { grid-template: repeat(4, auto) / 1fr 1fr; grid-auto-flow: column; }
 
 /* A finger shows how, until its owner has done it. */
 .ah-hint { inset: 0 0 auto; height: 52%; display: grid; place-items: center; z-index: 6; }

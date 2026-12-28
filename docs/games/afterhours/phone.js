@@ -1,6 +1,7 @@
 import { nameOf, plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
 import { h } from '../../shared/ui.js';
+import { moodOf } from './floor.js';
 import { mountHand } from './hand.js';
 import { createRing } from './ring.js';
 import { steer } from './steer.js';
@@ -65,10 +66,10 @@ function mountPad(root, { me, players, send, buzz, now }) {
   }
 
   function draw() {
-    const { phase, paused, down, brave } = state;
+    const { paused, down } = state;
     const isDown = down[me.seat];
     showMode(state);
-    const mood = isDown ? 'sleepy' : phase === 'lost' ? 'oops' : brave || phase === 'cleared' ? 'joy' : 'happy';
+    const mood = moodOf(isDown, state);
     if (head !== mood) face.innerHTML = plushieHead(me.plushie, mood);
     head = mood;
     cue.textContent = cueFor(state);

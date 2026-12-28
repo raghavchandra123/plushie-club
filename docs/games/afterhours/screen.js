@@ -1,5 +1,5 @@
 import { h } from '../../shared/ui.js';
-import { createFloor } from './floor.js';
+import { createFloor, moodOf } from './floor.js';
 
 const FEW = 4;
 
@@ -30,12 +30,13 @@ export function mount(root, { players, cast, play, tune, live }) {
     tallies.forEach((tally, seat) => { tally.textContent = game.state.toys[seat].points.toLocaleString('en-GB'); });
   }
 
-  function talk({ level, room, phase, down, brave }) {
+  function talk(state) {
+    const { level, room, phase, down } = state;
     const isFirst = level === 0 && room === 0 && phase === 'ready';
     players.forEach((p, seat) => {
       const hint = isFirst && seat < 2 ? ['Eat it all.', 'Mind the ghosts.'][seat] : down[seat] && players.length <= FEW && phase === 'play' ? 'Wake me!' : null;
       cast.say(p.id, hint);
-      cast.mood(p.id, down[seat] ? 'sleepy' : phase === 'lost' ? 'oops' : brave || phase === 'cleared' ? 'joy' : 'happy');
+      cast.mood(p.id, moodOf(down[seat], state));
     });
   }
 
