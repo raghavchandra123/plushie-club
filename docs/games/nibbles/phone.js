@@ -3,7 +3,7 @@ import { standings } from '../../shared/standings.js';
 import { createTaps } from '../../shared/taps.js';
 import { h, replay } from '../../shared/ui.js';
 import { ordinal } from '../rowdy/rules.js';
-import { createCompany } from './company.js';
+import { createCompany } from '../../shared/company.js';
 import { createDemo } from './demo.js';
 import { KINDS, worth } from './kinds.js';
 import { URGENT, createKitchen, soundsOf } from './moments.js';

@@ -3,7 +3,7 @@ import { ICONS } from '../../shared/icons.js';
 import { standings } from '../../shared/standings.js';
 import { createTaps } from '../../shared/taps.js';
 import { createTimers, h, replay } from '../../shared/ui.js';
-import { createCompany } from '../nibbles/company.js';
+import { createCompany } from '../../shared/company.js';
 import { COUNT_MS, LARGE, TOLD_MS } from './logic.js';
 import { URGENT_MS, createTune, isUnderWay, playDeal, playTelling, soundOf, tellingOrder } from './moments.js';
 import { createPlate } from './plate.js';
