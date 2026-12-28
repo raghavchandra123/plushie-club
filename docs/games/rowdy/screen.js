@@ -2,7 +2,7 @@ import { nameOf, plushieHead } from '../../art/plushies.js';
 import { mulberry32, shuffle } from '../../shared/rng.js';
 import { h, replay } from '../../shared/ui.js';
 import { ICONS } from './icons.js';
-import { DIFFICULTIES } from './rules.js';
+import { DIFFICULTIES, ordinal } from './rules.js';
 
 const URGENT = 10;
 const FLIGHT_MS = 560;
@@ -14,7 +14,6 @@ const CROWN = '<svg viewBox="0 0 40 26" aria-hidden="true"><path d="M3 23L1 6l10
 const CELLS = Array.from({ length: 81 }, (_, cell) => cell);
 const boxOf = (cell) => Math.floor(cell / 27) * 3 + Math.floor((cell % 9) / 3);
 const clockFace = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-const ordinal = (n) => `${n}${['', 'st', 'nd', 'rd'][n] ?? 'th'}`;
 const byBox = (nodes) => Array.from({ length: 9 }, (_, box) => nodes.filter((_node, cell) => boxOf(cell) === box));
 
 // A choice shows how empty its board is.

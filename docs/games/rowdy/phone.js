@@ -2,7 +2,7 @@ import { nameOf, plushie, plushieHead } from '../../art/plushies.js';
 import { mulberry32, shuffle } from '../../shared/rng.js';
 import { h, replay } from '../../shared/ui.js';
 import { ICONS } from './icons.js';
-import { DIFFICULTIES, FRUIT, ICE_TAPS, ITEMS, MAX_EFFECTS, POCKETS, REACTIONS } from './rules.js';
+import { DIFFICULTIES, FRUIT, ICE_TAPS, ITEMS, MAX_EFFECTS, POCKETS, REACTIONS, ordinal } from './rules.js';
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const TOAST_MS = 2400;
@@ -11,7 +11,6 @@ const INK_GRID = 14;
 const CLEAN = 0.72;
 const boxOf = (c) => Math.floor(c / 27) * 3 + Math.floor((c % 9) / 3);
 const near = (a, b) => Math.floor(a / 9) === Math.floor(b / 9) || a % 9 === b % 9 || boxOf(a) === boxOf(b);
-const ordinal = (n) => `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n] ?? 'th'}`;
 const clock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;

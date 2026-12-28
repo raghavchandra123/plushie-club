@@ -24,5 +24,7 @@ export const ITEMS = {
   gift: { name: 'Gift', kind: 'help', does: 'Fills your selected square, plus one more.' },
 };
 
+export const ordinal = (n) => `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n] ?? 'th'}`;
+
 export const FRUIT = ['🍎', '🍌', '🍇', '🍉', '🥝', '🍊', '🍍', '🍒', '🥥'];
 export const REACTIONS = ['😂', '😱', '🔥', '👏', '😭', '🫵'];
