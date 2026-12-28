@@ -79,6 +79,7 @@ test('every sound can be played, however long the word was', () => {
   const { sounds } = createAudio(ctx);
   Object.values(sounds).forEach((play) => play());
   for (const points of [1, 3, 6, 10, 15, 21, 28, 91]) sounds.eat(points);
+  for (let seat = 0; seat < 8; seat++) sounds.wake(seat);
   for (let count = 1; count <= 12; count++) sounds.land(count);
   for (let at = 0; at < 8; at++) {
     sounds.bell(at);

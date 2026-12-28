@@ -1,6 +1,7 @@
 import { nameOf, plushieHead } from '../../art/plushies.js';
 import { h, replay } from '../../shared/ui.js';
-import { capital, clueNumber, createBoard, drawStakes, fit, fitDisplay, pips, sideOf } from './parts.js';
+import { soundOf } from './moments.js';
+import { capital, clueNumber, createBoard, drawStakes, fit, fitDisplay, lookBack, pips, sideOf } from './parts.js';
 
 const DARK_MS = 2500;
 
@@ -18,14 +19,7 @@ export function mount(root, { players, cast, play }) {
   const on = (id) => players.find((p) => p.id === id);
 
   function look(i) {
-    const { found, misses, held, miss, trap, maps } = state;
-    if (maps) {
-      const kinds = sides.map(([first], side) => (i === miss && misses[side][i] ? ['missed', on(misses[side][i])] : [maps[side][i], first])).filter(([kind]) => kind !== 'blank');
-      return {
-        classes: [i === trap && 'sprung', i === miss && 'missed', found[i] ? 'found' : !kinds.length && 'dead'].filter(Boolean),
-        signs: i === trap ? [['sprung', players[0]], ...kinds] : kinds,
-      };
-    }
+    const { found, misses, held, miss } = state;
     if (found[i]) return { classes: ['found'], signs: [['found', on(found[i])]] };
     const not = misses.map((side) => side[i]).filter(Boolean).map(on);
     const hands = sides.flat().filter((p) => held[p.id] === i);
@@ -94,32 +88,20 @@ export function mount(root, { players, cast, play }) {
 
   const EVENTS = {
     clue({ by }) {
-      play('chip');
       cast.hop(by);
       replay(top, 'ow-said');
       replay(stakes.querySelector('.spent'), 'ow-paid');
     },
-    lift({ i }) { play('pluck', 4 + (i % 5)); },
     right({ by, i }) {
-      play('yes');
       cast.hop(by);
       replay(board.cards[i], 'ow-turned');
     },
     miss({ by, i }) {
-      play('no');
       cast.shake(by);
       replay(board.cards[i], 'ow-shaken');
     },
-    trap({ i }) {
-      play('trap');
-      lightsOut(i);
-    },
-    stop() { play('card'); },
-    turn({ giver }) {
-      play('card');
-      cast.hop(giver);
-    },
-    last() { play('thump'); },
+    trap({ i }) { lightsOut(i); },
+    turn({ giver }) { cast.hop(giver); },
   };
 
   return {
@@ -133,13 +115,16 @@ export function mount(root, { players, cast, play }) {
       root.classList.toggle('ow-last', !state.giver);
       root.classList.toggle('ow-over', state.phase === 'over');
       root.classList.toggle('ow-won', state.left === 0);
-      board.draw(look);
+      board.draw(state.maps ? lookBack(state, players) : look);
       drawTop();
       drawStakes(stakes, state);
       lists.forEach(drawList);
       drawCast();
     },
-    event(e) { EVENTS[e.type](e); },
+    event(e) {
+      play(...soundOf(e));
+      EVENTS[e.type]?.(e);
+    },
     close() { clearTimeout(lights); },
   };
 }

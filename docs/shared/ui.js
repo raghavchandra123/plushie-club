@@ -14,6 +14,18 @@ export function h(tag, props = {}, ...children) {
 
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Things to do later, which can all be called off at once.
+export function createTimers() {
+  const all = new Set();
+  return {
+    after(ms, what) {
+      const timer = setTimeout(() => { all.delete(timer); what(); }, ms);
+      all.add(timer);
+    },
+    clear() { all.forEach(clearTimeout); },
+  };
+}
+
 export const picture = (name, label = '') => h('img', { class: 'picture', src: `art/pictures/${name}.svg`, alt: label, draggable: 'false' });
 
 // Restarts a CSS animation class, so the same reaction can play twice in a row.

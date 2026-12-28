@@ -1,17 +1,19 @@
 // Three to eight people play a whole game by tapping, and then another one.
-// Usage: node tools/guard.mjs node test/e2e/party.mjs <patchwork|oneword|figures> <how many> [leaver]
+// Usage: node tools/guard.mjs node test/e2e/party.mjs <patchwork|oneword|figures> <how many> [leaver] [phones]
+// With "phones" there is no TV, and the first of them runs the club.
 // With "leaver", one of them goes home for good in the middle of the game, and somebody else comes in for the next.
 import { COMMON, Lexicon } from '../../docs/games/patchwork/lexicon.js';
 import { makeQuilt, search } from '../../docs/games/patchwork/board.js';
 import { WORDS } from '../../docs/games/patchwork/words.js';
 import { check, sleep, start, until } from './kit.mjs';
 
-const [gameId, count, hasLeaver] = [process.argv[2], Number(process.argv[3]), process.argv[4] === 'leaver'];
+const [gameId, count, hasLeaver] = [process.argv[2], Number(process.argv[3]), process.argv.includes('leaver')];
+const onPhones = process.argv.includes('phones');
 const ALL = ['henry', 'peter', 'kenny', 'dino', 'pugly', 'brock', 'jasper', 'jeffrey'];
-const { tv, party, phone, open, inClub, done } = await start();
+const { tv, party, phone, open, inClub, done } = await start({ onPhones: onPhones ? ALL[0] : null });
 const phones = await party(...ALL.slice(0, count));
 const gone = new Set();
-const name = `party-${gameId}-${count}${hasLeaver ? '-leaver' : ''}`;
+const name = `party-${gameId}-${count}${hasLeaver ? '-leaver' : ''}${onPhones ? '-phones' : ''}`;
 
 const isOver = () => inClub(({ club }) => Boolean(club.game?.over));
 const seatOf = (page) => phones.indexOf(page);
@@ -20,7 +22,7 @@ const isHere = (seat) => !gone.has(phones[seat]);
 const must = async (what, why, ms = 12_000) => { if (!await until(what, ms)) throw new Error(why); };
 
 async function shots(moment) {
-  await tv.shot(`${name}-${moment}-tv.png`);
+  await tv?.shot(`${name}-${moment}-tv.png`);
   await Promise.all(present().map((page) => page.shot(`${name}-${moment}-seat${seatOf(page)}.png`)));
 }
 
@@ -146,7 +148,7 @@ function nextWord({ size, letters, pieces, path }) {
 async function endsForAll() {
   const { title, winners } = await inClub(({ club }) => club.game.result);
   const words = (page) => page.$eval('.ending', (n) => n.textContent).catch(() => '');
-  check('the TV and every phone say how it ended', await until(async () => (await Promise.all([tv, ...present()].map(words))).every((t) => t.includes(title)), 15_000), `${title}, ${winners.length} won`);
+  check('every screen says how it ended', await until(async () => (await Promise.all([tv, ...present()].filter(Boolean).map(words))).every((t) => t.includes(title)), 15_000), `${title}, ${winners.length} won`);
 }
 
 async function play(stopWhen = () => false) {
@@ -206,7 +208,7 @@ check('and it goes on', again.moves >= Math.min(count, 5), `seats ${[...again.ac
 await phones.at(-1).tap('.playing .corner-button');
 await phones.at(-1).waitForSelector('.leave:not([hidden]) .chip:not(.quiet)');
 await phones.at(-1).tap('.leave .chip:not(.quiet)');
-check('and back to the menu, all of them', await until(async () => (await Promise.all(phones.map((page) => page.$('.cards')))).every(Boolean) && Boolean(await tv.$('.game-cards')), 10_000));
+check('and back to the menu, all of them', await until(async () => (await Promise.all(phones.map((page) => page.$('.cards')))).every(Boolean) && (!tv || Boolean(await tv.$('.game-cards'))), 10_000));
 await sleep(500);
-await tv.shot(`${name}-menu-tv.png`);
+await (tv ?? phones[0]).shot(`${name}-menu.png`);
 await done();

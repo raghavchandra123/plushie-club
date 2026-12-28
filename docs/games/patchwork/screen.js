@@ -1,9 +1,10 @@
 import { cloth } from '../../shared/fabric.js';
-import { h, replay } from '../../shared/ui.js';
+import { createTimers, h, replay } from '../../shared/ui.js';
+import { hintFor } from './hint.js';
+import { sewnAfter, soundsOf } from './moments.js';
 import { createGain, createQuilt, createWord } from './quilt.js';
 import { joins, NEEDLE_POINTS, NEEDLES, PLACES, tally } from './score.js';
 
-const REVEAL_MS = 130;
 const TAPE = 84;
 const LIFT_MS = 1300;
 const NEEDLE = `<svg viewBox="0 0 24 120" aria-hidden="true">
@@ -13,11 +14,7 @@ const NEEDLE = `<svg viewBox="0 0 24 120" aria-hidden="true">
 
 export function mount(root, { players, cast, play }) {
   const each = (what) => players.forEach((p) => what(p.id));
-  const timers = new Set();
-  const later = (ms, what) => {
-    const timer = setTimeout(() => { timers.delete(timer); what(); }, ms);
-    timers.add(timer);
-  };
+  const timers = createTimers();
   let ui = null;
 
   function buildRow(i) {
@@ -81,12 +78,6 @@ export function mount(root, { players, cast, play }) {
     });
   }
 
-  function hintFor({ phase, path, finishable, pieces, needles }) {
-    if (phase !== 'play' || pieces.length || needles < NEEDLES) return null;
-    if (!path.length) return ['One letter each.', 'No talking.'];
-    return finishable ? ['Pick a cloth,', 'or go on.'] : null;
-  }
-
   // One of two says it. In a larger company a bubble would cover whoever sits behind, so there it hangs under the cloths.
   function drawHint(state) {
     const lines = hintFor(state);
@@ -111,7 +102,7 @@ export function mount(root, { players, cast, play }) {
       { transform: 'none' },
     ], { duration: LIFT_MS, easing: 'cubic-bezier(.5, 0, .2, 1)' });
     play('whoosh');
-    later(LIFT_MS - 150, () => play('thump'));
+    timers.after(LIFT_MS - 150, () => play('thump'));
   }
 
   return {
@@ -128,23 +119,16 @@ export function mount(root, { players, cast, play }) {
       if (isFirst) ui.table.classList.add('done');
       else hang();
     },
-    event({ type, by, count, joined }) {
-      if (type === 'added') {
-        play('stitch', count + 1);
-        cast.hop(by);
-      } else if (type === 'sewn') {
-        for (let i = 0; i < count; i++) later(150 + i * REVEAL_MS, () => play('pluck', i + 4));
-        later(250 + count * REVEAL_MS, () => {
-          play(joined ? 'win' : 'yes');
+    event(e) {
+      for (const [ms, ...sound] of soundsOf(e)) timers.after(ms, () => play(...sound));
+      if (e.type === 'added') cast.hop(e.by);
+      else if (e.type === 'sewn') {
+        timers.after(sewnAfter(e.count), () => {
           each(cast.hop);
-          if (joined) replay(ui.total, 'pw-bump');
+          if (e.joined) replay(ui.total, 'pw-bump');
         });
-      } else {
-        play(type === 'cut' ? 'snip' : 'no');
-        later(500, () => play('creak'));
-        each(cast.shake);
-      }
+      } else each(cast.shake);
     },
-    close() { timers.forEach(clearTimeout); },
+    close: timers.clear,
   };
 }
