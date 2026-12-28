@@ -1,3 +1,4 @@
+import { ease } from './camera.js';
 import { LENGTH, RAMP } from './hill.js';
 import { AIR_S, SAFE_S, TUMBLE_S } from './logic.js';
 import { RAMP_HIGH, RAMP_LONG, drawFlat } from './scenery.js';
@@ -20,8 +21,6 @@ const ROLLS = 3;
 const TURN = Math.PI * 2;
 const MEDALS = [['#f3cf6b', '#7a4e10'], ['#dfe6f2', '#56617a'], ['#e0a274', '#6b3a1c'], ['#f1e8d3', '#6d6044']];
 
-const ease = (from, to, dt, quick) => from + (to - from) * (1 - Math.exp(-dt * quick));
-
 export function createRider(player, colors, faces) {
   const toy = {};
   for (const [mood, image] of Object.entries(faces)) {
@@ -30,7 +29,7 @@ export function createRider(player, colors, faces) {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(image, 0, 0, FACE, FACE * 1.1);
   }
-  const me = { lean: 0, tuck: 0, off: { x: 0, s: 0 }, raw: null, trail: [], spin: 0, wave: player.seat * 1.7, x: 0, s: 0, z: 0, hop: 0, place: null };
+  const me = { lean: 0, tuck: 0, off: { x: 0, s: 0 }, raw: null, trail: [], spin: 0, wave: player.seat * 1.7, x: 0, s: 0, z: 0, hop: 0, strong: 1, place: null };
 
   // Moves from one picture to the next. The rules go in steps, so the last bit of the way is added here.
   function move(sled, spare, dt, things) {
@@ -71,6 +70,7 @@ export function createRider(player, colors, faces) {
       ctx.beginPath();
       let isDown = false;
       for (const one of me.sled.time === null ? [...me.trail, { x: me.x, s: me.s, isUp: me.z > 0.1 }] : me.trail) {
+        if (one.s > view.eye) break;
         const spot = project(view, one.x + by * LARGE, one.s);
         if (isDown && !one.isUp) ctx.lineTo(spot.x, spot.y);
         else ctx.moveTo(spot.x, spot.y);
@@ -183,7 +183,7 @@ export function createRider(player, colors, faces) {
     const down = sled.tumble ? 1 - sled.tumble / TUMBLE_S : 0;
     drawFlat(ctx, view, art.shadow, me.x + 0.2 + me.z * 0.5, me.s + 0.1, 1.5 + me.z * 0.2, 1.7, 0.62 / (1 + me.z * 0.7));
     ctx.save();
-    if (sled.away) ctx.globalAlpha = 0.35;
+    ctx.globalAlpha = sled.away ? 0.35 : me.strong;
     ctx.translate(spot.x, spot.y - me.z * spot.size);
     if (sled.tumble && sled.v > ROLLS) {
       const { image, wide, tall } = art.snowball;

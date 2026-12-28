@@ -108,7 +108,7 @@ export function lay(ctx, view, snow) {
     const below = rowAt(view, y + LINES);
     const wide = WIDE * below.size;
     const from = ((above.s % LONG) + LONG) % LONG;
-    ctx.drawImage(snow, 0, from * DENSE, snow.width, (below.s - above.s) * DENSE, view.wide / 2 - wide / 2, y, wide, LINES + 0.6);
+    ctx.drawImage(snow, 0, from * DENSE, snow.width, (below.s - above.s) * DENSE, view.middle - wide / 2, y, wide, LINES + 0.6);
     above = below;
   }
 }
