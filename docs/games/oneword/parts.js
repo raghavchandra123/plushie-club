@@ -16,6 +16,18 @@ export const clueNumber = (n) => h('span', { class: 'ow-count' }, String(n));
 
 export const pips = (n, got) => h('span', { class: `ow-pips${Math.max(n, got) > 4 ? ' many' : ''}`, 'aria-label': `${got} of ${n}` }, Array.from({ length: Math.max(n, got) }, (_, i) => h('i', { class: `${i < got ? 'got' : ''}${i < n ? '' : ' extra'}` })));
 
+// How a card looks when it is all over: whose word it was, and what went wrong.
+export function lookBack({ found, misses, miss, trap, maps }, players) {
+  const on = (id) => players.find((p) => p.id === id);
+  return (i) => {
+    const kinds = [0, 1].map((side) => (i === miss && misses[side][i] ? ['missed', on(misses[side][i])] : [maps[side][i], players[side]])).filter(([kind]) => kind !== 'blank');
+    return {
+      classes: [i === trap && 'sprung', i === miss && 'missed', found[i] ? 'found' : !kinds.length && 'dead'].filter(Boolean),
+      signs: i === trap ? [['sprung', players[0]], ...kinds] : kinds,
+    };
+  };
+}
+
 // What is at stake: a poker chip for every clue, hollow once spent, and a small card for every word, gold once found.
 export function drawStakes(node, { limit, clues, found, left }) {
   const got = found.filter(Boolean).length;

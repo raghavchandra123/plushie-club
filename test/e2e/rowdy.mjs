@@ -1,11 +1,11 @@
-// Plays Rowdy Sudoku on one TV page and several phones, by tapping.
-// Usage: node tools/guard.mjs node test/e2e/rowdy.mjs <race|items|leaver> [how many]
+// Plays Rowdy Sudoku on one TV page and several phones, by tapping. The part called phones does without the TV.
+// Usage: node tools/guard.mjs node test/e2e/rowdy.mjs <race|items|leaver|phones> [how many]
 import { check, sleep, start, until } from './kit.mjs';
 
 const part = process.argv[2] ?? 'race';
 const count = Number(process.argv[3] ?? 2);
 const ALL = ['henry', 'peter', 'kenny', 'dino', 'pugly', 'brock', 'jasper', 'jeffrey'];
-const { tv, party, open, watchFor, inClub, done } = await start();
+const { tv, party, open, watchFor, inClub, done } = await start({ onPhones: part === 'phones' ? ALL[0] : null });
 const phones = await party(...ALL.slice(0, count));
 const text = (page, what) => page.$eval(what, (n) => n.textContent).catch(() => '');
 const state = () => inClub(({ club }) => club.game.publicState());
@@ -34,7 +34,7 @@ async function fillAll(n, upTo = 0) {
   const open = (await blanks()).filter(({ cell }) => !filled[cell]);
   for (const move of open.slice(0, open.length - upTo)) await put(phones[n], move);
 }
-const everyoneSees = (words, ms = 12_000) => until(async () => (await Promise.all([tv, ...phones.filter((p) => !p.isClosed())].map((page) => text(page, '.ending')))).every((t) => words.every((word) => t.includes(word))), ms);
+const everyoneSees = (words, ms = 12_000) => until(async () => (await Promise.all([tv, ...phones].filter((p) => p && !p.isClosed()).map((page) => text(page, '.ending')))).every((t) => words.every((word) => t.includes(word))), ms);
 
 if (part === 'race') {
   const hasWaited = await watchFor([tv, ...phones], 'Waiting for company');
@@ -80,9 +80,9 @@ if (part === 'race') {
   check('they can play again', await phaseIs('choose', 12_000));
 }
 
+const give = (n, type) => inClub(({ club }, [i, item]) => { club.game.giveItem(club.game.state.seats[i], item); }, [n, type]);
 if (part === 'items') {
   await begin();
-  const give = (n, type) => inClub(({ club }, [i, item]) => { club.game.giveItem(club.game.state.seats[i], item); }, [n, type]);
   const [ann, bob] = phones;
   async function hit(type) {
     await give(0, type);
@@ -160,5 +160,94 @@ if (part === 'leaver') {
   await Promise.all(phones.slice(0, -1).map((_, n) => fillAll(n)));
   check('the others finish without whoever left', await phaseIs('over', 9000), (await state()).phase);
   check('and see who won', await everyoneSees([(await inClub(({ club }) => club.game.result)).title]));
+}
+
+// Without a TV every phone shows whose pick it is, who throws what at whom, how it goes on for the others, and the table.
+if (part === 'phones') {
+  const SIZES = [[360, 560], [430, 800], [390, 664]];
+  const [ann, bob] = phones;
+  const last = phones.at(-1);
+  const all = (look, ...rest) => Promise.all(phones.map((page) => look(page, ...rest)));
+  async function everySize(name, what, page = ann) {
+    for (const [width, height] of SIZES) {
+      await page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      await sleep(500);
+      const wrong = await page.evaluate((names) => {
+        const missing = names.filter((one) => !document.querySelector(one));
+        if (missing.length) return missing.map((one) => `no ${one}`);
+        const boxes = names.map((one) => [one, document.querySelector(one).getBoundingClientRect()]);
+        return [
+          ...boxes.filter(([, r]) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight + 1).map(([one]) => `${one} is outside`),
+          ...boxes.slice(1).filter(([, r], i) => r.top < boxes[i][1].bottom - 1).map(([one]) => `${one} is too high`),
+        ];
+      }, what);
+      check(`${name} fits ${width} by ${height}`, !wrong.length, wrong.join());
+      await page.shot(`rowdy-phones-${count}-${name}-${width}.png`);
+    }
+  }
+
+  await open(phones, 'rowdy');
+  await Promise.all(phones.map((page) => page.waitForSelector('.rw-level')));
+  const picker = await all(text, '.rw-picker');
+  check('every phone says whose pick it is', picker[0] === 'Your pick' && picker.slice(1).every((t) => t === 'Mr. Henry picks'), picker[1]);
+  await everySize('choose', ['.rw-picker', '.rw-level:nth-of-type(1)', '.rw-level:nth-of-type(3)']);
+  await last.tap('.rw-level[data-level=quick]');
+  check('and still anybody may choose', await phaseIs('countdown'));
+  await phaseIs('race');
+  await Promise.all(phones.map((page) => page.waitForSelector('.rw-board')));
+
+  if (count > 3) await inClub(({ club }) => {
+    const { game } = club;
+    for (const p of game.state.seats) game.state.givens.forEach((digit, cell) => { if (!digit && p.left > 7) game.fill(p, cell); });
+    for (const p of game.state.seats) p.items = [];
+  });
+  await Promise.all(phones.map((_, n) => fillAll(n, 5 + (n % 2))));
+  await until(async () => (await state()).seats.every(({ left }, n) => left === 5 + (n % 2)));
+  check('a box that has its flag has a frame, on every phone', await until(async () => {
+    const claimed = (await state()).flags.flatMap((n, box) => (n === null ? [] : [`${box}`])).join();
+    return claimed && (await all((page) => page.$$eval('.rw-claimed', (frames) => frames.map((n) => n.dataset.box).sort().join()))).every((t) => t === claimed);
+  }));
+
+  await inClub(({ club }) => { for (const p of club.game.state.seats) p.items = []; });
+  await until(async () => (await all((page) => page.$$('.rw-pocket.full'))).every((full) => !full.length));
+  await give(0, 'flip');
+  await give(1, 'gift');
+  await give(1, 'gift');
+  await (await ann.waitForSelector('.rw-pocket[data-item=flip]')).tap();
+  await ann.waitForSelector('.rw-targets');
+  check('one can see how many cards each of them holds', await until(() => ann.$$eval('.rw-targets button', (targets) => targets.length && targets.every((n) => n.querySelectorAll('.rw-held i').length === (n.dataset.seat === '1' ? 2 : 0)))));
+  await everySize('sheet', ['.rw-top', '.rw-sheet h2', '.rw-targets', '.rw-later']);
+  await ann.tap('.rw-targets [data-seat="1"]');
+  const told = await Promise.all(phones.map((page) => until(() => page.$eval('.rw-news p', (n) => Boolean(n.querySelector('.seat0') && n.querySelector('.seat1'))).catch(() => false), 2000)));
+  check('every phone tells who threw it at whom', told.every(Boolean), told.join());
+  await sleep(200);
+  await Promise.all([last.shot(`rowdy-phones-${count}-thrown.png`), bob.shot(`rowdy-phones-${count}-hit.png`)]);
+  check('whoever is hit reads it too', (await text(bob, '.rw-toast')).includes('Mr. Henry flipped you'));
+  await everySize('race', ['.rw-top', '.rw-strip', '.rw-board', '.rw-pockets', '.rw-pad']);
+
+  await fillAll(0);
+  await ann.waitForSelector('.rw-rows');
+  const left = () => ann.$$eval('.rw-row', (rows) => rows.map((n) => [n.className.match(/seat(\d)/)[1], n.querySelector('.rw-left').textContent].join(' ')).sort().join());
+  const really = async () => (await state()).seats.flatMap((p, n) => (n ? [`${n} ${p.left}`] : [])).join();
+  check('whoever is done sees the others race', await until(async () => await left() === await really()), await left());
+  await inClub(({ club }) => { club.game.state.seats[1].effects = []; });
+  await until(() => bob.$eval('.rw-board', (board) => !board.classList.contains('flip') && !board.getAnimations().length));
+  await fillAll(1, 3);
+  check('and how they get on', await until(async () => await left() === await really()), await left());
+  await ann.tap('.rw-reactions button');
+  check('and the others see what they call', await until(() => bob.$('.rw-emoji').then(Boolean), 1500));
+  await bob.shot(`rowdy-phones-${count}-called.png`);
+  await everySize('watch', ['.rw-top', '.rw-mine', '.rw-rows', '.rw-pockets', '.rw-reactions']);
+
+  await Promise.all(phones.slice(1).map((_, n) => fillAll(n + 1)));
+  check('it ends once everybody has finished', await phaseIs('over', 9000));
+  const { title, note } = await inClub(({ club }) => club.game.result);
+  check('every phone says who won', await everyoneSees([title, note]), `${title}, ${note}`);
+  const totals = (await state()).rows.map((row) => row.points.total).sort((a, b) => b - a).join();
+  check('with the table, the best first', (await all((page) => page.$$eval('.ending-sheet tbody tr', (rows) => rows.map((n) => n.lastChild.textContent).join()))).every((t) => t === totals), totals);
+  await everySize('over', ['.ending h1', '.ending-sheet', '.ending-buttons']);
+  check('no phone speaks of a TV', !(await all((page) => page.evaluate(() => document.body.innerText))).join(' ').includes('TV'));
+  await bob.tap('.ending-buttons .chip');
+  check('they can play again', await phaseIs('choose', 12_000));
 }
 await done();

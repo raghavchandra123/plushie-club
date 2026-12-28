@@ -132,3 +132,40 @@
 .fg-own em.got { color: var(--ink); background: var(--metal); }
 .phone .fg-way { width: 100%; padding: 1.1rem 1rem 1.3rem; display: grid; gap: .3rem; font-size: 1.45rem; animation: fg-in .4s ease-out; }
 .fg-way h3 { margin: 0 0 .3rem; font-size: 1.5rem; font-weight: 400; }
+
+/* ---- the phones without a TV: the others under the number, and what everybody made ---- */
+
+.fg-count { font-size: 1.05rem; color: var(--brass-light); opacity: .85; }
+.fg-phone:has(.co-row) { padding-top: .1rem; gap: .6rem; }
+.fg-phone:has(.co-row) .fg-target { padding: .3rem 0 .4rem; font-size: 4rem; }
+.fg-phone:has(.co-row) .fg-pad { gap: .5rem; }
+.phone .game-figures .fg-phone:has(.co-row) .fg-tile { height: 5.6rem; }
+.fg-phone:has(.co-row) .fg-other { gap: .8rem; }
+.fg-phone .co-row { margin: 0 auto; }
+.fg-phone .co-one i { position: absolute; top: -.2rem; left: calc(50% + .45rem); display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; font-size: .8rem; color: var(--ink); background: var(--metal); animation: fg-up .4s cubic-bezier(.3, 1.6, .5, 1); }
+.fg-phone .co-one [data-how=shh] { filter: grayscale(.6) brightness(.6); }
+.phone [data-phase=show] .co-row, .phone [data-phase=over] .co-row { display: none; }
+
+.fg-other:has(.fg-told) { justify-content: flex-start; }
+.fg-told + .fg-next { flex: none; margin-top: auto; }
+.fg-told { width: 100%; min-height: 0; display: grid; gap: .7rem; padding: .15rem; overflow-y: auto; touch-action: pan-y; }
+.phone .fg-told .fg-way { gap: .15rem; padding: .75rem 1rem .95rem; }
+.phone .fg-plates { gap: .4rem; grid-template-columns: 1fr; }
+.phone .fg-plates.pairs { grid-template-columns: 1fr 1fr; }
+.phone .fg-plate { height: 3.1rem; gap: .6rem; padding: 0 .35rem 0 .3rem; border-radius: 1.55rem; text-align: left; }
+.phone .fg-plate.mine { background: linear-gradient(#ffffff2b, #ffffff12); }
+.phone .fg-plate.won { box-shadow: inset 0 0 0 .14rem var(--brass); }
+.phone .fg-plate.untold { visibility: hidden; }
+.phone .fg-face { width: 2.5rem; height: 2.5rem; }
+.phone .fg-said { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: .5rem; }
+.phone .fg-said b { font-size: 1.8rem; }
+.phone .fg-said small, .phone .fg-said b:empty + small { font-size: 1.05rem; }
+.phone .fg-plate em { position: static; font-size: 1.15rem; }
+.phone .fg-plate .fg-score { min-width: 1.7em; padding: .1em .3em .14em; border-radius: 1rem; font-size: 1.6rem; }
+.phone .fg-plates.pairs .fg-plate { gap: .4rem; }
+.phone .fg-plates.pairs .fg-said { grid-auto-flow: row; gap: 0; }
+.phone .fg-plates.pairs .fg-said b { font-size: 1.35rem; }
+.phone .fg-plates.pairs .fg-said small { font-size: .85rem; }
+.phone .fg-plates.pairs .fg-plate em { position: absolute; right: 2.6rem; top: -.35rem; font-size: .95rem; }
+.phone .fg-plates.pairs .fg-score { font-size: 1.35rem; }
+.fg-in { animation: fg-in .4s ease-out; }

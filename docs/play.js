@@ -96,7 +96,8 @@ const lineup = () => state.lineup.map((id, seat) => ({ ...state.players.find((p)
 const buzz = (pattern) => navigator.vibrate?.(pattern);
 
 function onEvent(e) {
-  if (e.type === 'joined') play('wake', state.players.find((p) => p.id === e.id)?.seat * 2);
+  if (!state) return;
+  if (e.type === 'joined') play('wake', state.players.find((p) => p.id === e.id)?.seat);
   if (e.type === 'joined' || e.type === 'over') return;
   if (ui.game) ui.game.event(e);
   else waiting.push(e);

@@ -48,35 +48,47 @@ export function sumsFor(tiles, way, place) {
   });
 }
 
-// The shortest way to every number from 101 to 999 that these six can make: about a million sums, done in a blink.
+// The shortest way to every number from 101 to 999 that these six can make: about a million sums. Everybody waits for
+// this, on a phone too, so it makes no lists on the way, only for a way worth keeping.
 export function explore(tiles) {
   const ways = new Map();
-  const values = [...tiles];
-  const way = [];
-  const reach = (value) => {
-    if (value < LOWEST || value > HIGHEST) return;
-    if ((ways.get(value)?.length ?? TILES) > way.length) ways.set(value, way.map((step) => [...step]));
-  };
-  const go = (open) => {
-    for (let i = 0; i < open.length; i++) {
-      for (let j = i + 1; j < open.length; j++) {
-        const [a, b] = [values[open[i]], values[open[j]]];
-        const rest = open.filter((_, k) => k !== i && k !== j);
-        const least = Math.min(a, b);
-        for (const sign of SIGNS) {
-          if (least === 1 && (sign === '×' || sign === '÷')) continue;
-          const made = combine(a, b, sign);
-          if (made === null || made === least) continue;
-          way.push([open[i], open[j], sign]);
-          values.push(made);
-          reach(made);
-          if (rest.length) go([...rest, values.length - 1]);
-          values.pop();
-          way.pop();
+  const steps = TILES - 1;
+  const shortest = new Uint8Array(HIGHEST + 1).fill(TILES);
+  const values = new Float64Array(TILES + steps);
+  const [ones, others, signs] = [0, 1, 2].map(() => new Uint8Array(steps));
+  const tables = Array.from({ length: steps }, () => new Uint8Array(TILES));
+  values.set(tiles);
+  tables[0].forEach((_, i, table) => { table[i] = i; });
+
+  function go(step, lie) {
+    const table = tables[step];
+    const next = tables[step + 1];
+    const place = TILES + step;
+    for (let i = 0; i < lie; i++) {
+      for (let j = i + 1; j < lie; j++) {
+        ones[step] = table[i];
+        others[step] = table[j];
+        const more = Math.max(values[table[i]], values[table[j]]);
+        const less = Math.min(values[table[i]], values[table[j]]);
+        if (lie > 2) {
+          for (let k = 0, rest = 0; k < lie; k++) if (k !== i && k !== j) next[rest++] = table[k];
+          next[lie - 2] = place;
+        }
+        // Times one and divided by one lead nowhere.
+        for (let sign = 0; sign < (less === 1 ? 2 : 4); sign++) {
+          const made = sign === 0 ? more + less : sign === 1 ? more - less : sign === 2 ? more * less : more / less;
+          if (made === 0 || made === less || made !== Math.floor(made)) continue;
+          signs[step] = sign;
+          values[place] = made;
+          if (made >= LOWEST && made <= HIGHEST && shortest[made] > step + 1) {
+            shortest[made] = step + 1;
+            ways.set(made, Array.from({ length: step + 1 }, (_, n) => [ones[n], others[n], SIGNS[signs[n]]]));
+          }
+          if (lie > 2) go(step + 1, lie - 1);
         }
       }
     }
-  };
-  go(tiles.map((_, i) => i));
+  }
+  go(0, TILES);
   return ways;
 }

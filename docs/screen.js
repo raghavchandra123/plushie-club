@@ -163,7 +163,7 @@ function renderGame() {
 function onEvent(e) {
   if (e.type === 'joined') {
     const player = state.players.find((p) => p.id === e.id);
-    play('wake', player?.seat * 2);
+    play('wake', player?.seat);
     if (view === 'lounge') replay(ui.toys.get(player.plushie), 'woke');
     return;
   }

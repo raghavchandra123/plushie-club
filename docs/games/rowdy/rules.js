@@ -24,5 +24,12 @@ export const ITEMS = {
   gift: { name: 'Gift', kind: 'help', does: 'Fills your selected square, plus one more.' },
 };
 
+export function clockFace(ms) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+export const ordinal = (n) => `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n] ?? 'th'}`;
+
 export const FRUIT = ['🍎', '🍌', '🍇', '🍉', '🥝', '🍊', '🍍', '🍒', '🥥'];
 export const REACTIONS = ['😂', '😱', '🔥', '👏', '😭', '🫵'];

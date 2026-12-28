@@ -1,7 +1,12 @@
+import { plushieHead } from '../../art/plushies.js';
+import { standings } from '../../shared/standings.js';
 import { createTaps } from '../../shared/taps.js';
 import { h, replay } from '../../shared/ui.js';
+import { ordinal } from '../rowdy/rules.js';
+import { createCompany } from './company.js';
 import { createDemo } from './demo.js';
 import { KINDS, worth } from './kinds.js';
+import { URGENT, createKitchen, soundsOf } from './moments.js';
 import { createTray } from './tray.js';
 
 const SHORTEST = 3;
@@ -9,7 +14,7 @@ const SAY_MS = 1300;
 const GIVE_UP_MS = 2500;
 const WHY = { gone: 'Too late', word: 'Not a word', had: 'Already found' };
 
-export function mount(root, { me, players, send, buzz, now }) {
+export function mount(root, { me, players, send, buzz, now, hasTV, play, tune }) {
   const clock = h('b', { class: 'nb-clock display' });
   const score = h('b', { class: 'nb-score display' }, '0');
   const word = h('div', { class: 'nb-word display' });
@@ -23,7 +28,10 @@ export function mount(root, { me, players, send, buzz, now }) {
     return h('button', { class: 'card nb-kind', type: 'button', 'data-kind': kind, onclick: () => { buzz(15); send({ do: 'choose', kind }); } },
       demo.node, h('span', {}, h('b', {}, name), says.map((line) => h('small', {}, line))));
   }));
-  root.append(choice, h('div', { class: 'nb-top' }, clock, score), word, table, found);
+  // Without a TV this is where the others are.
+  const company = hasTV ? null : createCompany(players, me);
+  const news = h('div', { class: 'nb-news' });
+  root.append(choice, h('div', { class: 'nb-top' }, clock, score), ...company ? [company.node, news] : [], word, table, found);
   let state = null;
   let tray = null;
   let path = [];
@@ -31,6 +39,7 @@ export function mount(root, { me, players, send, buzz, now }) {
   let sent = null;
   let quiet = null;
   const taps = createTaps();
+  const kitchen = createKitchen({ play, tune });
 
   const letters = (cells) => cells.map((cell) => state.tiles[cell].letter).join('');
   const isClassic = () => state.kind === 'classic';
@@ -121,11 +130,12 @@ export function mount(root, { me, players, send, buzz, now }) {
     if (!state || state.phase === 'choose') return;
     const { phase, ends, left } = state;
     const seconds = phase === 'over' ? 0 : Math.max(0, Math.ceil((ends === null ? left : ends - now()) / 1000));
+    kitchen.hear(state, seconds);
     const print = `${phase} ${seconds} ${ends === null}`;
     if (print === shown) return;
     shown = print;
     clock.textContent = phase === 'ready' ? '' : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-    clock.classList.toggle('hurry', phase === 'play' && seconds <= 10);
+    clock.classList.toggle('hurry', phase === 'play' && seconds <= URGENT);
     const isWaiting = ends === null && phase !== 'over';
     cover.hidden = phase !== 'ready' && !isWaiting;
     cover.classList.toggle('words', isWaiting);
@@ -168,7 +178,9 @@ export function mount(root, { me, players, send, buzz, now }) {
       buzz(60);
     }
     if (isClassic()) drawFound(mine.words);
-    const mark = String(isClassic() && state.phase !== 'over' ? state.counts[me.seat] : state.scores[me.seat]);
+    const numbers = isClassic() && state.phase !== 'over' ? state.counts : state.scores;
+    company?.update(numbers, state.scores);
+    const mark = String(numbers[me.seat]);
     if (score.textContent !== mark) {
       score.textContent = mark;
       if (!isFirst) replay(score, 'nb-up');
@@ -179,8 +191,14 @@ export function mount(root, { me, players, send, buzz, now }) {
   }
 
   function event(e) {
+    // One's own bite is heard from one's own finger.
+    if (e.by !== me.id) for (const sound of soundsOf(e)) play(...sound);
     if (e.type === 'start') buzz(80);
-    if (e.type === 'ate') tray.ate(e.ids, players.find((p) => p.id === e.by).seat);
+    if (e.type === 'ate') {
+      const { seat, plushie } = players.find((p) => p.id === e.by);
+      tray.ate(e.ids, seat);
+      if (e.by !== me.id) news.replaceChildren(h('p', { class: `seat${seat}` }, h('span', { html: plushieHead(plushie, 'joy') }), h('b', {}, e.word), `+${e.points}`));
+    }
     if (e.by !== me.id || !['ate', 'found', 'no'].includes(e.type)) return;
     const cells = e.ids.map((id) => id % state.tiles.length);
     if (String(sent?.cells) === String(cells)) {
@@ -202,9 +220,23 @@ export function mount(root, { me, players, send, buzz, now }) {
     if (!finger) say(`${made.toUpperCase()} +${points}`, 'good');
   }
 
+  // How it ended: everybody's best word, or in the classic kind all of them, with those crossed out that several had.
+  function sheet() {
+    const { scores, counts, best, lists } = state;
+    const most = Math.max(...scores);
+    const about = (seat) => {
+      if (!counts[seat]) return h('small', {}, 'No words');
+      if (lists) return h('div', { class: 'nb-list' }, lists[seat].map((one) => h('span', { class: one.shared && 'shared' }, one.word, !one.shared && h('i', {}, worth(one.word.length)))));
+      return h('div', { class: 'nb-best' }, h('b', {}, best[seat].word), h('small', {}, `${ordinal(1 + scores.filter((score) => score > scores[seat]).length)} · ${counts[seat]} ${counts[seat] === 1 ? 'word' : 'words'}`));
+    };
+    return standings([...players].sort((a, b) => scores[b.seat] - scores[a.seat]).map((player) => (
+      { player, about: about(player.seat), score: scores[player.seat], isFirst: most > 0 && scores[player.seat] === most })));
+  }
+
   return {
     update,
     event,
+    sheet,
     close() {
       endChoice();
       tray?.close();
