@@ -1,5 +1,5 @@
-import { plushieHead } from '../../art/plushies.js';
-import { h, replay } from '../../shared/ui.js';
+import { plushieHead } from '../art/plushies.js';
+import { h, replay } from './ui.js';
 
 // Everybody in a row on a phone without a TV, a number under each head and the best on the left. Whoever overtakes glides past.
 export function createCompany(players, me) {

@@ -76,6 +76,16 @@ h1 { font-size: 2.1rem; line-height: 1.1; text-align: center; }
 .standing.first { box-shadow: inset 0 0 0 .1rem var(--brass); }
 .standing.first > b { color: var(--brass-light); }
 
+/* Everybody in a row, on phones without a TV. */
+.co-row { position: relative; flex: none; width: min(100% - 1.2rem, var(--of) * 4rem); height: 3.1rem; z-index: 2; }
+.co-one { position: absolute; left: 0; top: 0; width: calc(100% / var(--of)); display: grid; justify-items: center; transform: translateX(calc(var(--at, 0) * 100%)); transition: transform .5s cubic-bezier(.3, 1.2, .5, 1); }
+.co-one > span { width: 2.3rem; height: 2.3rem; padding: .14rem; border-radius: 50%; background: var(--thread); }
+.co-one > b { position: relative; min-width: 1.7rem; margin-top: -.45rem; padding: .02rem .3rem .08rem; border-radius: .6rem; text-align: center; font-size: 1.05rem; line-height: 1.1; font-weight: 760; font-variant-numeric: lining-nums tabular-nums; color: var(--ink); background: var(--ivory); }
+.co-one.mine > b { background: var(--thread); }
+.co-one.first > span { box-shadow: 0 0 0 .14rem var(--room), 0 0 0 .26rem var(--brass-light); }
+.co-up { animation: co-up .4s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes co-up { from { transform: scale(1.35); } }
+
 /* A game for two thumbs is held sideways. A phone that keeps its screen upright shows it turned a quarter. */
 [data-view="sideways"] { font-size: min(4.2vmin, 2.25vmax, 22px); }
 [data-view="sideways"] .ending { display: grid; grid-template-columns: auto auto; place-content: center; justify-items: center; gap: .5rem 2.6rem; }
