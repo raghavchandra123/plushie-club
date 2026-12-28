@@ -248,8 +248,10 @@ if (part === 'phones') {
 
   if (kind === 'fresh') {
     await sleep(2000);
-    const [[word, path], [, other]] = wordsOn(await state());
-    await swipe(ann, other, { letGo: false });
+    const now = await state();
+    const [[word, path]] = wordsOn(now);
+    const beside = now.tiles.findIndex((_, cell) => (cell + 1) % now.size && !path.includes(cell) && !path.includes(cell + 1));
+    await swipe(ann, [beside, beside + 1], { letGo: false });
     await swipe(bob, path);
     check('who eats what is told on the phones of the others', await until(async () => (await Promise.all(phones.filter((page) => page !== bob).map((page) => text(page, '.nb-news')))).every((t) => t.startsWith(word) && t.includes('+')), 1500), `${word}, ${await text(ann, '.nb-news')}`);
     await sleep(250);
