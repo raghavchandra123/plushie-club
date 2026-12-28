@@ -1,7 +1,7 @@
 import { nameOf, plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
-import { createTaps } from '../../shared/taps.js';
 import { standings } from '../../shared/standings.js';
+import { createTaps } from '../../shared/taps.js';
 import { createTimers, h, replay } from '../../shared/ui.js';
 import { createCompany } from '../nibbles/company.js';
 import { COUNT_MS, LARGE, TOLD_MS } from './logic.js';
@@ -211,7 +211,7 @@ export function mount(root, { me, players, send, buzz, now, hasTV, play, tune })
     return h('div', { class: `fg-plates${players.length > 4 ? ' pairs' : ''}` }, tellingOrder(answers).reverse().map((seat) => plates[seat].node));
   }
 
-  // The TV tells first who came closest, and the phones say no more than their own number until then.
+  // The TV tells first who came closest, and the phones say no more than their own number until then. Without one they tell it.
   function drawShow() {
     const { answers, example } = state.show;
     const own = answers[me.seat];
