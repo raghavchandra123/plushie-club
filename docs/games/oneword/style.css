@@ -1,5 +1,5 @@
 /* The word cards, on the TV and on the phones */
-.game-oneword { --claret: radial-gradient(ellipse 62% 70% at 50% 42%, #ffffff14, transparent 45%, #1f060dcc), var(--nap), #64192a; --gold: linear-gradient(168deg, #fbeabb, #e2bb67 55%, #c79a45); }
+.game-oneword, .ow-sheet { --claret: radial-gradient(ellipse 62% 70% at 50% 42%, #ffffff14, transparent 45%, #1f060dcc), var(--nap), #64192a; --gold: linear-gradient(168deg, #fbeabb, #e2bb67 55%, #c79a45); }
 .ow-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-content: center; }
 .ow-card { display: grid; place-items: center; min-width: 0; padding: 0; transition: transform .25s cubic-bezier(.3, 1.4, .5, 1), opacity .3s, box-shadow .2s; }
 .ow-card b { font-weight: 740; line-height: 1; letter-spacing: .015em; text-transform: uppercase; white-space: nowrap; }
@@ -142,6 +142,20 @@
 .phone .late .ow-card.missed { box-shadow: 0 0 0 .2rem var(--ivory); }
 .phone .ow-card.sprung { z-index: 2; transform: scale(1.2); }
 .phone .ow-sprung { font-size: 1.8rem; }
+
+/* Without a TV: earlier clues that still have words to find, and at the end the cards with both maps. */
+.ow-past { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem .5rem; }
+.ow-past:empty { display: none; }
+.ow-past span { display: flex; align-items: center; gap: .4rem; padding: .16rem .6rem; border-radius: 1rem; font-size: 1.02rem; font-weight: 650; line-height: 1.3; text-transform: uppercase; background: #0a1914a0; }
+.phone .ow-sheet .ow-board { grid-template-rows: repeat(5, 3.8rem); }
+.phone .ow-sheet .ow-card { align-content: start; padding-top: .75rem; }
+.phone .ow-sheet .ow-sign { top: auto; bottom: .25rem; width: 1.5rem; font-size: .9rem; }
+.phone .ow-sheet .ow-sign.ow-side0 { left: .3rem; right: auto; }
+.phone .ow-sheet .ow-sign.ow-side1 { right: .3rem; }
+.phone .ow-sheet .ow-card.found { color: var(--ink); background: var(--gold); box-shadow: 0 .14rem 0 var(--brass-deep); }
+.phone .ow-sheet .ow-card.sprung { z-index: 0; grid-template-rows: auto; transform: none; box-shadow: 0 0 0 .16rem var(--leather-light); }
+.phone .ow-sheet .ow-trap { background: #17151a; box-shadow: 0 0 0 .1em var(--ivory); }
+.phone .ow-sheet .ow-sprung { display: none; }
 
 .ow-compose { display: flex; align-items: center; gap: .7rem; }
 .ow-compose .chip { flex: none; width: 3.5rem; height: 3.5rem; font-size: 1.7rem; }

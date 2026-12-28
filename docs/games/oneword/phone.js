@@ -2,14 +2,15 @@ import { nameOf, plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
 import { h, replay } from '../../shared/ui.js';
 import { clash } from './logic.js';
-import { capital, clueNumber, createBoard, drawStakes, fitDisplay, pips, sideOf } from './parts.js';
+import { soundOf } from './moments.js';
+import { capital, clueNumber, createBoard, drawStakes, fitDisplay, lookBack, pips, sideOf } from './parts.js';
 
 const KEYS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const LONGEST = 14;
 const TRUST_MS = 1500;
 const SEEN_MS = 1500;
 
-export function mount(root, { me, players, send, buzz }) {
+export function mount(root, { me, players, send, buzz, hasTV, play }) {
   const on = (id) => players.find((p) => p.id === id);
   const mine = sideOf(me);
   const across = 1 - mine;
@@ -17,7 +18,8 @@ export function mount(root, { me, players, send, buzz }) {
   const pair = players.length === 2;
   const top = h('div', { class: 'ow-top' });
   const foot = h('div', { class: 'ow-foot' });
-  const phone = h('div', { class: 'ow-phone' }, top, foot);
+  const past = h('div', { class: 'ow-past' });
+  const phone = h('div', { class: 'ow-phone' }, top, !hasTV && past, foot);
   let state = null;
   let map = null;
   let board = null;
@@ -198,6 +200,17 @@ export function mount(root, { me, players, send, buzz }) {
     top.replaceChildren(...[heading(), role !== 'over' && h('p', {}, cue())].filter(Boolean));
   }
 
+  // The clues before this one that somebody still has words to find for.
+  function drawPast() {
+    const { side, clues, phase } = state;
+    const whose = { last: across, rely: mine }[role] ?? side;
+    const open = (['guess', 'rest'].includes(phase) ? clues.slice(0, -1) : clues).filter(({ by, n, got }) => sideOf(on(by)) === whose && got < n);
+    const key = JSON.stringify(role === 'give' || role === 'over' ? [] : open);
+    if (past.dataset.key === key) return;
+    past.dataset.key = key;
+    past.replaceChildren(...JSON.parse(key).map(({ by, word: said, n, got }) => h('span', { class: `seat${on(by).seat}` }, said, pips(n, got))));
+  }
+
   function drawFoot() {
     if (role === 'give') {
       ui.slate.replaceChildren(h('span', { style: fitDisplay(word, 8.2) }, word ? capital(word) : ''), h('i'), clueNumber(links.size));
@@ -230,6 +243,7 @@ export function mount(root, { me, players, send, buzz }) {
     phone.classList.toggle('late', !state.giver);
     board.draw(look);
     drawTop();
+    drawPast();
     drawFoot();
   }
 
@@ -264,7 +278,16 @@ export function mount(root, { me, players, send, buzz }) {
       if (asked && (asked.move !== state.moves[mine] || !trusted(asked.at))) asked = null;
       draw();
     },
-    event(e) { EVENTS[e.type]?.(e); },
+    event(e) {
+      play(...soundOf(e));
+      EVENTS[e.type]?.(e);
+    },
+    // Both maps, with whose word was whose.
+    sheet() {
+      const all = createBoard(state.words, 'div');
+      all.draw(lookBack(state, players));
+      return h('div', { class: 'ow-sheet' }, all.node);
+    },
     close() { clearTimeout(pause); },
   };
 }
