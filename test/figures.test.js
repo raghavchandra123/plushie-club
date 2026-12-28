@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { COUNT_MS, DEAL_MS, GRACE_MS, Game, LAST_MS, PICK_MS, pointsFor, roundsFor } from '../docs/games/figures/logic.js';
 import { combine, explore, follow, sumsFor } from '../docs/games/figures/sums.js';
@@ -53,6 +54,11 @@ test('every way that is found leads where it says', () => {
   assert.ok(ways.size > 700);
   for (const [value, way] of ways) assert.equal(follow(SIX, way).values.at(-1), value);
   assert.equal(ways.get(300).length, 1);
+});
+
+test('the same tiles always give the same ways in the same order, so a seed always deals the same', () => {
+  const print = (tiles) => createHash('sha1').update(JSON.stringify([...explore(tiles)])).digest('hex').slice(0, 16);
+  assert.deepEqual([[25, 50, 75, 100, 1, 2], [100, 3, 3, 7, 8, 10], [75, 9, 8, 7, 6, 5], [50, 25, 10, 10, 5, 1]].map(print), ['a948052a50c2ff0b', '95e06c3c7fbe4ec5', 'f4d6e55a8dec5a41', '2724ecea5591cf7d']);
 });
 
 test('the points of the show', () => {

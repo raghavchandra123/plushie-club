@@ -1,30 +1,20 @@
 import { nameOf, plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
-import { h, replay } from '../../shared/ui.js';
+import { createTimers, h, replay } from '../../shared/ui.js';
 import { createClock } from './clock.js';
 import { COUNT_MS, DEAL_MS, TOLD_MS } from './logic.js';
+import { URGENT_MS, createTune, playDeal, playTelling, soundOf, tellingOrder } from './moments.js';
 import { TILES } from './sums.js';
 import { awayFrom, face, kindOf, sumLine } from './tiles.js';
 
-const URGENT_MS = 10_000;
-const FLIP_FROM = 300;
-const FLIP_EACH = 340;
-const SPIN_MS = 1300;
-const SPIN_EACH = 70;
-const TELL_FROM = 500;
-
 export function mount(root, { players, cast, play, tune }) {
-  const timers = new Set();
-  const later = (ms, what) => {
-    const timer = setTimeout(() => { timers.delete(timer); what(); }, ms);
-    timers.add(timer);
-  };
+  const timers = createTimers();
+  const setTune = createTune(tune);
   const names = players.map((p) => nameOf(p.plushie));
   let state = null;
   let round = null;
   let shownPhase = null;
   let isTold = true;
-  let heard = '';
   let lastSecond = null;
 
   const clock = createClock();
@@ -50,12 +40,6 @@ export function mount(root, { players, cast, play, tune }) {
     ...ways,
   );
 
-  function setTune(...wanted) {
-    if (heard === wanted.join()) return;
-    heard = wanted.join();
-    tune(...wanted);
-  }
-
   function turnOver(i) {
     const value = state.tiles[i];
     tiles[i].className = `fg-tile ${kindOf(value)}`;
@@ -63,26 +47,25 @@ export function mount(root, { players, cast, play, tune }) {
   }
   const layBacks = () => tiles.forEach((tile) => { tile.className = 'fg-tile back'; tile.replaceChildren(); });
 
-  // The tiles are turned over one by one, and then the clock looks for a number.
   function deal() {
     layBacks();
     clock.say('?');
-    tiles.forEach((tile, i) => later(FLIP_FROM + i * FLIP_EACH, () => {
-      turnOver(i);
-      replay(tile, 'fg-flip');
-      play('card');
-    }));
-    const from = FLIP_FROM + TILES * FLIP_EACH + 150;
-    for (let ms = 0; ms < SPIN_MS; ms += SPIN_EACH) later(from + ms, () => { clock.say(101 + Math.floor(Math.random() * 899)); play('crumb', ms / SPIN_EACH); });
-    later(from + SPIN_MS, () => {
-      clock.say(state.target);
-      replay(clock.number, 'fg-land');
-      play('yes');
+    playDeal({
+      timers,
+      play,
+      turn(i) {
+        turnOver(i);
+        replay(tiles[i], 'fg-flip');
+      },
+      spin: clock.say,
+      land() {
+        clock.say(state.target);
+        replay(clock.number, 'fg-land');
+      },
     });
   }
 
   function lieOpen() {
-    timers.forEach(clearTimeout);
     timers.clear();
     tiles.forEach((_, i) => turnOver(i));
     clock.say(state.target);
@@ -112,7 +95,7 @@ export function mount(root, { players, cast, play, tune }) {
   // From whoever was furthest away to the closest, then the points, and then how it was done.
   function tell(isNow) {
     const { answers, example } = state.show;
-    const order = [...answers.keys()].sort((a, b) => (answers[b].away ?? Infinity) - (answers[a].away ?? Infinity));
+    const order = tellingOrder(answers);
     const winners = order.filter((seat) => answers[seat].gained);
     const finish = () => {
       isTold = true;
@@ -134,13 +117,15 @@ export function mount(root, { players, cast, play, tune }) {
       order.forEach(answer);
       return finish();
     }
-    const each = (TOLD_MS - TELL_FROM - 500) / order.length;
-    order.forEach((seat, i) => later(TELL_FROM + i * each, () => {
-      answer(seat);
-      replay(plates[seat].number.parentNode, 'fg-land');
-      play('pluck', 2 + Math.round((i * 8) / order.length));
-    }));
-    later(TOLD_MS, finish);
+    playTelling(answers, {
+      timers,
+      play,
+      answer(seat) {
+        answer(seat);
+        replay(plates[seat].number.parentNode, 'fg-land');
+      },
+    });
+    timers.after(TOLD_MS, finish);
   }
 
   function drawScores() {
@@ -195,8 +180,7 @@ export function mount(root, { players, cast, play, tune }) {
     const isWaiting = isCounting && ends === null;
     clock.show(isCounting ? ms : phase === 'pick' || phase === 'deal' ? COUNT_MS : 0);
     root.classList.toggle('waiting', isWaiting);
-    if (isCounting && !isWaiting) setTune('figures', ms <= URGENT_MS ? 2 : 1);
-    else setTune('lounge', 1);
+    setTune(state, ms);
     cue.textContent = isWaiting ? 'Waiting for company' : '';
     const second = Math.ceil(ms / 1000);
     if (!isCounting || isWaiting || second === lastSecond) return;
@@ -223,15 +207,13 @@ export function mount(root, { players, cast, play, tune }) {
       tellTime();
     },
     event(e) {
-      if (e.type === 'found') {
-        cast.hop(e.by);
-        play('cheers');
-      } else if (e.type === 'stop') play('gong');
-      else if (e.type === 'start') play('chip');
+      const sound = soundOf(e);
+      if (sound) play(sound);
+      if (e.type === 'found') cast.hop(e.by);
     },
     close() {
       clearInterval(timer);
-      timers.forEach(clearTimeout);
+      timers.clear();
     },
   };
 }
