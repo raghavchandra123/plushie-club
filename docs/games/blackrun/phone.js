@@ -88,7 +88,8 @@ export function mount(root, { me, players, send, buzz, now, hasTV, play, tune, l
     },
     sheet() {
       const { points } = state;
-      return standings(players.map((player) => ({ player, score: points[player.seat], isFirst: points[player.seat] === Math.max(...points) })).sort((a, b) => b.score - a.score));
+      const rows = players.map((player) => ({ player, score: points[player.seat], isFirst: points[player.seat] === Math.max(...points) }));
+      return h('div', { class: `br-sheet${rows.length > 4 ? ' br-sheet-many' : ''}` }, standings(rows.sort((a, b) => b.score - a.score)));
     },
     close() {
       thumbs.close();

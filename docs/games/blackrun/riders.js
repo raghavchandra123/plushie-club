@@ -1,3 +1,4 @@
+import { ease } from './camera.js';
 import { LENGTH, RAMP } from './hill.js';
 import { AIR_S, SAFE_S, TUMBLE_S } from './logic.js';
 import { RAMP_HIGH, RAMP_LONG, drawFlat } from './scenery.js';
@@ -19,8 +20,6 @@ const FAST = 9.3;
 const ROLLS = 3;
 const TURN = Math.PI * 2;
 const MEDALS = [['#f3cf6b', '#7a4e10'], ['#dfe6f2', '#56617a'], ['#e0a274', '#6b3a1c'], ['#f1e8d3', '#6d6044']];
-
-const ease = (from, to, dt, quick) => from + (to - from) * (1 - Math.exp(-dt * quick));
 
 export function createRider(player, colors, faces) {
   const toy = {};

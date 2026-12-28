@@ -50,6 +50,9 @@
 header:has(+ .br-solo) { position: relative; z-index: 1; pointer-events: none; }
 header:has(+ .br-solo) .corner-button { pointer-events: auto; background: #0b123680; }
 .br-solo .br-hill, .br-solo .br-shade { inset: calc(0px - var(--t)) auto auto calc(0px - var(--l)); width: calc(100% + var(--l) + var(--r)); height: calc(100% + var(--t) + var(--b)); }
+/* What covers the race covers it beside a notch too. */
+.br-solo ~ :is(.leave, .ending) { box-shadow: 0 0 0 5rem #0a1914f0; }
+.br-solo ~ .gone { box-shadow: 0 0 0 5rem #0a1914; }
 
 /* Each thumb has a whole half of the phone, up to its edges. */
 .br-solo .br-phone { grid-template-columns: 1fr 1fr; gap: 0; padding: 0; }
@@ -84,7 +87,10 @@ header:has(+ .br-solo) .corner-button { pointer-events: auto; background: #0b123
 .br-solo .br-rail .br-mine { width: 1.2rem; height: 1.2rem; margin: -.6rem; box-shadow: 0 0 0 .16rem #fff; z-index: 1; }
 .br-solo .br-rail::after { width: 1.9rem; height: 1.7rem; }
 .br-solo .br-count { top: 36%; font-size: 9rem; }
-.br-solo .br-board { left: 1rem; top: 5.2rem; opacity: 0; transition: opacity .3s; }
+.br-solo .br-board { left: 1rem; top: 5rem; opacity: 0; transition: opacity .3s; }
 .br-solo .br-of-many .br-rows { --row: 2.1rem; }
 .br-solo .br-of-many .br-face { width: 1.8rem; height: 1.8rem; }
 .br-solo.br-home .br-board { opacity: 1; }
+
+/* At the end more than four stand in two columns, so that nobody has to scroll. */
+.br-sheet-many .standings { grid-auto-flow: column; grid-template-rows: repeat(4, auto); grid-auto-columns: 1fr; }

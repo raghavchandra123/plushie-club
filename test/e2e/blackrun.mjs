@@ -362,6 +362,8 @@ const peek = (page) => page.evaluate(async () => {
 const shownOn = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.shown.state)));
 const SIZES = [[664, 390], [390, 664], [360, 560], [430, 800], [740, 330]];
 const WAY_MS = 70;
+// Eight pictures at once are too much for the memory of one computer.
+const blind = (pages) => Promise.all(pages.map((page) => page.evaluate(() => { CanvasRenderingContext2D.prototype.drawImage = () => {}; })));
 const words = async (pages) => (await Promise.all(pages.map((page) => page.evaluate(() => document.body.innerText)))).join(' ');
 
 // The picture fills the phone, a thumb has a half of it on either side, and nothing lies on anything else.
@@ -461,16 +463,15 @@ if (part === 'phones-race') {
     const { send } = RTCDataChannel.prototype;
     RTCDataChannel.prototype.send = function late(data) { setTimeout(() => { if (this.readyState === 'open') send.call(this, data); }, ms); };
   }, WAY_MS)));
-  for (const [seat, page] of phones.entries()) await hold(page, ...(seat % 2 ? [664, 390] : [390, 664]), seat < 3 ? 2 : 1);
-  // Eight pictures at once are too much for the memory of one computer, so only the first three draw theirs.
-  await Promise.all(phones.slice(3).map((page) => page.evaluate(() => { CanvasRenderingContext2D.prototype.drawImage = () => {}; })));
+  for (const [seat, page] of phones.entries()) await hold(page, ...(seat % 2 ? [664, 390] : [390, 664]), seat < 2 ? 2 : 1);
+  if (many > 3) await blind(phones.slice(2));
   await open(phones, 'blackrun');
   await sleep(600);
   await phones[1].shot(`br-solo-${many}-gate.png`);
   const apart = [];
   for (let run = 0; run < RUNS; run++) {
     const riding = rideOn(phones, (now) => now.phase === 'home' && now.run === run, 60);
-    await comes((now) => now.phase === 'run' && now.run === run && now.ran > 5, 20_000);
+    await comes((now) => now.phase === 'run' && now.run === run && now.ran > 4, 20_000);
     for (let i = 0; i < 12; i++) {
       const [ours, theirs] = await Promise.all([shownOn(phones[0]), shownOn(phones[1])]);
       const late = theirs.ran - ours.ran;
@@ -478,7 +479,7 @@ if (part === 'phones-race') {
     }
     await phones[0].shot(`br-solo-${many}-${run}-host.png`);
     await phones[1].shot(`br-solo-${many}-${run}-guest.png`);
-    await inClub(({ club }, from) => { club.game.state.sleds.forEach((sled) => { sled.s = Math.max(sled.s, sled.s + from); }); }, LENGTH - 190);
+    await inClub(({ club }, from) => { club.game.state.sleds.forEach((sled) => { sled.s = Math.max(sled.s, sled.s + from); }); }, LENGTH - 120);
     await comes((now) => now.sleds.some((sled) => sled.time !== null), 30_000);
     await sleep(1200);
     await phones[run % 2].shot(`br-solo-${many}-${run}-finish.png`);
@@ -509,6 +510,8 @@ if (part === 'phones-race') {
 
 if (part === 'phones-speed') {
   const phones = await party(...ALL.slice(0, many));
+  for (const page of phones.slice(2)) await hold(page, 390, 664, 1);
+  await blind(phones.slice(2));
   await open(phones, 'blackrun');
   await phaseIs('run');
   const glimpse = await inClub(({ club }) => JSON.stringify(club.game.glimpse()).length);
@@ -526,9 +529,8 @@ if (part === 'phones-speed') {
       requestAnimationFrame(function count(now) {
         pictures.push(now - last);
         last = now;
-        const began = performance.now();
         const channel = new MessageChannel();
-        channel.port1.onmessage = () => work.push(performance.now() - began);
+        channel.port1.onmessage = () => work.push(performance.now() - now);
         channel.port2.postMessage(0);
         if (now < end) requestAnimationFrame(count);
         else { const { width, height } = document.querySelector('.br-hill'); resolve({ times: pictures.slice(1), busy: work, pixels: width * height }); }
@@ -537,7 +539,7 @@ if (part === 'phones-speed') {
     await page.emulateCPUThrottling(1);
     const share = (all, k) => all.toSorted((a, b) => a - b)[Math.floor((all.length - 1) * k)];
     const rate = 1000 * times.length / times.reduce((sum, one) => sum + one);
-    check(`${seat ? 'a guest' : 'the host'} with a phone four times slower, ${dense} pixels to a point`, rate > 50, `${rate.toFixed(0)} a second, 95 of 100 within ${share(times, 0.95).toFixed(0)} ms, ${share(busy, 0.5).toFixed(1)} ms of work each, ${(pixels / 1e6).toFixed(2)} million pixels`);
+    check(`${seat ? 'a guest' : 'the host'} with a phone four times slower, ${dense} pixels to a point`, rate > 50, `${rate.toFixed(0)} a second, 95 of 100 within ${share(times, 0.95).toFixed(0)} ms, ${share(busy, 0.5).toFixed(1)} ms of work each and at most ${share(busy, 0.98).toFixed(1)} in 98 of 100, ${(pixels / 1e6).toFixed(2)} million pixels`);
   }
 }
 await done();

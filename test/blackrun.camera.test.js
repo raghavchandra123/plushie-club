@@ -70,3 +70,26 @@ test('whoever is home sees the others come in, and then everybody at the lodge',
   });
   assert.ok(arrivals > 300 && frames > 5000, `${arrivals} ${frames}`);
 });
+
+test('and whoever is still far up the hill when a run is over is taken down there', () => {
+  const table = wire(KINDS, { delay: 60, seed: 5 });
+  const camera = createCamera(only(1));
+  const phone = table.phones[1];
+  let last = null;
+  let frames = 0;
+  table.go(60, () => {
+    const { state } = table.host;
+    if (state.phase === 'run' && state.ran < 0.1) state.sleds.forEach((sled, seat) => { if (seat !== 1) sled.s = 430; });
+    const game = phone.live();
+    if (!game || game.state.run || game.over) return;
+    const view = camera.aim(game, phone.riders, 1 / 60, SCREEN);
+    if (last) assert.ok(view.eye - last.eye < 25 && view.eye - last.eye > -0.45, `from ${last.eye} to ${view.eye}`);
+    last = view;
+    if (game.state.phase !== 'home' || game.state.timer > 4) return;
+    assert.equal(game.state.sleds[1].time, null);
+    frames++;
+    const { y } = project(view, 0, LENGTH + 12);
+    assert.ok(y > 200 && y < 330, `the lodge is at ${y}`);
+  });
+  assert.ok(frames > 100, `${frames}`);
+});
