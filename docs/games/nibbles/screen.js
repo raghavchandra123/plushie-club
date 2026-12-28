@@ -1,7 +1,7 @@
 import { plushieHead } from '../../art/plushies.js';
 import { h, replay } from '../../shared/ui.js';
 import { createDemo } from './demo.js';
-import { KINDS } from './kinds.js';
+import { KINDS, worth } from './kinds.js';
 import { createTray } from './tray.js';
 
 const URGENT = 10;
@@ -112,7 +112,7 @@ export function mount(root, { players, cast, play, tune }) {
       const list = lists[seat];
       return h('div', { class: `nb-list seat${seat}` },
         h('h3', { class: 'display' }, h('span', { html: plushieHead(plushie) }), state.scores[seat]),
-        h('p', {}, list.slice(0, room).map(({ word, shared }) => h('span', { class: shared && 'shared' }, h('b', {}, word), !shared && h('i', {}, KINDS.classic.worth(word.length))))),
+        h('p', {}, list.slice(0, room).map(({ word, shared }) => h('span', { class: shared && 'shared' }, h('b', {}, word), !shared && h('i', {}, worth(word.length))))),
         list.length > room && h('small', {}, `and ${list.length - room} more`));
     }));
   }

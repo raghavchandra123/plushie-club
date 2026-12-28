@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { KINDS } from '../docs/games/nibbles/kinds.js';
+import { KINDS, worth } from '../docs/games/nibbles/kinds.js';
 import { Game, READY_MS, lexicon } from '../docs/games/nibbles/logic.js';
 import { EVERYDAY } from '../docs/games/patchwork/lexicon.js';
 import { makeQuilt, search } from '../docs/games/patchwork/board.js';
@@ -8,7 +8,7 @@ import { mulberry32 } from '../docs/shared/rng.js';
 
 const IDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const TOYS = ['henry', 'peter', 'kenny', 'dino', 'pugly', 'brock', 'jasper', 'jeffrey'];
-const { seconds: SECONDS, worth } = KINDS.fresh;
+const SECONDS = KINDS.fresh.seconds;
 function begin(count = 2, { keepsake = null, seed = 1, kind = 'fresh' } = {}) {
   const game = new Game({ players: IDS.slice(0, count), plushies: TOYS.slice(0, count), rng: mulberry32(seed), keepsake });
   const here = [...game.state.players];
@@ -277,17 +277,13 @@ test('classic: a word that two have found counts for neither', () => {
   go(KINDS.classic.seconds * 1000 - 500);
   assert.equal(game.over, false, 'three minutes are longer than two');
   go(600);
-  assert.deepEqual(game.publicState().scores, [2, 1]);
+  assert.deepEqual(game.publicState().scores, [4, 1], 'a longer word is worth more here too');
   assert.deepEqual(game.publicState().lists, [
     [{ word: 'cats', shared: false }, { word: 'red', shared: false }, { word: 'cat', shared: true }],
     [{ word: 'dog', shared: false }, { word: 'cat', shared: true }],
   ]);
-  assert.deepEqual(game.result, { winners: ['a'], title: 'Mr. Henry wins', note: '2 points' });
+  assert.deepEqual(game.result, { winners: ['a'], title: 'Mr. Henry wins', note: '4 points' });
   assert.deepEqual(game.keepsake, { best: { word: 'cats', plushie: 'henry' } });
-});
-
-test('classic: the points are those of the game in the box', () => {
-  assert.deepEqual([3, 4, 5, 6, 7, 8, 12].map(KINDS.classic.worth), [1, 1, 2, 3, 5, 11, 11]);
 });
 
 test('classic: it can end with no points at all', () => {

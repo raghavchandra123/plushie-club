@@ -1,7 +1,7 @@
 import { Lexicon, RARE } from '../patchwork/lexicon.js';
 import { RUDE, WORDS } from '../patchwork/words.js';
 import { winTitle } from '../../shared/winners.js';
-import { KINDS } from './kinds.js';
+import { KINDS, worth } from './kinds.js';
 import { larderOf, serve } from './letters.js';
 
 export const READY_MS = 3500;
@@ -87,7 +87,7 @@ export class Game {
     if (eaten.some((tile, i) => tile.id !== ids[i])) return refuse('gone');
     const word = this.read(ids);
     if (lexicon.level(word) < RARE) return refuse('word');
-    const points = KINDS.fresh.worth(word.length);
+    const points = worth(word.length);
     words.push({ seat, word, points });
     scores[seat] += points;
     this.refill(ids.map((id) => this.cellOf(id)));
@@ -101,7 +101,7 @@ export class Game {
     const word = this.read(ids);
     const why = lexicon.level(word) < RARE ? 'word' : words.some((one) => one.seat === seat && one.word === word) && 'had';
     if (why) return this.events.push({ type: 'no', by, why, ids });
-    words.push({ seat, word, points: KINDS.classic.worth(word.length) });
+    words.push({ seat, word, points: worth(word.length) });
     this.events.push({ type: 'found', by, ids });
   }
 

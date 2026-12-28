@@ -1,7 +1,7 @@
 import { createTaps } from '../../shared/taps.js';
 import { h, replay } from '../../shared/ui.js';
 import { createDemo } from './demo.js';
-import { KINDS } from './kinds.js';
+import { KINDS, worth } from './kinds.js';
 import { createTray } from './tray.js';
 
 const SHORTEST = 3;
@@ -196,7 +196,7 @@ export function mount(root, { me, players, send, buzz, now }) {
       return;
     }
     const made = e.word ?? letters(cells);
-    const points = KINDS[state.kind].worth(made.length);
+    const points = worth(made.length);
     taps.good(points);
     buzz([20, 30, 40]);
     if (!finger) say(`${made.toUpperCase()} +${points}`, 'good');
