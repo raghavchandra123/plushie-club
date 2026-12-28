@@ -2,7 +2,7 @@ import { plushieHead } from '../../art/plushies.js';
 import { h, replay } from '../../shared/ui.js';
 import { createDemo } from './demo.js';
 import { KINDS, worth } from './kinds.js';
-import { URGENT, createKitchen } from './kitchen.js';
+import { URGENT, createKitchen, soundsOf } from './moments.js';
 import { createTray } from './tray.js';
 
 const JOY_MS = 1100;
@@ -146,21 +146,15 @@ export function mount(root, { players, cast, play, tune }) {
       tellTime();
     },
     event(e) {
-      if (e.type === 'start') play('yes');
-      else if (e.type === 'stop') play('thump');
-      else if (e.type === 'ate') {
+      for (const sound of soundsOf(e)) play(...sound);
+      if (e.type === 'ate') {
         const { seat } = players.find((p) => p.id === e.by);
         const row = rows[seat];
         tray.ate(e.ids, seat);
         cheer(e.by, row);
         say(seat, e);
         replay(row.word, 'nb-pop');
-        play('eat', e.points);
-        play('land', e.ids.length);
-      } else if (e.type === 'found') {
-        cheer(e.by, rows[players.find((p) => p.id === e.by).seat]);
-        play('eat', 1);
-      }
+      } else if (e.type === 'found') cheer(e.by, rows[players.find((p) => p.id === e.by).seat]);
     },
     close() {
       endChoice();

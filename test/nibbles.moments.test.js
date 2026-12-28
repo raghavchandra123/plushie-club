@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createKitchen } from '../docs/games/nibbles/kitchen.js';
+import { createKitchen } from '../docs/games/nibbles/moments.js';
 
 function listen() {
   const heard = [];

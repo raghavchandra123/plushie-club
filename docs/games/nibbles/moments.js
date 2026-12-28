@@ -1,6 +1,14 @@
 export const URGENT = 10;
 const WARM = 30;
 
+// What a moment of the game sounds like.
+export const soundsOf = ({ type, points, ids }) => ({
+  start: [['yes']],
+  stop: [['thump']],
+  ate: [['eat', points], ['land', ids?.length]],
+  found: [['eat', 1]],
+})[type] ?? [];
+
 // What the kitchen sounds like while the time goes by, the same on the TV and on a phone without one.
 export function createKitchen({ play, tune }) {
   let heard = '';

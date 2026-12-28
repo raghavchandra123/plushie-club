@@ -6,7 +6,7 @@ import { ordinal } from '../rowdy/rules.js';
 import { createCompany } from './company.js';
 import { createDemo } from './demo.js';
 import { KINDS, worth } from './kinds.js';
-import { URGENT, createKitchen } from './kitchen.js';
+import { URGENT, createKitchen, soundsOf } from './moments.js';
 import { createTray } from './tray.js';
 
 const SHORTEST = 3;
@@ -190,23 +190,15 @@ export function mount(root, { me, players, send, buzz, now, hasTV, play, tune })
     if (!finger && !word.matches('.good, .bad')) hint();
   }
 
-  // What the others do. Their own bite everybody hears from their own finger.
-  function hearOf(e) {
-    if (e.type === 'start') play('yes');
-    if (e.type === 'stop') play('thump');
-    if (e.by === me.id) return;
-    if (e.type === 'found') play('eat', 1);
-    if (e.type !== 'ate') return;
-    const { seat, plushie } = players.find((p) => p.id === e.by);
-    news.replaceChildren(h('p', { class: `seat${seat}` }, h('span', { html: plushieHead(plushie, 'joy') }), h('b', {}, e.word), `+${e.points}`));
-    play('eat', e.points);
-    play('land', e.ids.length);
-  }
-
   function event(e) {
-    hearOf(e);
+    // One's own bite is heard from one's own finger.
+    if (e.by !== me.id) for (const sound of soundsOf(e)) play(...sound);
     if (e.type === 'start') buzz(80);
-    if (e.type === 'ate') tray.ate(e.ids, players.find((p) => p.id === e.by).seat);
+    if (e.type === 'ate') {
+      const { seat, plushie } = players.find((p) => p.id === e.by);
+      tray.ate(e.ids, seat);
+      if (e.by !== me.id) news.replaceChildren(h('p', { class: `seat${seat}` }, h('span', { html: plushieHead(plushie, 'joy') }), h('b', {}, e.word), `+${e.points}`));
+    }
     if (e.by !== me.id || !['ate', 'found', 'no'].includes(e.type)) return;
     const cells = e.ids.map((id) => id % state.tiles.length);
     if (String(sent?.cells) === String(cells)) {
@@ -234,8 +226,8 @@ export function mount(root, { me, players, send, buzz, now, hasTV, play, tune })
     const most = Math.max(...scores);
     const about = (seat) => {
       if (!counts[seat]) return h('small', {}, 'No words');
-      if (lists) return h('p', { class: 'nb-list' }, lists[seat].map((one) => h('span', { class: one.shared && 'shared' }, one.word, !one.shared && h('i', {}, worth(one.word.length)))));
-      return h('p', { class: 'nb-best' }, h('b', {}, best[seat].word), h('small', {}, `${ordinal(1 + scores.filter((score) => score > scores[seat]).length)} · ${counts[seat]} ${counts[seat] === 1 ? 'word' : 'words'}`));
+      if (lists) return h('div', { class: 'nb-list' }, lists[seat].map((one) => h('span', { class: one.shared && 'shared' }, one.word, !one.shared && h('i', {}, worth(one.word.length)))));
+      return h('div', { class: 'nb-best' }, h('b', {}, best[seat].word), h('small', {}, `${ordinal(1 + scores.filter((score) => score > scores[seat]).length)} · ${counts[seat]} ${counts[seat] === 1 ? 'word' : 'words'}`));
     };
     return standings([...players].sort((a, b) => scores[b.seat] - scores[a.seat]).map((player) => (
       { player, about: about(player.seat), score: scores[player.seat], isFirst: most > 0 && scores[player.seat] === most })));
