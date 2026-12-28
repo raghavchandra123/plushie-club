@@ -86,6 +86,11 @@ export function createPiste(root, { players, own, swatches, camera, most, play, 
     view = camera.aim(game, riders, dt, canvas);
 
     const isInView = ({ y, size }) => y > -2 && y < view.tall + 5 * size;
+    // A wide phone sees past the side of the snow.
+    if (own !== undefined) {
+      ctx.fillStyle = light.woods;
+      ctx.fillRect(0, 0, view.wide, view.tall);
+    }
     lay(ctx, view, shown.snow);
     drawLine(ctx, view, 0);
     drawLine(ctx, view, LENGTH);
