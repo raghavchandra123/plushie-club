@@ -1,6 +1,7 @@
 // Plays the Black Run on one TV page and several phones, with two thumbs on each.
-// Usage: node tools/guard.mjs node test/e2e/blackrun.mjs [controls|sideways|race|leaver|late|sizes] [how many in a race]
-import { createHill } from '../../docs/games/blackrun/hill.js';
+// Without a TV (phones, phones-race and phones-speed) the first phone runs the club, and every phone shows the race itself.
+// Usage: node tools/guard.mjs node test/e2e/blackrun.mjs [controls|sideways|race|leaver|late|sizes|phones|phones-race|phones-speed] [how many]
+import { createHill, LENGTH } from '../../docs/games/blackrun/hill.js';
 import { EDGE, HOME_S, RUNS } from '../../docs/games/blackrun/logic.js';
 import { mulberry32 } from '../../docs/shared/rng.js';
 import { Bot, PEOPLE } from '../blackrun.bots.js';
@@ -12,7 +13,7 @@ const ALL = ['henry', 'peter', 'kenny', 'dino', 'pugly', 'brock', 'jasper', 'jef
 const WHO = ['keen', 'casual', 'shaky', 'casual', 'keen', 'casual', 'shaky', 'casual'];
 const INSET = 0.19;
 
-const { tv, party, open, inClub, done } = await start(part === 'race' ? { width: 1920, height: 1080 } : {});
+const { tv, party, open, inClub, done } = await start(part === 'race' ? { width: 1920, height: 1080 } : part.startsWith('phones') ? { onPhones: ALL[0] } : {});
 
 const race = () => inClub(({ club }) => ({ ...JSON.parse(JSON.stringify(club.game.state)), over: club.game.over }));
 const sledOf = async (seat) => (await race()).sleds[seat];
@@ -118,7 +119,7 @@ if (part === 'controls') {
   check('and says for whom', /Peter/.test(await tv.$eval('.br-sign', (s) => s.textContent)));
 }
 
-const hold = (page, width, height) => page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const hold = (page, width, height, deviceScaleFactor = 2) => page.setViewport({ width, height, deviceScaleFactor, isMobile: true, hasTouch: true });
 // Where things are for whoever holds the phone sideways, whichever way its screen is drawn.
 const held = (page, ...names) => page.evaluate((all) => {
   const isTurned = innerHeight > innerWidth;
@@ -350,6 +351,193 @@ if (part === 'sizes') {
     await page.shot(`br-phone-${width}.png`);
     check(`both thumbs fit a phone of ${width} by ${height}`, await fits(page));
     await off();
+  }
+}
+// The game that a phone shows, whether it runs it or only follows it.
+const peek = (page) => page.evaluate(async () => {
+  const { Game } = await import(new URL('games/blackrun/logic.js', document.baseURI));
+  const { tick } = Game.prototype;
+  Game.prototype.tick = function seen(...rest) { window.shown = this; return tick.apply(this, rest); };
+});
+const shownOn = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.shown.state)));
+const SIZES = [[664, 390], [390, 664], [360, 560], [430, 800], [740, 330]];
+const WAY_MS = 70;
+const words = async (pages) => (await Promise.all(pages.map((page) => page.evaluate(() => document.body.innerText)))).join(' ');
+
+// The picture fills the phone, a thumb has a half of it on either side, and nothing lies on anything else.
+async function lies(page) {
+  const { boxes, ...screen } = await held(page, '.br-hill', '.br-pad', '.br-tuck', '.br-lane', '.br-knob', '.br-tuck span', '.br-rail', '.corner-button', 'header .tiny-head', '.br-rank', '.br-runs');
+  const [hill, pad, tuck, lane, knob, button, rail, home, head, rank, runs] = boxes;
+  const isWhole = (box) => box.left <= 0.5 && box.top <= 0.5 && box.bottom >= screen.tall - 0.5;
+  // Where the own sled stands, and the way right ahead of it.
+  const own = { left: screen.wide * 0.22, right: screen.wide * 0.78, bottom: screen.tall * 0.6 };
+  const isClear = (box) => box.right < own.left || box.left > own.right || box.top > own.bottom;
+  return boxes.every((box) => isIn(box, screen)) && isWhole(hill) && hill.right >= screen.wide - 0.5 && isWhole(pad) && Math.abs(pad.right - screen.wide / 2) < 1 && Math.abs(tuck.left - pad.right) < 1
+    && [lane, knob, button, rail, home, head, rank, runs].every(isClear) && head.right <= rank.left && rank.bottom <= lane.top && home.bottom <= rail.top && rail.bottom <= button.top;
+}
+
+if (part === 'phones') {
+  const [henry, peter] = await party('henry', 'peter');
+  await Promise.all([henry, peter].map(peek));
+  await open([henry, peter], 'blackrun');
+  check('both say what the thumbs do', await until(async () => /Slide to steer[^]*Hold to go faster/.test(await henry.evaluate(() => document.body.innerText)) && /Slide to steer/.test(await words([peter])), 3000));
+  await sleep(900);
+  await peter.shot('br-solo-gate.png');
+  check('and count down', (await Promise.all([henry, peter].map((page) => until(() => page.$eval('.br-count', (c) => !c.hidden && c.textContent === '3'), 4000)))).every(Boolean));
+  await phaseIs('run');
+  await clear();
+  await peter.evaluate(() => { window.shown.hill.things.length = 0; });
+
+  const both = await Promise.all([henry, peter].map(thumbsOf));
+  for (const [seat, page] of [henry, peter].entries()) {
+    const thumbs = both[seat];
+    const who = seat ? 'a guest' : 'the host';
+    await thumbs.steer(-0.8);
+    check(`${who} steers`, await comes(({ sleds }) => Math.abs(sleds[seat].x + 0.8 * EDGE) < 0.5, 3500), `${(await sledOf(seat)).x}`);
+    await thumbs.hold(true);
+    check('and tucks with the other thumb', await comes(({ sleds }) => sleds[seat].tuck, 800));
+    for (let x = -0.8; x <= 0.61; x += 0.1) await thumbs.steer(x);
+    check('while the first one moves on', await comes(({ sleds }) => sleds[seat].tuck && Math.abs(sleds[seat].want - 0.6 * EDGE) < 0.1 && sleds[seat].vx > 0.8, 1500), `${(await sledOf(seat)).want}`);
+    check('which the phone shows', await page.$eval('.game', (g) => g.classList.contains('br-tucked')));
+    if (seat) await page.shot('br-solo-tuck.png');
+    await thumbs.off();
+  }
+
+  await sleep(200);
+  const asked = await peter.evaluate(() => new Promise((resolve) => {
+    // Nothing is waited for: the sled of a guest starts to move in the very next picture.
+    const { shown } = window;
+    const pad = document.querySelector('.br-pad').getBoundingClientRect();
+    const [clientX, clientY] = [pad.x + pad.width / 2, pad.y + pad.height * 0.2];
+    const [before, from] = [shown.state.sleds[1].want, performance.now()];
+    const touch = new PointerEvent('pointerdown', { pointerId: 99, clientX, clientY, bubbles: true });
+    document.querySelector('.br-pad').setPointerCapture = () => {};
+    document.querySelector('.br-pad').dispatchEvent(touch);
+    requestAnimationFrame(function look() {
+      if (shown.state.sleds[1].want === before && performance.now() - from < 2000) return requestAnimationFrame(look);
+      document.querySelector('.br-pad').dispatchEvent(new PointerEvent('pointerup', { pointerId: 99, bubbles: true }));
+      resolve(performance.now() - from);
+    });
+  }));
+  check('the thumb of a guest is answered at once', asked < 60, `${asked.toFixed(0)} ms`);
+
+  await inClub(({ club }) => {
+    const { hill, state } = club.game;
+    hill.things.push({ kind: 'rock', x: state.sleds[1].x, s: state.sleds[1].s + 6 });
+    state.sleds[1].want = state.sleds[1].x;
+  });
+  check('a guest sees its own sled go over', await until(() => peter.$eval('.game', (g) => g.dataset.is === 'down'), 3000) && await until(async () => (await shownOn(peter)).sleds[1].tumble > 0, 500));
+  await peter.shot('br-solo-tumble.png');
+
+  // Whoever is far ahead is not in the picture of the others.
+  await inClub(({ club }) => { Object.assign(club.game.state.sleds[0], { s: club.game.state.sleds[1].s + 70, safe: 1.6 }); });
+  check('one far ahead is out of sight, and first', await until(() => peter.$eval('.br-rank', (n) => n.textContent === '2nd'), 1500));
+
+  for (const [width, height] of SIZES) {
+    await Promise.all([henry, peter].map((page) => hold(page, width, height)));
+    await sleep(350);
+    check(`everything has its place on a phone of ${width} by ${height}`, (await Promise.all([henry, peter].map(lies))).every(Boolean));
+    await peter.shot(`br-solo-${width}.png`);
+    const thumbs = await thumbsOf(peter);
+    const side = width > height ? -0.5 : 0.5;
+    await thumbs.steer(side);
+    check('and the thumb steers there', await comes(({ sleds }) => Math.abs(sleds[1].want - side * EDGE) < 0.2, 1500), `${(await sledOf(1)).want}`);
+    await thumbs.off();
+  }
+  check('nobody is told of a TV', !(await words([henry, peter])).includes('TV'));
+
+  await peter.close();
+  check('with nobody else left it waits', await comes(({ alone }) => alone, 15_000));
+  check('and says for whom', await until(async () => /Waiting for .*Peter/.test(await henry.$eval('.br-about', (a) => a.textContent)), 1000));
+  await sleep(300);
+  await henry.shot('br-solo-waiting.png');
+}
+
+if (part === 'phones-race') {
+  const phones = await party(...ALL.slice(0, many));
+  await Promise.all(phones.map(peek));
+  // Like in a house with walls: every message is on its way for a while.
+  await Promise.all(phones.map((page) => page.evaluate((ms) => {
+    const { send } = RTCDataChannel.prototype;
+    RTCDataChannel.prototype.send = function late(data) { setTimeout(() => { if (this.readyState === 'open') send.call(this, data); }, ms); };
+  }, WAY_MS)));
+  for (const [seat, page] of phones.entries()) await hold(page, ...(seat % 2 ? [664, 390] : [390, 664]), seat < 3 ? 2 : 1);
+  // Eight pictures at once are too much for the memory of one computer, so only the first three draw theirs.
+  await Promise.all(phones.slice(3).map((page) => page.evaluate(() => { CanvasRenderingContext2D.prototype.drawImage = () => {}; })));
+  await open(phones, 'blackrun');
+  await sleep(600);
+  await phones[1].shot(`br-solo-${many}-gate.png`);
+  const apart = [];
+  for (let run = 0; run < RUNS; run++) {
+    const riding = rideOn(phones, (now) => now.phase === 'home' && now.run === run, 60);
+    await comes((now) => now.phase === 'run' && now.run === run && now.ran > 5, 20_000);
+    for (let i = 0; i < 12; i++) {
+      const [ours, theirs] = await Promise.all([shownOn(phones[0]), shownOn(phones[1])]);
+      const late = theirs.ran - ours.ran;
+      apart.push(Math.abs(theirs.sleds[1].s - ours.sleds[1].s - late * ours.sleds[1].v));
+    }
+    await phones[0].shot(`br-solo-${many}-${run}-host.png`);
+    await phones[1].shot(`br-solo-${many}-${run}-guest.png`);
+    await inClub(({ club }, from) => { club.game.state.sleds.forEach((sled) => { sled.s = Math.max(sled.s, sled.s + from); }); }, LENGTH - 190);
+    await comes((now) => now.sleds.some((sled) => sled.time !== null), 30_000);
+    await sleep(1200);
+    await phones[run % 2].shot(`br-solo-${many}-${run}-finish.png`);
+    const { points } = await riding;
+    check(`run ${run + 1}: the points add up`, points.reduce((sum, one) => sum + one) === (run + 1) * (many * (many + 1)) / 2, points.join());
+    await sleep(1800);
+    await phones[1].shot(`br-solo-${many}-${run}-home.png`);
+    check('and every phone shows them', await until(async () => (await Promise.all(phones.map((page) => page.$$eval('.br-points', (all) => all.map((one) => one.textContent).join())))).every((shown) => shown === points.join()), 2500));
+    if (run + 1 < RUNS) await comes((now) => now.run === run + 1, HOME_S * 1000 + 3000);
+  }
+  apart.sort((a, b) => a - b);
+  check('a guest sees its sled where it is', apart[Math.floor(apart.length * 0.9)] < 1, `half within ${apart[Math.floor(apart.length / 2)].toFixed(2)}, the most ${apart.at(-1).toFixed(2)} units`);
+  await comes(({ over }) => over, 12_000);
+  await sleep(900);
+  await phones[1].shot(`br-solo-${many}-lineup.png`);
+  await Promise.all(phones.map((page) => page.waitForSelector('.ending .standings', { timeout: 8000 })));
+  await sleep(500);
+  const { points } = await race();
+  const best = points.toSorted((a, b) => b - a).join();
+  check('the end has everybody with their points', (await Promise.all(phones.map((page) => page.$$eval('.standing b', (all) => all.map((one) => one.textContent).join())))).every((shown) => shown === best), best);
+  check('nobody is told of a TV', !(await words(phones)).includes('TV'));
+  for (const [i, page] of phones.slice(0, 2).entries()) {
+    const { boxes, ...screen } = await held(page, '.ending .me', '.ending h1', '.ending p', '.ending-sheet', '.ending .chip', '.ending .chip.quiet');
+    check('and it all fits', boxes.every((box) => isIn(box, screen)));
+    await page.shot(`br-solo-${many}-end-${i}.png`);
+  }
+}
+
+if (part === 'phones-speed') {
+  const phones = await party(...ALL.slice(0, many));
+  await open(phones, 'blackrun');
+  await phaseIs('run');
+  const glimpse = await inClub(({ club }) => JSON.stringify(club.game.glimpse()).length);
+  check('a glimpse is small', glimpse < 1300, `${glimpse} characters`);
+  for (const [seat, dense] of [[1, 2], [1, 3], [0, 2], [0, 3]]) {
+    const page = phones[seat];
+    await hold(page, 664, 390, dense);
+    await page.emulateCPUThrottling(4);
+    await sleep(500);
+    const { times, busy, pixels } = await page.evaluate(() => new Promise((resolve) => {
+      const pictures = [];
+      const work = [];
+      let last = performance.now();
+      const end = last + 4000;
+      requestAnimationFrame(function count(now) {
+        pictures.push(now - last);
+        last = now;
+        const began = performance.now();
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => work.push(performance.now() - began);
+        channel.port2.postMessage(0);
+        if (now < end) requestAnimationFrame(count);
+        else { const { width, height } = document.querySelector('.br-hill'); resolve({ times: pictures.slice(1), busy: work, pixels: width * height }); }
+      });
+    }));
+    await page.emulateCPUThrottling(1);
+    const share = (all, k) => all.toSorted((a, b) => a - b)[Math.floor((all.length - 1) * k)];
+    const rate = 1000 * times.length / times.reduce((sum, one) => sum + one);
+    check(`${seat ? 'a guest' : 'the host'} with a phone four times slower, ${dense} pixels to a point`, rate > 50, `${rate.toFixed(0)} a second, 95 of 100 within ${share(times, 0.95).toFixed(0)} ms, ${share(busy, 0.5).toFixed(1)} ms of work each, ${(pixels / 1e6).toFixed(2)} million pixels`);
   }
 }
 await done();

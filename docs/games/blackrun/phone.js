@@ -1,25 +1,29 @@
 import { nameOf, plushieHead } from '../../art/plushies.js';
+import { standings } from '../../shared/standings.js';
 import { createTaps } from '../../shared/taps.js';
 import { h, replay } from '../../shared/ui.js';
+import { createRace } from './race.js';
 import { createThumbs } from './thumbs.js';
 
 const ORDINALS = ['1st', '2nd', '3rd'];
 const ordinal = (place) => ORDINALS[place] ?? `${place + 1}th`;
 const CHEVRON = '<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M7 6L30 23L53 6" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-export function mount(root, { me, players, send, buzz, now }) {
+export function mount(root, { me, players, send, buzz, now, hasTV, play, tune, live }) {
   let state = null;
   let latest = 0;
   let mood = '';
   let isTucked = false;
-  const taps = createTaps();
+  // Without a TV the race itself is on the phone, with its own sounds, and the thumbs lie on top of it.
+  const race = hasTV ? null : createRace(root, { me, players, play, tune, live });
+  const taps = hasTV ? createTaps() : null;
 
   const place = h('b', { class: 'br-rank brass-text' });
   const about = h('p', { class: 'br-about' });
   const face = h('span', { class: 'br-knob-face' });
   const knob = h('span', { class: 'br-knob' }, h('i', { html: CHEVRON }), face, h('i', { html: CHEVRON }));
   const pad = h('div', { class: 'br-pad', role: 'slider', 'aria-label': 'Steer' }, h('span', { class: 'br-lane' }, knob));
-  const tuck = h('div', { class: 'br-tuck', role: 'button', 'aria-label': 'Tuck' }, h('span', { html: CHEVRON + CHEVRON }), h('b', {}, 'Tuck'));
+  const tuck = h('div', { class: 'br-tuck', role: 'button', 'aria-label': 'Tuck' }, h('span', { html: CHEVRON + CHEVRON }), h('b', {}, hasTV ? 'Tuck' : 'Hold to go faster'));
   root.append(h('div', { class: 'br-phone' }, h('div', { class: 'br-top' }, place, about), pad, tuck));
 
   const thumbs = createThumbs(pad, tuck, {
@@ -60,28 +64,36 @@ export function mount(root, { me, players, send, buzz, now }) {
   }
 
   const MINE = {
-    crash() { buzz([90, 50, 150]); taps.bad(); replay(pad, 'br-jolt'); },
+    crash() { buzz([90, 50, 150]); taps?.bad(); replay(pad, 'br-jolt'); },
     brush() { buzz(35); },
     bump() { buzz(20); },
     jump() { buzz(25); },
     land() { buzz(45); },
-    home({ place: at }) { buzz([40, 40, 90]); taps.good(at ? 3 : 10); },
+    home({ place: at }) { buzz([40, 40, 90]); taps?.good(at ? 3 : 10); },
   };
 
   return {
     update(next, mine) {
       const isNew = !state || state.run !== next.run || (state.phase !== 'gate' && next.phase === 'gate');
       state = next;
+      race?.update(next);
       if (isNew && mine?.x !== undefined && next.phase === 'gate') thumbs.set(mine.x);
       draw();
     },
     event(e) {
+      if (race?.isWrong(e)) return;
+      race?.event(e);
       if (e.type === 'go') buzz(60);
       else if (e.seat === me.seat || e.other === me.seat) MINE[e.type]?.(e);
     },
+    sheet() {
+      const { points } = state;
+      return standings(players.map((player) => ({ player, score: points[player.seat], isFirst: points[player.seat] === Math.max(...points) })).sort((a, b) => b.score - a.score));
+    },
     close() {
       thumbs.close();
-      taps.close();
+      taps?.close();
+      race?.close();
     },
   };
 }
