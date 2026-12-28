@@ -19,7 +19,8 @@ export function mount(root, { me, players, send, buzz, hasTV, play }) {
   const top = h('div', { class: 'ow-top' });
   const foot = h('div', { class: 'ow-foot' });
   const past = h('div', { class: 'ow-past' });
-  const phone = h('div', { class: 'ow-phone' }, top, !hasTV && past, foot);
+  const stakes = h('div', { class: 'ow-stakes ow-above' });
+  const phone = h('div', { class: 'ow-phone' }, !hasTV && stakes, top, !hasTV && past, foot);
   let state = null;
   let map = null;
   let board = null;
@@ -244,6 +245,7 @@ export function mount(root, { me, players, send, buzz, hasTV, play }) {
     board.draw(look);
     drawTop();
     drawPast();
+    drawStakes(stakes, state);
     drawFoot();
   }
 
