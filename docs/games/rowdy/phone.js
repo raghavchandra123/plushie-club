@@ -1,8 +1,11 @@
 import { nameOf, plushie, plushieHead } from '../../art/plushies.js';
 import { mulberry32, shuffle } from '../../shared/rng.js';
 import { h, replay } from '../../shared/ui.js';
+import { createEnd } from './end.js';
 import { ICONS } from './icons.js';
-import { DIFFICULTIES, FRUIT, ICE_TAPS, ITEMS, MAX_EFFECTS, POCKETS, REACTIONS, ordinal } from './rules.js';
+import { FLIGHT_MS, createTicker, playThrow, soundOf } from './moments.js';
+import { cards, createRow } from './row.js';
+import { DIFFICULTIES, FRUIT, ICE_TAPS, ITEMS, MAX_EFFECTS, POCKETS, REACTIONS, clockFace, ordinal } from './rules.js';
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const TOAST_MS = 2400;
@@ -11,10 +14,6 @@ const INK_GRID = 14;
 const CLEAN = 0.72;
 const boxOf = (c) => Math.floor(c / 27) * 3 + Math.floor((c % 9) / 3);
 const near = (a, b) => Math.floor(a / 9) === Math.floor(b / 9) || a % 9 === b % 9 || boxOf(a) === boxOf(b);
-const clock = (ms) => {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
 
 const NOTES = 'plushies.rowdy-notes';
 const drawer = {
@@ -30,13 +29,14 @@ function preview(blanks) {
   return `<svg viewBox="0 0 50 50" aria-hidden="true">${[...Array(81).keys()].map((c) => `<rect class="${holes.has(c) ? 'hole' : ''}" x="${at(c % 9)}" y="${at(Math.floor(c / 9))}" width="4.3" height="4.3" rx=".7"/>`).join('')}</svg>`;
 }
 
-export function mount(root, { me, players, send, buzz, now }) {
+export function mount(root, { me, players, send, buzz, now, hasTV, play }) {
   const seatOf = (id) => players.find((p) => p.id === id);
   const called = (id) => nameOf(seatOf(id).plushie);
   const stage = h('div', { class: 'rw-stage' });
   const toastEl = h('div', { class: 'rw-toast', role: 'status' });
   const cover = h('div', { class: 'rw-pause display', hidden: true }, 'Waiting for company');
   root.append(stage, toastEl, cover);
+  const tick = createTicker(play);
 
   let state = null;
   let you = null;
@@ -50,6 +50,7 @@ export function mount(root, { me, players, send, buzz, now }) {
   let ice = null;
   let ink = null;
   let hush = null;
+  let isOpen = true;
   const scrambles = new Map();
 
   const mine = () => state.seats[me.seat];
@@ -77,7 +78,14 @@ export function mount(root, { me, players, send, buzz, now }) {
 
   // ---- before the race ----
 
+  // Anybody may choose, but it is somebody's turn to.
+  function buildPicker() {
+    const { seat, plushie: toy } = players[state.first];
+    return h('p', { class: `rw-picker seat${seat}` }, h('span', { html: plushieHead(toy, 'think') }), h('b', { class: 'display' }, seat === me.seat ? 'Your pick' : `${nameOf(toy)} picks`));
+  }
+
   function buildChoose() {
+    if (!hasTV) stage.append(buildPicker());
     stage.append(...Object.entries(DIFFICULTIES).map(([level, { name, blanks }]) => (
       h('button', { class: 'card rw-level', type: 'button', 'data-level': level, onclick: () => { buzz(15); send({ do: 'choose', level }); } },
         h('i', { html: preview(blanks) }),
@@ -100,6 +108,7 @@ export function mount(root, { me, players, send, buzz, now }) {
     ui.runners = players.map((p) => h('i', { class: `seat${p.seat}${p.id === me.id ? ' me' : ''}`, html: plushieHead(p.plushie) }));
     ui.cells = Array.from({ length: 81 }, (_, c) => h('div', { class: 'rw-cell', role: 'button', 'data-cell': c }));
     ui.board = h('div', { class: 'rw-board' }, ui.cells);
+    ui.news = h('div', { class: 'rw-news' });
     ui.board.addEventListener('pointerdown', (e) => {
       const cell = e.target.closest('.rw-cell');
       if (cell) select(Number(cell.dataset.cell));
@@ -116,7 +125,7 @@ export function mount(root, { me, players, send, buzz, now }) {
     ui.lock = h('div', { class: 'rw-locked', hidden: true }, h('b', { class: 'display' }));
     ui.pad = h('div', { class: 'rw-pad' });
     ui.order = '';
-    stage.append(h('div', { class: 'rw-top' }, ui.rank, ui.left, ui.time), h('div', { class: 'rw-strip', 'aria-hidden': 'true' }, ui.runners), ui.wrap, ui.pockets, ui.pad);
+    stage.append(h('div', { class: 'rw-top' }, ui.rank, ui.left, ui.time), h('div', { class: 'rw-strip', 'aria-hidden': 'true' }, ui.runners, ui.news), ui.wrap, ui.pockets, ui.pad);
   }
 
   // The notes belong to one puzzle, and outlive a reload of the page.
@@ -186,8 +195,17 @@ export function mount(root, { me, players, send, buzz, now }) {
     ui.notes.setAttribute('aria-pressed', noting);
   }
 
+  // A frame around every box that somebody else can no longer be the first to fill.
+  function drawFrames() {
+    state.flags.forEach((seat, box) => {
+      if (seat === null || ui.board.querySelector(`[data-box="${box}"]`)) return;
+      ui.board.append(h('i', { class: `rw-claimed seat${seat}`, 'data-box': box, style: `--x:${box % 3};--y:${Math.floor(box / 3)}` }));
+    });
+  }
+
   function drawRace() {
     loadNotes();
+    if (!hasTV) drawFrames();
     const fruit = effect('fruit');
     const symbols = fruit && scramble(fruit.uid, FRUIT);
     const symbol = (d) => (symbols ? symbols[d - 1] : String(d));
@@ -225,6 +243,10 @@ export function mount(root, { me, players, send, buzz, now }) {
 
   // ---- after finishing, or when the time is up ----
 
+  const reactions = () => h('div', { class: 'rw-reactions' }, REACTIONS.map((emoji) => (
+    h('button', { type: 'button', 'aria-label': `Send ${emoji}`, onclick: () => { buzz(8); send({ do: 'react', emoji }); } }, emoji)
+  )));
+
   function buildDone() {
     const { place, finishedMs } = mine();
     ui.more = h('p', {}, 'Now bother the others');
@@ -232,13 +254,36 @@ export function mount(root, { me, players, send, buzz, now }) {
     stage.append(
       h('div', { class: 'me', html: plushie(me.plushie, place ? 'joy' : 'oops') }),
       h('h1', { class: 'brass-text' }, place ? ordinal(place) : 'Time’s up'),
-      h('p', { class: 'rw-took', hidden: !place }, clock(finishedMs)),
+      h('p', { class: 'rw-took', hidden: !place }, clockFace(finishedMs)),
       ui.more,
       ui.pockets,
-      h('div', { class: 'rw-reactions' }, REACTIONS.map((emoji) => (
-        h('button', { type: 'button', 'aria-label': `Send ${emoji}`, onclick: () => { buzz(8); send({ do: 'react', emoji }); } }, emoji)
-      ))),
+      reactions(),
     );
+  }
+
+  // Without a TV whoever is done watches the others here.
+  function buildWatch() {
+    const { place, finishedMs } = mine();
+    ui.time = h('b', { class: 'rw-time' });
+    ui.news = h('div', { class: 'rw-news' });
+    ui.me = h('div', { class: 'me', html: plushie(me.plushie, place ? 'joy' : 'oops') });
+    ui.rows = players.map(createRow);
+    ui.pockets = h('div', { class: 'rw-pockets' });
+    stage.append(
+      h('div', { class: 'rw-top' }, h('span'), ui.time),
+      h('div', { class: 'rw-mine' }, ui.me, h('h1', { class: 'brass-text' }, place ? ordinal(place) : 'Time’s up'), h('p', { class: 'rw-took', hidden: !place }, clockFace(finishedMs)), ui.news),
+      h('div', { class: 'rw-rows' }, ui.rows.filter((_, seat) => seat !== me.seat).map((row) => row.node)),
+      ui.pockets,
+      reactions(),
+    );
+  }
+
+  function drawWatch() {
+    ui.rows.forEach(({ node, draw: drawRow }, seat) => {
+      node.style.order = state.seats[seat].rank;
+      drawRow(state.seats[seat], state.blanks);
+    });
+    drawPockets();
   }
 
   // ---- items ----
@@ -275,9 +320,10 @@ export function mount(root, { me, players, send, buzz, now }) {
     const others = players.filter((p) => p.id !== me.id).sort((a, b) => state.seats[a.seat].rank - state.seats[b.seat].rank);
     const targets = others.map(({ seat, plushie: toy }) => {
       const status = h('small');
+      const held = h('span', { class: 'rw-held' });
       const button = h('button', { type: 'button', class: `seat${seat}`, 'data-seat': seat, 'aria-label': nameOf(toy), onclick: () => { buzz(15); send({ do: 'use', uid: item.uid, target: seat, cell: null }); closeSheet(); } },
-        h('i', { html: plushieHead(toy) }), status);
-      return { seat, button, status };
+        h('i', { html: plushieHead(toy) }), status, !hasTV && held);
+      return { seat, button, status, held };
     });
     const node = h('div', { class: 'rw-sheet', role: 'dialog', 'aria-label': 'Pick somebody' },
       h('h2', { class: 'display' }, h('i', { html: ICONS[item.type] }), ITEMS[item.type].name),
@@ -292,11 +338,12 @@ export function mount(root, { me, players, send, buzz, now }) {
   function drawSheet() {
     const { item, targets } = sheet;
     if (!you.items.some((i) => i.uid === item.uid)) return closeSheet();
-    for (const { seat, button, status } of targets) {
-      const { place, effects, rank } = state.seats[seat];
+    for (const { seat, button, status, held } of targets) {
+      const { place, effects, rank, pockets } = state.seats[seat];
       const isBusy = effects.length >= MAX_EFFECTS || effects.includes(item.type);
       button.disabled = Boolean(place) || isBusy;
       status.textContent = place ? 'Done' : isBusy ? 'Busy' : ordinal(rank);
+      if (held.childElementCount !== pockets) held.replaceChildren(...cards(pockets));
     }
   }
 
@@ -406,12 +453,15 @@ export function mount(root, { me, players, send, buzz, now }) {
   // ---- clocks ----
 
   function tell() {
-    if (!state || state.isPaused) return;
+    if (!state) return;
+    tick(state, now());
+    if (state.isPaused) return;
     if (view === 'countdown') ui.count.textContent = Math.max(1, Math.min(3, Math.ceil((state.startsAt - now()) / 1000)));
-    if (view !== 'race') return;
+    if (!ui.time) return;
     const isClosing = state.deadline !== null;
-    ui.time.textContent = clock(isClosing ? state.deadline - now() + 999 : now() - state.raceAt);
+    ui.time.textContent = state.phase === 'over' ? '' : clockFace(isClosing ? state.deadline - now() + 999 : now() - state.raceAt);
     ui.time.classList.toggle('hurry', isClosing);
+    if (view !== 'race') return;
     const locked = you.lockedUntil - now();
     ui.lock.hidden = locked <= 0;
     if (locked > 0) ui.lock.firstChild.textContent = Math.ceil(locked / 1000);
@@ -423,7 +473,10 @@ export function mount(root, { me, players, send, buzz, now }) {
     cover.hidden = !state.isPaused;
     if (phase === 'choose') show('choose', buildChoose);
     else if (phase === 'countdown') show('countdown', buildCountdown);
-    else if (phase === 'over' || mine().place) {
+    else if (!hasTV && (phase === 'over' || mine().place)) {
+      show('watch', buildWatch);
+      drawWatch();
+    } else if (phase === 'over' || mine().place) {
       show('done', buildDone);
       ui.more.hidden = ui.pockets.hidden = phase === 'over';
       drawPockets();
@@ -432,6 +485,36 @@ export function mount(root, { me, players, send, buzz, now }) {
       drawRace();
     }
     tell();
+  }
+
+  // ---- what the TV would show ----
+
+  // Who throws what at whom, on a small ribbon.
+  function report(thrown) {
+    const face = (id, mood) => plushieHead(seatOf(id).plushie, mood);
+    const [thrower, target] = [thrown.from, thrown.target].map((id) => h('span', { class: `seat${seatOf(id).seat}`, html: face(id) }));
+    const heads = { [thrown.from]: thrower, [thrown.target]: target };
+    const item = h('i', { html: ICONS[thrown.item] });
+    ui.news.replaceChildren(h('p', {}, thrower, h('b', {}, item), target));
+    playThrow(thrown, {
+      play,
+      isOpen: () => isOpen,
+      fly: (from) => item.animate([{ left: 0 }, { left: '100%' }], { duration: FLIGHT_MS, fill: 'forwards', direction: from === thrown.from ? 'normal' : 'reverse' }).finished,
+      mirror: () => target.append(h('i', { html: ICONS.mirror })),
+      hit(id) {
+        heads[id].innerHTML = face(id, 'oops');
+        replay(heads[id], 'hit');
+      },
+    });
+  }
+
+  function react({ by, emoji }) {
+    const { seat } = seatOf(by);
+    const head = (view === 'race' ? ui.runners[seat] : seat === me.seat ? ui.me : ui.rows[seat].face).getBoundingClientRect();
+    const box = root.getBoundingClientRect();
+    const node = h('div', { class: 'rw-emoji', style: `left:${head.left + head.width / 2 - box.left}px;top:${head.top + head.height / 2 - box.top}px` }, emoji);
+    node.addEventListener('animationend', () => node.remove());
+    root.append(node);
   }
 
   function attacked({ from, target, to, item, bounced, landed }) {
@@ -451,6 +534,12 @@ export function mount(root, { me, players, send, buzz, now }) {
 
     event(e) {
       const isMe = e.by === me.id;
+      const sound = soundOf(e, players);
+      if (sound) play(...sound);
+      if (!hasTV && ui.news) {
+        if (e.type === 'attack') report(e);
+        if (e.type === 'react') react(e);
+      }
       if (e.type === 'go') buzz(80);
       if (e.type === 'attack') attacked(e);
       if (e.type === 'busy' && isMe) toast('Busy. Pick somebody else.');
@@ -464,7 +553,10 @@ export function mount(root, { me, players, send, buzz, now }) {
       if (e.type === 'lastcall' && !isMe) toast(`${called(e.by)} is done. Hurry!`);
     },
 
+    sheet: () => h('div', { class: 'rw-end' }, createEnd(players, state)),
+
     close() {
+      isOpen = false;
       clearInterval(timer);
       clearTimeout(hush);
     },
