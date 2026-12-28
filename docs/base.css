@@ -92,6 +92,7 @@ svg { display: block; }
 .plate:active:not(:disabled) { transform: translateY(1px); }
 .plate:disabled { opacity: .4; }
 
+#elsewhere { position: fixed; inset: 0; display: grid; place-items: center; background: #0a1914ee; z-index: 60; }
 .notice { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); padding: .5em 1.1em; border-radius: .5em; background: var(--ink); color: var(--ivory); z-index: 50; white-space: nowrap; }
 
 /* The covers of the games, for the menu. */

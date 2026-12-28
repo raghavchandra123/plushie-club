@@ -5,7 +5,6 @@ html { font-size: min(1.25vw, 2.2222vh); }
 #corner:hover, #corner:focus-within { opacity: 1; }
 #corner button { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; font-size: 1.45rem; background: #0006; }
 .notice { font-size: 1.2rem; }
-#elsewhere { position: fixed; inset: 0; display: grid; place-items: center; background: #0a1914ee; z-index: 60; }
 
 /* The lounge: a panelled wall, a leather sofa, and whoever is in tonight. */
 .lounge { position: absolute; inset: 0; background:

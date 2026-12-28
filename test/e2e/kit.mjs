@@ -40,7 +40,8 @@ function serve() {
   return new Promise((resolve) => { server.listen(0, () => resolve(`http://localhost:${server.address().port}/plushie-club/`)); });
 }
 
-export async function start({ width = 1280, height = 720 } = {}) {
+// With onPhones there is no TV: the first phone, that of the plushie named, opens the site and runs the club.
+export async function start({ width = 1280, height = 720, onPhones = null } = {}) {
   const site = process.env.SITE ?? await serve();
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--mute-audio', '--no-first-run', '--autoplay-policy=no-user-gesture-required'] });
   const errors = [];
@@ -49,40 +50,63 @@ export async function start({ width = 1280, height = 720 } = {}) {
     page.on('console', (m) => { if (m.type() === 'error' && !EXPECTED.test(m.text())) errors.push(`${who}: ${m.text()} ${m.location().url ?? ''}`); });
     page.shot = (file) => page.screenshot({ path: path.join(SHOTS, file) });
   };
-  const tv = await browser.newPage();
-  await tv.setViewport({ width, height });
-  watch(tv, 'tv');
-  await tv.goto(site);
-  await tv.waitForSelector('.qr svg', { timeout: 15_000 }).catch(async () => {
+  const failedToStart = async () => {
     await browser.close();
-    throw new Error(`The TV page did not start. ${errors.join(' | ')}`);
-  });
-  const code = await tv.$eval('.join-how code', (c) => c.textContent);
+    throw new Error(`The club did not start. ${errors.join(' | ')}`);
+  };
+  async function openTV() {
+    const page = await browser.newPage();
+    await page.setViewport({ width, height });
+    watch(page, 'tv');
+    await page.goto(site);
+    await page.waitForSelector('.qr svg', { timeout: 15_000 }).catch(failedToStart);
+    return page;
+  }
+  async function openHost() {
+    const page = await emptyPhone(onPhones);
+    await page.goto(site);
+    await page.waitForSelector('.start', { timeout: 15_000 }).catch(failedToStart);
+    await page.tap('.start');
+    await page.waitForSelector('.pick', { timeout: 15_000 }).catch(failedToStart);
+    await pickOn(page, onPhones);
+    await page.waitForSelector('.ticket .qr svg', { timeout: 8000 }).catch(failedToStart);
+    return page;
+  }
+  const tv = onPhones ? null : await openTV();
+  const host = onPhones ? await openHost() : null;
+  const club = tv ?? host;
+  const code = await club.$eval('.join-how code, .ticket code', (c) => c.textContent);
 
-  // Runs a function against the live club inside the TV's page: inClub(({ club }, value) => ..., value)
-  const inClub = (fn, ...rest) => tv.evaluate(async (source, values) => {
+  // Runs a function against the live club inside the page that runs it: inClub(({ club }, value) => ..., value)
+  const inClub = (fn, ...rest) => club.evaluate(async (source, values) => {
     const { club, phones } = await import(new URL('host.js', document.baseURI));
     return new Function(`return ${source}`)()({ club, phones }, ...values) ?? null;
   }, fn.toString(), rest);
 
-  async function phone(plushie, { width: w = 390, height: tall = 664 } = {}) {
+  async function emptyPhone(plushie, { width: w = 390, height: tall = 664 } = {}) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     await page.setViewport({ width: w, height: tall, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     watch(page, plushie ?? 'phone');
+    return page;
+  }
+  async function pickOn(page, plushie) {
+    await page.tap(`.pick[data-id="${plushie}"]`);
+    await page.waitForFunction(() => document.querySelector('#app').className !== 'join', { timeout: 8000 });
+  }
+  async function phone(plushie, size) {
+    const page = await emptyPhone(plushie, size);
     await page.goto(`${site}play#${code}`);
     await page.waitForSelector('.pick, .cards, .me, .playing', { timeout: 20_000 });
-    if (plushie) {
-      await page.tap(`.pick[data-id="${plushie}"]`);
-      await page.waitForFunction(() => document.querySelector('#app').className !== 'join', { timeout: 8000 });
-    }
+    if (plushie) await pickOn(page, plushie);
     return page;
   }
 
   // As many phones as there are plushies named, already in, on the menu. The first is seat 0, the next seat 1, and so on.
   async function party(...plushies) {
-    const phones = [];
-    for (const plushie of plushies) phones.push(await phone(plushie));
+    const phones = host ? [host] : [];
+    for (const plushie of plushies.slice(phones.length)) phones.push(await phone(plushie));
+    if (host) await host.tap('.invite > .plate:not([hidden])');
     for (const page of phones) await page.waitForSelector('.cards', { timeout: 8000 });
     return phones;
   }
@@ -102,7 +126,7 @@ export async function start({ width = 1280, height = 720 } = {}) {
   async function open(phones, gameId) {
     const n = GAMES.findIndex((g) => g.id === gameId);
     await (await phones[0].$$('.game-card'))[n].tap();
-    for (const page of [tv, ...phones]) await page.waitForSelector(`.game-${gameId} > *`, { timeout: 15_000 });
+    for (const page of [tv, ...phones].filter(Boolean)) await page.waitForSelector(`.game-${gameId} > *`, { timeout: 15_000 });
   }
 
   const done = async () => {
@@ -111,5 +135,5 @@ export async function start({ width = 1280, height = 720 } = {}) {
     console.log(failed ? `${failed} FAILED` : 'ALL OK');
     process.exit(failed ? 1 : 0);
   };
-  return { site, code, browser, tv, inClub, phone, party, pair, open, watchFor, done, errors };
+  return { site, code, browser, tv, host, inClub, emptyPhone, phone, party, pair, open, watchFor, done, errors };
 }

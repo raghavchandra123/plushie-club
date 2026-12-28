@@ -19,5 +19,8 @@ export const ICONS = {
   soundOff: icon('<path d="M4.5 9.5v5h3.3l4.2 3.6V5.9L7.8 9.5Z"/><path d="m16 10 4.5 4.5m0-4.5L16 14.5"/>'),
   pause: icon('<path d="M8.5 5.5v13M15.5 5.5v13"/>'),
   play: icon('<path d="M8 5.2v13.6L18.5 12Z" fill="currentColor"/>'),
+  share: icon('<path d="M12 15V4"/><path d="m8 7.5 4-4 4 4"/><path d="M7.5 11H6v9h12v-9h-1.5"/>'),
+  copy: icon('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 5.5v-1h-11v11h1"/>'),
+  friends: icon('<circle cx="9" cy="8.5" r="3.5"/><path d="M2.8 19.5c.4-3.6 2.9-5.5 6.2-5.5 1.8 0 3.3.5 4.4 1.6"/><path d="M18 13.5v6m-3-3h6"/>'),
   full: icon('<path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/>'),
 };

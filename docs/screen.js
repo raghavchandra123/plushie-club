@@ -4,11 +4,11 @@ import { cover } from './games/covers.js';
 import { GAMES, fetchAhead, screenOf } from './games/index.js';
 import { framedQuilt } from './games/patchwork/frame.js';
 import { hostClub } from './host.js';
-import { createAudio } from './shared/audio.js';
 import { createCast } from './shared/cast.js';
 import { ICONS } from './shared/icons.js';
+import { invite } from './shared/invite.js';
+import { createSound } from './shared/sound.js';
 import { h, keepAwake, picture, replay, wait } from './shared/ui.js';
-import qrcode from './vendor/qrcode.js';
 
 const stage = document.getElementById('stage');
 const homeButton = document.getElementById('home');
@@ -20,24 +20,14 @@ let state = null;
 let join = null;
 let view = '';
 let ui = {};
-let audio = null;
-let muted = false;
-let tuned = ['lounge'];
 let waiting = [];
 
 const net = hostClub({
-  onReady(code) {
-    const address = new URL('play', document.baseURI);
-    const qr = qrcode(0, 'M');
-    qr.addData(`${address}#${code}`);
-    qr.make();
-    join = { code, svg: qr.createSvgTag({ margin: 0, scalable: true }) };
-  },
+  onReady(code) { join = invite(code); },
   onOnline(up) { document.getElementById('offline').hidden = up; },
   onTakenOver() {
     document.getElementById('elsewhere').hidden = false;
-    audio?.ctx.suspend();
-    muted = true;
+    sound.stop();
   },
   onMessage(msg) {
     if (msg.type === 'state') {
@@ -52,25 +42,9 @@ document.getElementById('here').addEventListener('click', () => location.reload(
 
 // ---- sound ----
 
-function wakeAudio() {
-  if (muted) return;
-  if (!audio) {
-    audio = createAudio();
-    audio.tune(...tuned);
-  }
-  audio.ctx.resume();
-}
-function tune(...what) {
-  tuned = what;
-  audio?.tune(...tuned);
-}
-document.addEventListener('pointerdown', (e) => { if (!soundButton.contains(e.target)) wakeAudio(); });
-document.addEventListener('keydown', wakeAudio);
-soundButton.addEventListener('click', () => {
-  muted = audio?.ctx.state === 'running';
-  if (muted) audio.ctx.suspend();
-  else wakeAudio();
-});
+const sound = createSound({ onChange(isPlaying) { soundButton.innerHTML = isPlaying ? ICONS.soundOn : ICONS.soundOff; } });
+const { tune, play } = sound;
+soundButton.addEventListener('click', () => sound.toggle());
 fullButton.innerHTML = ICONS.full;
 fullButton.addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -78,17 +52,6 @@ fullButton.addEventListener('click', () => {
 });
 homeButton.innerHTML = ICONS.home;
 homeButton.addEventListener('click', () => net.home());
-
-let soundShown = null;
-setInterval(() => {
-  const playing = audio?.ctx.state === 'running';
-  if (soundShown !== playing) {
-    soundShown = playing;
-    soundButton.innerHTML = playing ? ICONS.soundOn : ICONS.soundOff;
-  }
-  if (playing) audio.schedule(audio.ctx.currentTime + 0.5);
-}, 100);
-const play = (name, ...args) => { if (audio?.ctx.state === 'running') audio.sounds[name](...args); };
 
 // ---- the lounge: joining, and choosing a game ----
 
@@ -120,11 +83,11 @@ function buildLounge() {
 }
 
 const joinCard = () => h('div', { class: 'card join-card' },
-  h('div', { class: 'qr', html: join.svg }),
+  h('div', { class: 'qr', html: join.qr }),
   h('div', { class: 'join-how' }, h('span', { html: ICONS.phone }), h('b', {}, 'Scan to join'), h('code', {}, join.code)));
 
 // Once the games hang on the wall, the code moves into a frame, for whoever comes later.
-const scanFrame = () => h('div', { class: 'canvas scan' }, h('div', { class: 'qr', html: join.svg }), h('code', {}, join.code));
+const scanFrame = () => h('div', { class: 'canvas scan' }, h('div', { class: 'qr', html: join.qr }), h('code', {}, join.code));
 
 const gameCards = () => h('div', { class: 'game-cards' }, GAMES.map((g) => (
   h('button', { class: 'card game-card', type: 'button', onclick: () => net.open(g.id) },

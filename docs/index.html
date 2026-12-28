@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Plushie Club</title>
+  <script>if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600) location.replace('play');</script>
   <link rel="icon" href="art/icon.svg">
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="screen.css">
@@ -20,7 +21,7 @@
   <main id="stage"></main>
   <div id="corner">
     <button id="home" type="button" aria-label="Back to the games" hidden></button>
-    <button id="sound" type="button" aria-label="Sound"></button>
+    <button id="sound" type="button" data-sound aria-label="Sound"></button>
     <button id="full" type="button" aria-label="Full screen"></button>
   </div>
   <div id="offline" class="notice" hidden>No internet</div>

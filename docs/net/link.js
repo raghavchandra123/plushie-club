@@ -83,6 +83,12 @@ export async function hostRoom(code, { onMessage, onOnline }) {
       for (const cid of cids) answerer.send(cid, raw);
       paths.publish(`${paths.base}/all`, raw);
     },
+    // Only down the direct line, if there is one.
+    whisper(cid, msg) {
+      if (!answerer.isOpen(cid)) return false;
+      answerer.send(cid, pack([msg]));
+      return true;
+    },
     forget: answerer.hangUp,
     status: () => ({ relays: paths.relays.map((r) => r.up), direct: answerer.isOpen }),
     close() {

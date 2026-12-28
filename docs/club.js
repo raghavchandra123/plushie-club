@@ -16,6 +16,7 @@ export class Club {
     this.events = [];
     this.counted = false;
     this.opened = 0;
+    this.now = null;
   }
 
   player(playerId) {
@@ -91,7 +92,13 @@ export class Club {
     this.settle();
   }
 
+  // Whoever runs the club has gone, so that everything has to wait from the last moment that they were here.
+  rest() {
+    if (this.game && !this.game.over && this.now) this.game.tick(this.now, []);
+  }
+
   tick(now) {
+    this.now = now;
     if (!this.game || this.game.over) return;
     this.game.tick(now, this.lineup.filter((playerId) => this.player(playerId).online));
     this.settle();

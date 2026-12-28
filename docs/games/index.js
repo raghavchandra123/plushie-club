@@ -2,10 +2,10 @@ export const GAMES = [
   { id: 'patchwork', name: 'Patchwork' },
   { id: 'oneword', name: 'Say One Word' },
   { id: 'figures', name: 'Six Figures' },
-  { id: 'afterhours', name: 'After Hours' },
+  { id: 'afterhours', name: 'After Hours', isMoving: true, isSideways: (hasTV) => !hasTV },
   { id: 'nibbles', name: 'Nibbles' },
   { id: 'rowdy', name: 'Rowdy Sudoku' },
-  { id: 'blackrun', name: 'Black Run', isSideways: true },
+  { id: 'blackrun', name: 'Black Run', isMoving: true, isSideways: () => true },
 ];
 
 const part = (id, name) => import(`./${id}/${name}.js`);

@@ -1,6 +1,6 @@
 const REMEMBER = 400;
 const REPEAT_MS = 500;
-const SNAPSHOTS = new Set(['state', 'you']);
+const SNAPSHOTS = new Set(['state', 'you', 'live']);
 
 function parse(raw) {
   try {

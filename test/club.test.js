@@ -254,3 +254,18 @@ test('only people in the room can play', () => {
   club.act(club.players[0].id, null);
   assert.equal(club.publicState().game.taps, 0);
 });
+
+test('while the club rests its game is told that nobody is here, at the last moment it knew', () => {
+  const { club, a, b } = pair();
+  club.rest();
+  club.open('tap', Tap);
+  const seen = [];
+  club.game.tick = (now, here) => seen.push([now, here.length]);
+  club.tick(5000);
+  club.rest();
+  club.tick(65_000);
+  assert.deepEqual(seen, [[5000, 2], [5000, 0], [65_000, 2]]);
+  for (const one of [a, b, a]) club.act(one.id, { do: 'tap' });
+  club.rest();
+  assert.equal(seen.length, 3);
+});
