@@ -1,4 +1,4 @@
-import { shuffle } from '../../shared/rng.js';
+import { mulberry32, shuffle } from '../../shared/rng.js';
 import { winTitle } from '../../shared/winners.js';
 import { HALF, LENGTH, RAMP, ROUND, SLED, createHill, isHit, isOnIce } from './hill.js';
 
@@ -13,6 +13,8 @@ export const AIR_S = 0.8;
 export const SILENT_S = 1.2;
 // A thumb's message takes a while to arrive. Up to so late, in seconds, it counts from when it was sent.
 export const LATE_S = 0.35;
+// A mirror looks back from a glimpse, which is late itself, and so every sled's way is kept for longer than that.
+const KEPT_S = 1.2;
 export const EDGE = HALF - 0.6;
 export const HOME_S = 6.5;
 // So long after a run its points are added, and after the last they line up by all their points.
@@ -20,8 +22,11 @@ export const COUNTED_S = 2.6;
 const WAIT_S = 11;
 const COMPANY = 2;
 const STEP = 1 / 60;
+const MOMENT = 1e-4;
 const LONGEST_TICK = 0.25;
 const SEEDS = 1e6;
+// What a glimpse says of each sled, in this order.
+const SEEN = ['heard', 'away', 'x', 's', 'v', 'vx', 'want', 'tuck', 'said', 'tumble', 'safe', 'air', 'bumped', 'draft', 'pull', 'roll', 'time', 'place', 'rank', 'won'];
 
 const PACE = { upright: 8, tucked: 11 };
 const GAIN = { up: 0.95, down: 2.2 };
@@ -46,18 +51,26 @@ const PLACES_EVERY = 0.4;
 
 const near = (value, target, most) => (Math.abs(target - value) <= most ? target : value + Math.sign(target - value) * most);
 const lessen = (seconds, dt) => Math.max(0, seconds - dt);
+const shorten = (all) => JSON.parse(JSON.stringify(all, (_, value) => (typeof value === 'number' ? Math.round(value * 1e5) / 1e5 : value)));
 const snapshot = ({ x, s, v, vx, want, tuck, tumble, safe, air, draft, pull, roll }, ran) => ({ x, s, v, vx, want, tuck, tumble, safe, air, draft, pull, roll, ran });
+
+// What a mirror remembers of a sled, so long before a glimpse of it. If only one of the two knows of a fall, the glimpse is right.
+function agree(one, sled, ago) {
+  const down = sled.tumble ? sled.tumble + ago : sled.safe + ago - SAFE_S;
+  const tumble = down > 0 && down <= TUMBLE_S ? down : 0;
+  return Boolean(tumble) === Boolean(one.tumble) ? one : { ...snapshot(sled, one.ran), tumble, x: sled.x - sled.vx * ago, s: sled.s - sled.v * ago };
+}
 
 export class Game {
   constructor({ players, plushies, rng, keepsake }) {
     this.players = players;
     this.plushies = plushies;
-    this.rng = rng;
     this.last = keepsake ?? { wins: {} };
     this.events = [];
     this.over = false;
     this.result = null;
     this.keepsake = null;
+    this.spare = 0;
     this.state = {
       seed: Math.floor(rng() * SEEDS),
       alone: false,
@@ -67,10 +80,10 @@ export class Game {
     this.line(0);
   }
 
-  // Everybody at the top of a new hill.
+  // Everybody at the top of a new hill. Its seed says where, so that every phone knows it at the same moment.
   line(run) {
     const { state, players } = this;
-    const gates = shuffle(players.map((_, i) => (i - (players.length - 1) / 2) * APART), this.rng);
+    const gates = shuffle(players.map((_, i) => (i - (players.length - 1) / 2) * APART), mulberry32(state.seed + run));
     state.sleds.forEach((sled, seat) => Object.assign(sled, {
       x: gates[seat], s: 0, v: 0, vx: 0, want: gates[seat], tuck: false, said: 0, tumble: 0, safe: 0, air: 0, bumped: 0, draft: false, pull: 0, roll: 0, time: null, place: null, rank: null, won: 0,
     }));
@@ -78,8 +91,11 @@ export class Game {
     this.survey();
   }
 
+  // The hill before this one is kept, because a glimpse of it may still be on its way.
   survey() {
-    this.hill = createHill(this.state.seed, this.state.run);
+    const { seed, run } = this.state;
+    const known = [this.hill, this.former].find((hill) => hill?.seed === seed && hill.run === run) ?? createHill(seed, run);
+    if (known !== this.hill) [this.former, this.hill] = [this.hill, known];
     this.past = this.players.map(() => []);
   }
 
@@ -97,8 +113,8 @@ export class Game {
   // Takes the sled back to when the thumb moved, and rides from there again. That may undo a crash, but never makes one.
   goBack(sled, seat, said, late) {
     const past = this.past[seat];
-    const since = this.state.ran - late;
-    const from = past.findLastIndex((one) => one.ran <= since + STEP / 2);
+    const since = this.state.ran + this.spare - late;
+    const from = past.findLastIndex((one) => one.ran <= since + MOMENT);
     if (from < 0) return void Object.assign(sled, said);
     const { ran, ...then } = past[from];
     const again = { ...sled, ...then, ...said };
@@ -136,7 +152,7 @@ export class Game {
     this.clock = now;
     this.roll(here);
     if (this.state.alone) return;
-    this.spare = (this.spare ?? 0) + seconds;
+    this.spare += seconds;
     while (this.spare >= STEP - 1e-9 && !this.over) {
       this.spare -= STEP;
       this.step();
@@ -174,7 +190,7 @@ export class Game {
       if (jump) this.events.push({ type: 'jump', seat });
       if (land) this.events.push({ type: 'land', seat });
       this.past[seat].push(snapshot(sled, state.ran));
-      if (this.past[seat].length > LATE_S / STEP + 2) this.past[seat].shift();
+      if (this.past[seat].length > KEPT_S / STEP) this.past[seat].shift();
       if (sled.s >= LENGTH) this.arrive(sled, seat, before);
     });
     this.jostle();
@@ -356,13 +372,31 @@ export class Game {
     return { x: Math.round((this.state.sleds[this.players.indexOf(playerId)].want / EDGE) * 1000) / 1000 };
   }
 
+  // Everything that moves, for the phones that show it without a TV. What was sent since is acted again by the mirror there.
+  glimpse() {
+    return shorten({ ...this.state, spare: this.spare, sleds: this.state.sleds.map((sled) => SEEN.map((name) => sled[name])) });
+  }
+
+  take({ spare, sleds, ...rest }, at) {
+    const { state, hill } = this;
+    Object.assign(state, rest);
+    state.sleds.forEach((sled, seat) => SEEN.forEach((name, i) => { sled[name] = sleds[seat][i]; }));
+    Object.assign(this, { clock: at, spare, over: false, result: null });
+    if (hill.seed !== state.seed || hill.run !== state.run) this.survey();
+    else this.past = this.past.map((past, seat) => past.filter(({ ran }) => ran < state.ran + MOMENT).map((one) => agree(one, state.sleds[seat], state.ran - one.ran)));
+  }
+
+  heard(playerId) {
+    return this.state.sleds[this.players.indexOf(playerId)].heard;
+  }
+
   save() {
     const { players, plushies, last, state, over, result, keepsake } = this;
     return { players, plushies, last, state, over, result, keepsake };
   }
 
-  static load(saved, { rng }) {
-    const game = Object.assign(Object.create(Game.prototype), structuredClone(saved), { rng, events: [] });
+  static load(saved) {
+    const game = Object.assign(Object.create(Game.prototype), structuredClone(saved), { events: [], spare: 0 });
     game.survey();
     return game;
   }
