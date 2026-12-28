@@ -2,10 +2,9 @@ import { plushieHead } from '../../art/plushies.js';
 import { h, replay } from '../../shared/ui.js';
 import { createDemo } from './demo.js';
 import { KINDS, worth } from './kinds.js';
+import { URGENT, createKitchen, soundsOf } from './moments.js';
 import { createTray } from './tray.js';
 
-const URGENT = 10;
-const WARM = 30;
 const JOY_MS = 1100;
 const WORD_MS = 2200;
 // The sheet at the end: how many words fit under one head, and how high their lines may be, in rem.
@@ -55,43 +54,22 @@ export function mount(root, { players, cast, play, tune }) {
 
   let state = null;
   let tray = null;
-  let lastSecond = null;
-  let heard = '';
-
-  // The tune of the kitchen warms up as the time runs out, and the lounge has its own again when nobody races.
-  function setTune(seconds) {
-    const { phase, ends } = state;
-    const isQuiet = ends === null || phase === 'over';
-    const heat = phase === 'ready' ? 0 : seconds <= URGENT ? 3 : seconds <= WARM ? 2 : 1;
-    const wanted = isQuiet ? ['lounge'] : ['nibbles', heat];
-    if (heard === wanted.join()) return;
-    heard = wanted.join();
-    tune(...wanted);
-  }
+  const kitchen = createKitchen({ play, tune });
 
   function tellTime() {
     const { kind, phase, ends, left } = state;
-    if (phase === 'over' || phase === 'choose') return setTune(0);
+    if (phase === 'over' || phase === 'choose') return void kitchen.hear(state, 0);
     const total = KINDS[kind].seconds;
     const ms = Math.max(0, ends === null ? left : ends - Date.now());
     const seconds = Math.ceil(ms / 1000);
     const isWaiting = ends === null;
-    setTune(seconds);
     root.classList.toggle('waiting', isWaiting);
     root.classList.toggle('urgent', phase === 'play' && !isWaiting && seconds <= URGENT);
     time.textContent = isWaiting ? 'Waiting for company' : clockFace(phase === 'ready' ? total : seconds);
     sand.style.transform = `scaleX(${phase === 'ready' ? 1 : ms / (total * 1000)})`;
     count.textContent = Math.min(3, Math.max(1, seconds));
-    const second = phase + seconds;
-    if (second === lastSecond || isWaiting) return;
-    lastSecond = second;
-    if (phase === 'ready' && seconds <= 3) {
-      replay(count, 'nb-beat');
-      play('pluck', 6 - seconds * 2);
-    } else if (phase === 'play' && seconds <= URGENT && seconds) {
-      replay(time, 'nb-beat');
-      play('chip');
-    }
+    const beat = kitchen.hear(state, seconds);
+    if (beat) replay(beat === 'count' ? count : time, 'nb-beat');
   }
 
   function say(seat, { word, points }) {
@@ -168,21 +146,15 @@ export function mount(root, { players, cast, play, tune }) {
       tellTime();
     },
     event(e) {
-      if (e.type === 'start') play('yes');
-      else if (e.type === 'stop') play('thump');
-      else if (e.type === 'ate') {
+      for (const sound of soundsOf(e)) play(...sound);
+      if (e.type === 'ate') {
         const { seat } = players.find((p) => p.id === e.by);
         const row = rows[seat];
         tray.ate(e.ids, seat);
         cheer(e.by, row);
         say(seat, e);
         replay(row.word, 'nb-pop');
-        play('eat', e.points);
-        play('land', e.ids.length);
-      } else if (e.type === 'found') {
-        cheer(e.by, rows[players.find((p) => p.id === e.by).seat]);
-        play('eat', 1);
-      }
+      } else if (e.type === 'found') cheer(e.by, rows[players.find((p) => p.id === e.by).seat]);
     },
     close() {
       endChoice();
