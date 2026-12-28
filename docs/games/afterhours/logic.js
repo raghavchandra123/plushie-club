@@ -1,16 +1,18 @@
 import { nextLevel } from '../../shared/level.js';
-import { pick } from '../../shared/rng.js';
+import { mulberry32, pick } from '../../shared/rng.js';
 import { CORNERS, aim, choices, inCurtains, newGhosts, walk } from './ghosts.js';
-import { BACK, DEN, DIRS, DOOR, SNACK, STARTS, WIDE, createMaze, distances, isOpen, wrap } from './maze.js';
+import { pack, unpack } from './glimpse.js';
+import { BACK, DEN, DIRS, DOOR, DRINK, SNACK, STARTS, TALL, WIDE, createMaze, distances, isOpen, platesOf, wrap } from './maze.js';
 import { CANDLES, NIGHTS, ROOMS, SNACKS, rulesFor } from './nights.js';
 
-const PACE = 5.6;
+export const PACE = 5.6;
 const STEP = 1 / 60;
 const LONGEST_TICK = 0.25;
 const CORNER = 0.45;
-// A swipe takes a while to arrive. So late, in seconds, it still turns at the corner that was meant.
-const LATE = 0.33;
-const CORNERS_KEPT = 4;
+// A swipe takes a while to arrive. So late, in milliseconds, it still turns at the corner that was meant.
+const LATE = 330;
+// One that its phone has shown already may be later still.
+const LATEST = 800;
 const TOUCH = 0.7;
 export const SAFE = 2.5;
 const CALM = 4.5;
@@ -20,11 +22,9 @@ const WAITS = { ready: 2.4, again: 1.6, lost: 2, cleared: 2.4 };
 // The ghosts sulk in their corners and hunt by turns, in seconds. The last hunt has no end.
 const MOODS = [5, 18, 5, 18, 4];
 const SCARED = 0.55;
-const FLYING = 2.4;
+export const FLYING = 2.4;
 const DRAPED = 0.6;
 const COMPANY = 2;
-const CRUMB = 1;
-const DRINK = 2;
 const POINTS = { crumb: 10, drink: 50, ghost: 200, candle: 1000 };
 const LONGEST_CHAIN = 3;
 // Milliseconds that an end may move before the phones hear of it.
@@ -42,8 +42,9 @@ export class Game {
     this.over = false;
     this.result = null;
     this.keepsake = null;
-    this.ran = 0;
     this.ends = {};
+    // On a phone that follows the game of another one: the seat of its owner.
+    this.mine = null;
     this.state = {
       level: this.last.level,
       candles: CANDLES,
@@ -62,7 +63,7 @@ export class Game {
   }
 
   serve() {
-    const food = [...this.state.maze.rows.join('')].map((c) => (c === '.' ? CRUMB : c === 'o' ? DRINK : 0));
+    const food = platesOf(this.state.maze);
     const left = food.filter(Boolean).length;
     Object.assign(this.state, { food, left, served: left });
   }
@@ -78,7 +79,7 @@ export class Game {
     state.toys.forEach((toy, seat) => Object.assign(toy, { ...STARTS[seat], dir: null, want: null, down: false, safe: 0 }));
     Object.assign(state, { ghosts: newGhosts(this.rules.ghosts), phase: 'ready', timer: WAITS.ready, hold: 0, brave: 0, chain: 0, calm: 0, mood: 0, moodLeft: MOODS[0], snack: 0 });
     this.toDoor = distances(state.maze, DOOR);
-    this.passed = state.toys.map(() => []);
+    this.trails = state.toys.map(() => []);
   }
 
   act(playerId, msg) {
@@ -93,26 +94,27 @@ export class Game {
     // The network may deliver directions twice or out of order, so only the newest counts.
     if (msg.do !== 'go' || !Object.hasOwn(DIRS, msg.dir) || !(msg.n > toy.heard)) return;
     Object.assign(toy, { want: msg.dir, heard: msg.n });
-    const late = Math.min(LATE, (this.clock - msg.n) / 1000);
-    if (late > 0 && state.phase === 'play' && !toy.down && !toy.away) this.goBack(toy, seat, late);
+    if (msg.n < this.clock && state.phase === 'play' && !toy.down && !toy.away) this.goBack(toy, seat, msg);
   }
 
-  // If the plushie has run past the corner while the swipe was on its way, it takes that corner after all, and is
-  // as far along as it would have been by now.
-  goBack(toy, seat, late) {
-    const { maze, phase } = this.state;
-    const { want, dir } = toy;
-    if (!dir || isSide(want) === isSide(dir)) return;
-    const [dx, dy] = DIRS[want];
-    const since = this.ran - late;
-    const corner = this.passed[seat].find((spot) => spot.at >= since - CORNER / PACE && isOpen(maze, spot.x + dx, spot.y + dy));
-    if (!corner) return;
-    Object.assign(toy, { x: corner.x, y: corner.y, dir: want });
-    this.passed[seat] = [];
-    for (let left = this.ran - Math.max(since, corner.at); left > 1e-6 && this.state.phase === phase; left -= STEP) {
-      this.run(toy, PACE * Math.min(left, STEP), seat);
-      this.eat(toy, seat);
-    }
+  // The plushie has run on while the swipe was on its way. It goes back to where it was when the swipe was made, and
+  // is as far along as it would have been by now. On the TV everybody has seen it run on, so that only a corner counts.
+  goBack(toy, seat, { dir, n, shown }) {
+    if (!shown && (!toy.dir || isSide(dir) === isSide(toy.dir))) return;
+    const trail = this.trails[seat];
+    if (!trail.length) return;
+    const since = Math.max(n, this.clock - (shown ? LATEST : LATE), trail[0].n);
+    const at = trail.findLastIndex((step) => step.n <= since);
+    const { x, y, dir: way, want, ...first } = trail[at];
+    const again = { ...toy, x, y, dir: way, want };
+    this.trails[seat] = trail.slice(0, at);
+    const before = Math.min(first.dt, (since - first.n) / 1000);
+    if (before > 0) this.move(again, seat, before, first.n);
+    again.want = dir;
+    const steps = [{ n: since, dt: first.dt - before }, ...trail.slice(at + 1)];
+    for (const step of steps) if (this.state.phase === 'play') this.move(again, seat, step.dt, step.n);
+    if (shown || again.dir === dir) Object.assign(toy, again);
+    else this.trails[seat] = trail;
   }
 
   settleIn() {
@@ -138,32 +140,31 @@ export class Game {
     this.clock = now;
     this.roll(here);
     if (state.paused || state.alone) return;
-    for (let left = seconds; left > 1e-6 && !this.over; left -= STEP) this.step(Math.min(left, STEP));
+    for (let left = seconds; left > 1e-6 && !this.over; left -= STEP) this.step(Math.min(left, STEP), now - left * 1000);
   }
 
-  step(dt) {
+  step(dt, n) {
     const { state } = this;
     if (state.phase === 'play') {
       if (state.hold > 0) state.hold -= dt;
-      else this.play(dt);
+      else this.play(dt, n);
       return;
     }
     state.timer -= dt;
     if (state.timer > 0) return;
     if (state.phase === 'ready') state.phase = 'play';
     else if (state.phase === 'lost') state.candles ? this.line() : this.finish(false);
-    else if (state.room + 1 < ROOMS) this.enter(state.room + 1);
-    else this.finish(true);
+    else if (state.room + 1 === ROOMS) this.finish(true);
+    // What the next room is like is up to the host.
+    else if (this.mine === null) this.enter(state.room + 1);
   }
 
-  play(dt) {
+  play(dt, n) {
     const { state } = this;
     this.runClocks(dt);
-    this.ran += dt;
     state.toys.forEach((toy, seat) => {
-      if (toy.down || toy.away) return;
-      this.run(toy, PACE * dt, seat);
-      this.eat(toy, seat);
+      if (toy.down || toy.away) this.trails[seat] = [];
+      else this.move(toy, seat, dt, n);
     });
     if (state.phase !== 'play') return;
     state.ghosts.forEach((ghost) => this.haunt(ghost, dt));
@@ -194,8 +195,18 @@ export class Game {
     for (const ghost of this.state.ghosts) if (ghost.state === 'roam' && !inMiddle(ghost)) ghost.dir = BACK[ghost.dir];
   }
 
+  // Where it was and what it was up to stays known for a while, for swipes that arrive late.
+  move(toy, seat, dt, n) {
+    const { x, y, dir, want } = toy;
+    const trail = this.trails[seat];
+    trail.push({ n, dt, x, y, dir, want });
+    while (trail[0].n < n - LATEST) trail.shift();
+    this.run(toy, PACE * dt);
+    this.eat(toy, seat);
+  }
+
   // A turn may be asked for long before the corner, or a moment after it.
-  run(toy, length, seat) {
+  run(toy, length) {
     const { maze } = this.state;
     const [tx, ty] = [Math.round(toy.x), Math.round(toy.y)];
     const can = (dir) => Boolean(dir) && isOpen(maze, tx + DIRS[dir][0], ty + DIRS[dir][1]);
@@ -208,7 +219,6 @@ export class Game {
     const [middle, line] = along === 'x' ? [tx, ty] : [ty, tx];
     const way = DIRS[toy.dir][0] + DIRS[toy.dir][1];
     const next = toy[along] + way * length;
-    if ((middle - toy[along]) * way > 0 && (middle - next) * way <= 0) this.passed[seat] = [...this.passed[seat], { x: tx, y: ty, at: this.ran }].slice(-CORNERS_KEPT);
     toy[along] = can(toy.dir) || (middle - next) * way > 0 ? next : middle;
     const off = toy[across] - line;
     toy[across] = Math.abs(off) <= length ? line : toy[across] - Math.sign(off) * length;
@@ -216,11 +226,17 @@ export class Game {
     else if (toy.x >= WIDE - 0.5) toy.x -= WIDE;
   }
 
+  // On a phone that follows, somebody else may have turned away by now without its knowing. So of whatever changes the
+  // game for everybody, only what its owner does is certain. The rest waits for word from the host.
+  isCertain(seat) {
+    return this.mine === null || this.mine === seat;
+  }
+
   eat(toy, seat) {
     const { state } = this;
     const at = Math.round(toy.y) * WIDE + wrap(Math.round(toy.x));
     const what = state.food[at];
-    if (what) {
+    if (what && (this.isCertain(seat) || (what !== DRINK && state.left > 1))) {
       state.food[at] = 0;
       state.left--;
       toy.points += what === DRINK ? POINTS.drink : POINTS.crumb;
@@ -228,7 +244,7 @@ export class Game {
       if (SNACK_AT.some((share) => state.left === Math.floor(state.served * share))) state.snack = SNACK_STAYS;
       if (!state.left) this.wipe();
     }
-    if (state.snack && apart(toy, SNACK) < TOUCH) {
+    if (state.snack && this.isCertain(seat) && apart(toy, SNACK) < TOUCH) {
       const { points } = SNACKS[state.room];
       state.snack = 0;
       toy.points += points;
@@ -281,10 +297,15 @@ export class Game {
 
   wayOn(ghost) {
     const open = choices(this.state.maze, ghost);
-    if (ghost.scared) return pick(open, this.rng);
+    if (ghost.scared) return pick(open, this.luckOf(ghost));
     const target = this.targetOf(ghost);
     const far = (dir) => apart({ x: ghost.x + DIRS[dir][0], y: ghost.y + DIRS[dir][1] }, target);
     return open.reduce((best, dir) => (far(dir) < far(best) ? dir : best));
+  }
+
+  // It looks like chance, but comes out the same on every phone.
+  luckOf({ id, x, y }) {
+    return mulberry32(((id * WIDE + x) * TALL + y) * 64 + Math.ceil(this.state.brave));
   }
 
   wayHome(ghost) {
@@ -301,13 +322,13 @@ export class Game {
     const { state } = this;
     const isUp = (toy) => !toy.down && !toy.away;
     state.toys.forEach((toy, seat) => {
-      if (!toy.down || toy.away || !state.toys.some((other) => isUp(other) && apart(toy, other) < TOUCH)) return;
+      if (!toy.down || toy.away || !state.toys.some((other, i) => isUp(other) && this.isCertain(i) && apart(toy, other) < TOUCH)) return;
       Object.assign(toy, { down: false, safe: SAFE, want: null });
       this.events.push({ type: 'woke', seat });
     });
     for (const ghost of state.ghosts) {
       if (ghost.state !== 'roam') continue;
-      const seat = state.toys.findIndex((toy) => isUp(toy) && apart(toy, ghost) < TOUCH);
+      const seat = state.toys.findIndex((toy, i) => isUp(toy) && this.isCertain(i) && apart(toy, ghost) < TOUCH);
       if (seat < 0) continue;
       const toy = state.toys[seat];
       if (ghost.scared) this.boo(ghost, toy, seat);
@@ -385,7 +406,28 @@ export class Game {
       away: toys.map((toy) => toy.away),
       brave: this.span('brave', brave, this.rules.brave),
       safe: toys.map((toy, seat) => this.span(`safe${seat}`, toy.safe, SAFE)),
+      eaten: this.over ? toys.map((toy) => toy.points) : null,
     };
+  }
+
+  // For phones that show the game themselves: what they need to go on from this moment on their own.
+  glimpse() {
+    return pack(this.state, this.clock);
+  }
+
+  take(glimpse, at) {
+    const { maze, toys } = this.state;
+    // The trails have to reach up to that moment.
+    if (this.clock < at) this.tick(at, this.players.filter((_, seat) => !toys[seat].away));
+    Object.assign(this.state, unpack(glimpse, at, this.state));
+    Object.assign(this, { clock: at, over: false, trails: this.trails.map((trail) => trail.filter(({ n }) => n < at)) });
+    if (maze !== this.state.maze) this.toDoor = distances(this.state.maze, DOOR);
+  }
+
+  // Whoever asks is the one that this phone belongs to.
+  heard(playerId) {
+    this.mine = this.players.indexOf(playerId);
+    return this.state.toys[this.mine].heard;
   }
 
   privateState() {
