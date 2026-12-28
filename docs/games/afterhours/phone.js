@@ -1,13 +1,17 @@
 import { nameOf, plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
 import { h } from '../../shared/ui.js';
+import { mountHand } from './hand.js';
 import { createRing } from './ring.js';
 import { steer } from './steer.js';
 
 const ARROWS = { up: 0, right: 90, down: 180, left: 270 };
 const ARROW = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 13L49 38Q50 43 45 43H15Q10 43 11 38Z" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg>';
 
-export function mount(root, { me, players, send, buzz, now }) {
+export const mount = (root, club) => (club.hasTV ? mountPad : mountHand)(root, club);
+
+// The TV shows the game, and the phone only steers.
+function mountPad(root, { me, players, send, buzz, now }) {
   let state = null;
   let latest = 0;
   let head = '';

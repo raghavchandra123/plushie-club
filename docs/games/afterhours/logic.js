@@ -5,7 +5,7 @@ import { pack, unpack } from './glimpse.js';
 import { BACK, DEN, DIRS, DOOR, DRINK, SNACK, STARTS, TALL, WIDE, createMaze, distances, isOpen, platesOf, wrap } from './maze.js';
 import { CANDLES, NIGHTS, ROOMS, SNACKS, rulesFor } from './nights.js';
 
-const PACE = 5.6;
+export const PACE = 5.6;
 const STEP = 1 / 60;
 const LONGEST_TICK = 0.25;
 const CORNER = 0.45;
@@ -22,7 +22,7 @@ const WAITS = { ready: 2.4, again: 1.6, lost: 2, cleared: 2.4 };
 // The ghosts sulk in their corners and hunt by turns, in seconds. The last hunt has no end.
 const MOODS = [5, 18, 5, 18, 4];
 const SCARED = 0.55;
-const FLYING = 2.4;
+export const FLYING = 2.4;
 const DRAPED = 0.6;
 const COMPANY = 2;
 const POINTS = { crumb: 10, drink: 50, ghost: 200, candle: 1000 };

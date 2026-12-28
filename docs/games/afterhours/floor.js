@@ -2,7 +2,7 @@ import { MOODS, nameOf, plushieHead, warm } from '../../art/plushies.js';
 import { h, picture, replay, wait } from '../../shared/ui.js';
 import { BLAZE, CANDELABRA, ghost } from './figures.js';
 import { VIEW, drawRoom } from './furniture.js';
-import { SAFE } from './logic.js';
+import { FLYING, PACE, SAFE } from './logic.js';
 import { DRINK, SNACK, WIDE, platesOf } from './maze.js';
 import { ROOMS, SNACKS, rulesFor } from './nights.js';
 import { createRing } from './ring.js';
@@ -13,12 +13,15 @@ const SAY_MS = 1500;
 // A swipe that came late puts its plushie elsewhere at once. The picture slides there instead, in about this many milliseconds.
 const SLIDE_MS = 60;
 const JUMP = [0.3, 3];
+// A phone hears of what the others do a little late, so that much smaller things have to be put right all the time. How far
+// something can have gone since the last picture, and a hair more, is no jump.
+const MARGIN = [1.5, 0.03];
 
 const put = (node, x, y) => { node.style.transform = `translate(${(x - VIEW.x).toFixed(3)}em, ${(y - VIEW.y).toFixed(3)}em) translate(-50%, -50%)`; };
 const set = (node, name, value) => { if (node.dataset[name] !== String(value)) node.dataset[name] = value; };
 
-// The room with everybody in it, for the TV or for a phone that shows the game itself. onDraw hears of every picture.
-export function createFloor(root, { players, play, tune, live, onDraw }) {
+// The room with everybody in it, for the TV or, with isPhone, for a phone that shows the game itself. onDraw hears of every picture.
+export function createFloor(root, { players, play, tune, live, onDraw, isPhone = false }) {
   let shown = {};
   let heard = null;
   let state = null;
@@ -36,7 +39,7 @@ export function createFloor(root, { players, play, tune, live, onDraw }) {
   const words = h('b');
   const sign = h('div', { class: 'ah-sign', hidden: true }, words);
   const rings = players.map(createRing);
-  const slides = players.map(() => ({ x: 0, y: 0, at: null }));
+  const slides = new Map();
   const toys = players.map((p, seat) => {
     warm(p.plushie, MOODS, '-head');
     return h('div', { class: `ah-toy seat${p.seat}` }, h('em', { html: BLAZE }), h('i'), h('span'), h('u'), rings[seat].node, h('b', {}, 'z', h('small', {}, 'z')));
@@ -93,30 +96,32 @@ export function createFloor(root, { players, play, tune, live, onDraw }) {
     set(node, 'brave', isUp && game.brave > 0);
     if (isUp && (game.brave || toy.safe)) rings[seat].set(game.brave ? game.brave / courage : toy.safe / SAFE);
     set(node, 'runs', game.phase === 'play' && toy.dir && !Number.isInteger(toy.dir === 'left' || toy.dir === 'right' ? toy.x : toy.y));
-    const slide = slideOf(toy, seat);
-    put(node, toy.x + slide.x, toy.y + slide.y);
+    slideTo(node, toy, PACE);
   }
 
-  function slideOf({ x, y }, seat) {
-    const slide = slides[seat];
+  function slideTo(node, { x, y }, pace) {
     const now = performance.now();
-    if (slide.at) {
-      const fade = Math.exp((slide.when - now) / SLIDE_MS);
-      const [dx, dy] = [slide.at.x - x, slide.at.y - y];
+    const last = slides.get(node);
+    const slide = { x: 0, y: 0, at: { x, y }, when: now };
+    if (last) {
+      const [dx, dy] = [last.at.x - x, last.at.y - y];
       const far = Math.hypot(dx, dy);
-      const isJump = far > JUMP[0] && far < JUMP[1];
-      slide.x = (slide.x + (isJump ? dx : 0)) * fade;
-      slide.y = (slide.y + (isJump ? dy : 0)) * fade;
+      const least = isPhone ? (pace * MARGIN[0] * (now - last.when)) / 1000 + MARGIN[1] : JUMP[0];
+      const isJump = far > least && far < JUMP[1];
+      const fade = Math.exp((last.when - now) / SLIDE_MS);
+      slide.x = (last.x + (isJump ? dx : 0)) * fade;
+      slide.y = (last.y + (isJump ? dy : 0)) * fade;
     }
-    Object.assign(slide, { at: { x, y }, when: now });
-    return slide;
+    slides.set(node, slide);
+    put(node, x + slide.x, y + slide.y);
   }
 
   function drawGhost(node, one, game) {
     set(node, 'is', one.state === 'eyes' || one.state === 'in' ? 'eyes' : one.scared ? (game.brave < ENDING ? 'ending' : 'scared') : 'calm');
     set(node, 'dir', one.dir);
     set(node, 'home', one.state === 'den');
-    put(node, one.x, one.y);
+    if (isPhone) slideTo(node, one, one.state === 'eyes' ? PACE * FLYING : PACE);
+    else put(node, one.x, one.y);
   }
 
   function drawClock({ level, room, helping, left, served }) {
