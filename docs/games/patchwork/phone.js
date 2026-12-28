@@ -1,8 +1,11 @@
 import { nameOf, plushieHead } from '../../art/plushies.js';
 import { cloth, clothName } from '../../shared/fabric.js';
 import { ICONS } from '../../shared/icons.js';
-import { h, replay } from '../../shared/ui.js';
+import { createTimers, h, replay } from '../../shared/ui.js';
 import { neighbours } from './board.js';
+import { hintFor } from './hint.js';
+import { createMeasure } from './measure.js';
+import { soundsOf } from './moments.js';
 import { createGain, createQuilt, createWord } from './quilt.js';
 import { hasRoom, joins, PLACES, tally } from './score.js';
 import { inTurn } from './turns.js';
@@ -10,7 +13,8 @@ import { inTurn } from './turns.js';
 const GIVE_UP_MS = 5000;
 const FACE = { sewn: 'joy', snapped: 'oops', cut: 'oops', done: 'happy' };
 
-export function mount(root, { me, players, send, buzz }) {
+export function mount(root, { me, players, send, buzz, hasTV, play }) {
+  const timers = createTimers();
   let ui = null;
   let near = null;
   let state = null;
@@ -90,12 +94,18 @@ export function mount(root, { me, players, send, buzz }) {
     const heads = players.map(buildHead);
     root.addEventListener('pointerdown', (e) => { if (isArmed && !scissors.contains(e.target)) arm(false); });
     root.addEventListener('touchstart', () => {}, { passive: true });
-    root.append(banner, h('div', { class: 'pw-line' }, word.node, gain.node, scissors), h('div', { class: 'pw-frame' }, quilt.node),
+    const measure = hasTV ? null : createMeasure(state);
+    const hint = h('p', { class: 'pw-first' });
+    root.append(banner, ...(measure ? [measure.node] : []), h('div', { class: 'pw-line' }, hint, word.node, gain.node, scissors), h('div', { class: 'pw-frame' }, quilt.node),
       h('div', { class: 'pw-tray' }, h('div', { class: 'pw-swatches' }, swatches.map((s) => s.node)), h('div', { class: 'pw-queue' }, heads.map((one) => one.node))));
-    return { quilt, word, gain, banner, scissors, swatches, heads };
+    return { quilt, word, gain, banner, measure, hint, scissors, swatches, heads };
   }
 
+  // Without a TV the phone also says how to play. The way to finish a word is only of use to whoever can.
+  const hint = (view) => (hasTV ? null : hintFor(view)?.join(' '));
+
   function bannerFor(view) {
+    if (view.turn === me.id && view.finishable && hint(view)) return hint(view);
     if (view.phase === 'play') return view.turn === me.id ? 'Your letter' : `${nameOf(players.find((p) => p.id === view.turn).plushie)}’s letter`;
     return `${tally(view).total} of ${view.target}`;
   }
@@ -143,6 +153,8 @@ export function mount(root, { me, players, send, buzz }) {
     ui.scissors.disabled = !going || !path.length;
     ui.scissors.classList.toggle('armed', isArmed && going);
     drawQueue(view);
+    ui.measure?.update(view);
+    ui.hint.textContent = path.length ? '' : hint(view) ?? '';
     if (going && !wasMyTurn) buzz(40);
     wasMyTurn = going;
   }
@@ -159,10 +171,21 @@ export function mount(root, { me, players, send, buzz }) {
       ui ??= build();
       draw();
     },
-    event({ type, joined }) {
+    event(e) {
+      const { type, joined } = e;
+      for (const [ms, ...sound] of soundsOf(e)) timers.after(ms, () => play(...sound));
       if (type === 'snapped' || type === 'cut') buzz([60, 50, 60]);
       if (type === 'sewn') buzz(joined ? [20, 60, 20, 60, 20, 60, 80] : [20, 60, 20]);
     },
-    close() { clearTimeout(sent?.timer); },
+    // The finished quilt, in a frame.
+    sheet() {
+      const quilt = createQuilt(state, { players });
+      quilt.update(state);
+      return h('div', { class: 'pw-hung' }, h('div', { class: 'pw-frame' }, quilt.node));
+    },
+    close() {
+      clearTimeout(sent?.timer);
+      timers.clear();
+    },
   };
 }

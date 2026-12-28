@@ -11,6 +11,8 @@ const PIPED = 0.075;
 const LINK = 0.36;
 
 const svg = (size, body) => `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${body}</svg>`;
+// Counts the shapes of all quilts on the page, because each needs a name of its own.
+let made = 0;
 const cellsOf = (path) => path.map((p) => p.at);
 const seatOf = (players, id) => players.find((p) => p.id === id).seat;
 
@@ -56,7 +58,6 @@ export function createQuilt({ size, letters }, { players, onTap = null }) {
   const links = h('div', { class: 'pw-links' });
   const node = h('div', { class: 'pw-quilt', style: `--n:${size}` }, h('div', { class: 'pw-linen' }, linen), shapes, h('div', { class: 'pw-tiles' }, tiles), links);
   const drawn = new Map();
-  let made = 0;
   let linked = '';
   let isDrawn = false;
 

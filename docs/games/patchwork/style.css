@@ -117,14 +117,14 @@
 .pw-wall { position: absolute; inset: 0; opacity: 0; transition: opacity .9s; background: radial-gradient(ellipse 44rem 34rem at 50% 58%, #ffe3a438, transparent 70%), linear-gradient(#1b4336, #143429 70%, #0c211a); }
 .pw-table.done .pw-wall { opacity: 1; }
 .pw-table.done .pw-middle { --patch: min(5.6rem, (100vh - 17.2rem) / 6); bottom: calc((100vh - 6 * var(--patch) - 15.2rem) / 2); }
-.pw-table.done .pw-frame { padding: 2.7rem; border-radius: .2rem; background:
+:is(.pw-table.done, .pw-hung) .pw-frame { padding: 2.7rem; border-radius: .2rem; background:
   linear-gradient(#f3ead4, #fbf5e6) 50% 50%/calc(100% - 2.6rem) calc(100% - 2.6rem) no-repeat,
   linear-gradient(135deg, #fbe9b8, #d9ae55 14%, #a87a30 38%, #e6c273 52%, #a87a30 68%, #d9ae55 86%, #7a551c);
   box-shadow: inset 0 0 0 .14rem #fff3cc80, inset 0 0 0 .5rem #00000012, inset 0 0 0 .62rem #6b4a1899, inset 0 0 0 1.16rem transparent, inset 0 0 0 1.3rem #5d3f1366, 0 1.4rem 2.6rem #04100ccc; }
-.pw-table.done .pw-quilt { box-shadow: 0 0 0 .18rem #1c130c, 0 0 0 .55rem #fffdf6, 0 0 0 .64rem #c5b58a; background: #1c130c; }
-.pw-table.done .pw-linen { opacity: 1; }
-.pw-table.done .pw-tile > i { opacity: 0; }
-.pw-table.done .pw-tile > b { opacity: 0; }
+:is(.pw-table.done, .pw-hung) .pw-quilt { box-shadow: 0 0 0 .18rem #1c130c, 0 0 0 .55rem #fffdf6, 0 0 0 .64rem #c5b58a; background: #1c130c; }
+:is(.pw-table.done, .pw-hung) .pw-linen { opacity: 1; }
+:is(.pw-table.done, .pw-hung) .pw-tile > i { opacity: 0; }
+:is(.pw-table.done, .pw-hung) .pw-tile > b { opacity: 0; }
 .pw-table.done .pw-tape, .pw-table.done .pw-line { opacity: 0; transition: opacity .4s; }
 .pw-cue { font-size: 1.5rem; line-height: 1.25; }
 .pw-hint { justify-self: start; padding: .5rem .95rem; border-radius: .7rem; text-align: center; color: var(--ink); background: var(--ivory); box-shadow: 0 .4rem 1rem #04100c80; }
@@ -148,7 +148,7 @@
 .pw-scissors.armed b { display: block; }
 
 .phone .pw-frame { width: fit-content; margin-inline: auto; }
-.phone .pw-quilt { --patch: calc(min(100cqw - .9rem, 100cqh - 12.7rem) / 6); --weave: calc(var(--patch) * .29); }
+.phone .pw-quilt { --patch: calc(min(100cqw - .9rem, 100cqh - var(--beside, 12.7rem)) / 6); --weave: calc(var(--patch) * .29); }
 .phone .pw-tile:not(.open, .on, .sewn) > i { background: #e9dfc42b; box-shadow: inset 0 0 0 .015em #ffffff1c; }
 .phone .pw-tile:not(.open, .on, .sewn) > b { color: #f3ead2b8; }
 .phone .pw-tile.open:active { transform: translateY(.03em) scale(.97); }
@@ -172,6 +172,24 @@
 .pw-pips .used { background: #fffaf0; }
 .pw-swatch.joined .pw-pips { gap: 0; }
 .pw-swatch.joined .pw-pips i { background: var(--brass); box-shadow: 0 0 .3rem #000; border-radius: 0; }
+/* Without a TV: the needles left and the points so far, along the top. */
+.pw-measure { display: flex; align-items: center; gap: .7rem; height: 1.9rem; padding: 0 .9rem; }
+.pw-left { display: flex; font-size: 1.5rem; color: #e6ebf0; }
+.pw-left i { display: grid; transition: opacity .4s .6s, transform .5s .5s; }
+.pw-left .broken { opacity: .22; transform: rotate(40deg); }
+.phone .pw-tape { position: static; flex: 1; width: auto; height: 1rem; display: flex; border-radius: .2rem; overflow: hidden; background: #06130fb3; box-shadow: inset 0 0 0 1.5px #ffffff2e; }
+.phone .pw-strip { height: 100%; font-size: .7rem; box-shadow: inset -.08rem 0 0 #0008; transition: width .7s cubic-bezier(.3, .9, .3, 1); }
+.phone .pw-strip.steel { background: linear-gradient(#8c95a0, #eef2f6 45%, #7c8590); }
+.pw-count { flex: none; font-size: 1.15rem; font-variant-numeric: lining-nums; }
+.phone .pw-total { display: inline-block; font-family: Yeseva, Georgia, serif; font-weight: 400; font-size: 1.7rem; color: var(--brass-light); }
+.pw-measure.reached .pw-tape { box-shadow: 0 0 0 .14rem var(--brass); }
+.pw-first { position: absolute; left: 0; right: 0; top: .5rem; text-align: center; font-size: 1.2rem; line-height: 1.3; color: #e8dcc0; }
+.phone .pw-measure ~ .pw-frame { --beside: 14.6rem; }
+.pw-hung { display: grid; justify-items: center; padding: .4rem 0 1rem; }
+.pw-hung .pw-quilt { --patch: 1.95rem; --weave: calc(var(--patch) * .29); }
+.pw-hung .pw-frame { padding: 1.7rem; background:
+  linear-gradient(#f3ead4, #fbf5e6) 50% 50%/calc(100% - 1.6rem) calc(100% - 1.6rem) no-repeat,
+  linear-gradient(135deg, #fbe9b8, #d9ae55 14%, #a87a30 38%, #e6c273 52%, #a87a30 68%, #d9ae55 86%, #7a551c); box-shadow: 0 .6rem 1.2rem #04100ccc; }
 /* Who comes before me, and me at the end. All of them shrink together until eight fit. */
 .pw-queue { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: 0 .9rem; }
 .pw-who { position: relative; flex: 0 1 3.5rem; min-width: 0; padding: .16rem; border-radius: 50%; background: var(--thread); box-shadow: 0 0 0 .12rem var(--deep), 0 .3rem .7rem #0008; }

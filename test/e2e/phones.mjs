@@ -1,5 +1,5 @@
 // The club without a TV: one phone runs it and plays too, and the others come in by its code or its link.
-// Usage: node tools/guard.mjs node test/e2e/phones.mjs [start|away]
+// Usage: node tools/guard.mjs node test/e2e/phones.mjs [start|away|asleep]
 import { check, sleep, start, until } from './kit.mjs';
 
 const part = process.argv[2] ?? 'start';
@@ -79,6 +79,29 @@ const PARTS = {
     check('from where it was', after < before && after > before - 2500, `${before} ${after}`);
     await friend.reload();
     check('a friend who opens the page again is back in the game', await until(async () => Boolean(await friend.$('.game-nibbles > *')), 15_000));
+  },
+
+  // Longer than a silent phone is waited for: the owner sends the link to somebody, and the phone stops the page meanwhile.
+  async asleep() {
+    const friend = await phone('peter');
+    await host.tap('.invite > .plate:not([hidden])');
+    await open([host, friend], 'patchwork');
+    await friend.waitForSelector('.game-patchwork > *', { timeout: 15_000 });
+    const tools = await host.createCDPSession();
+    await show(host, true);
+    await sleep(300);
+    await tools.send('Page.setWebLifecycleState', { state: 'frozen' });
+    await sleep(11_000);
+    check('the friend waits as long as it takes', (await text(friend, '.gone:not([hidden])')).includes('Waiting for Mr. Henry'));
+    await tools.send('Page.setWebLifecycleState', { state: 'active' });
+    await host.bringToFront();
+    await show(host, false);
+    check('nobody was sent home meanwhile', await inClub(({ club }) => club.players.every((p) => p.online)));
+    check('and the game goes on', await until(async () => await friend.$eval('.gone', (n) => n.hidden), 8000));
+    const turn = await inClub(({ club }) => club.game.state.turn);
+    const page = [host, friend][turn];
+    await page.$eval('.pw-tile.open', (tile) => tile.click());
+    check('for both of them', await until(async () => (await Promise.all([host, friend].map((one) => one.$$('.pw-letter')))).every((letters) => letters.length === 1), 4000));
   },
 };
 await PARTS[part]();

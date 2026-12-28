@@ -62,8 +62,13 @@ h1 { font-size: 2.1rem; line-height: 1.1; text-align: center; }
 .ending p { font-size: 1.25rem; color: #e8dcc0; }
 .ending .me { width: 12.5rem; }
 .ending-buttons { display: flex; gap: 1.8rem; margin-top: .8rem; }
-.with-sheet .me { width: 8rem; }
-.ending-sheet { width: 100%; max-width: 24rem; max-height: 52%; overflow-y: auto; touch-action: pan-y; }
+.playing .with-sheet { display: grid; grid-template: auto auto minmax(0, auto) auto / auto auto; place-content: center; align-items: center; gap: .2rem 1.1rem; padding: 1.2rem 1rem; }
+.with-sheet .me { grid-row: 1 / span 2; width: 6.6rem; }
+.with-sheet h1 { align-self: end; font-size: 2.4rem; }
+.with-sheet h1:not(:has(+ p)) { grid-row: 1 / span 2; align-self: center; }
+.with-sheet p { align-self: start; max-width: 14rem; }
+.ending-sheet { grid-area: 3 / 1 / auto / span 2; width: min(24rem, 100vw - 2rem); max-height: 100%; margin-top: .9rem; overflow-y: auto; touch-action: pan-y; }
+.with-sheet .ending-buttons { grid-area: 4 / 1 / auto / span 2; justify-self: center; }
 .standings { display: grid; gap: .4rem; }
 .standing { display: grid; grid-template-columns: 2.6rem 1fr auto; align-items: center; gap: .7rem; padding: .3rem .8rem .3rem .35rem; border-radius: 1.7rem; text-align: left; font-size: 1.1rem; background: #ffffff12; }
 .standing > span { padding: .18rem; border-radius: 50%; background: var(--thread); }
@@ -75,6 +80,10 @@ h1 { font-size: 2.1rem; line-height: 1.1; text-align: center; }
 [data-view="sideways"] { font-size: min(4.2vmin, 2.25vmax, 22px); }
 [data-view="sideways"] .ending { display: grid; grid-template-columns: auto auto; place-content: center; justify-items: center; gap: .5rem 2.6rem; }
 [data-view="sideways"] .ending .me { grid-row: 1 / span 3; align-self: center; }
+[data-view="sideways"] .with-sheet { grid-template: auto auto auto auto / auto 22rem; gap: .3rem 2.6rem; }
+[data-view="sideways"] .with-sheet > * { grid-column: 1; grid-row: auto; justify-self: center; }
+[data-view="sideways"] .with-sheet .me { width: 8rem; }
+[data-view="sideways"] .with-sheet .ending-sheet { grid-area: 1 / 2 / span 4; width: 100%; max-height: 92vmin; margin: 0; }
 @media (orientation: portrait) {
   [data-view="sideways"] #app { inset: env(safe-area-inset-top) auto auto calc(100vw - env(safe-area-inset-right)); width: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); height: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)); transform: rotate(90deg); transform-origin: 0 0; }
   [data-view="sideways"] .notice { inset: 50% auto auto 0; transform: rotate(90deg) translate(-50%, calc(-100% - 1rem)); transform-origin: 0 0; }
