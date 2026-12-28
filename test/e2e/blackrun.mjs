@@ -465,6 +465,7 @@ if (part === 'phones-race') {
   }, WAY_MS)));
   for (const [seat, page] of phones.entries()) await hold(page, ...(seat % 2 ? [664, 390] : [390, 664]), seat < 2 ? 2 : 1);
   if (many > 3) await blind(phones.slice(2));
+  const tidy = await Promise.all(phones.map((page) => page.createCDPSession()));
   await open(phones, 'blackrun');
   await sleep(600);
   await phones[1].shot(`br-solo-${many}-gate.png`);
@@ -488,6 +489,8 @@ if (part === 'phones-race') {
     await sleep(1800);
     await phones[1].shot(`br-solo-${many}-${run}-home.png`);
     check('and every phone shows them', await until(async () => (await Promise.all(phones.map((page) => page.$$eval('.br-points', (all) => all.map((one) => one.textContent).join())))).every((shown) => shown === points.join()), 2500));
+    // So many pages in one browser come close to what the guard allows.
+    await Promise.all(tidy.map((one) => one.send('HeapProfiler.collectGarbage')));
     if (run + 1 < RUNS) await comes((now) => now.run === run + 1, HOME_S * 1000 + 3000);
   }
   apart.sort((a, b) => a - b);
