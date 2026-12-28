@@ -1,4 +1,4 @@
-import { TOLD_MS } from './logic.js';
+import { DEAL_MS, TOLD_MS } from './logic.js';
 import { HIGHEST, LOWEST, TILES } from './sums.js';
 
 export const URGENT_MS = 10_000;
@@ -22,6 +22,9 @@ export function createTune(tune) {
     tune(...wanted);
   };
 }
+
+// Whoever comes when a round is well on its way sees it as it is by then. Only the deal waits for them a moment.
+export const isUnderWay = ({ phase, ends }, now) => phase !== 'deal' || (ends !== null && ends - now < DEAL_MS - 1000);
 
 // The tiles are turned over one by one, and then the clock looks for a number.
 export function playDeal({ timers, play, turn, spin, land }) {

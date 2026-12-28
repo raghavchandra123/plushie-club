@@ -2,10 +2,11 @@ import { nameOf, plushieHead } from '../../art/plushies.js';
 import { ICONS } from '../../shared/icons.js';
 import { createTimers, h, replay } from '../../shared/ui.js';
 import { createClock } from './clock.js';
-import { COUNT_MS, DEAL_MS, TOLD_MS } from './logic.js';
-import { URGENT_MS, createTune, playDeal, playTelling, soundOf, tellingOrder } from './moments.js';
+import { COUNT_MS, TOLD_MS } from './logic.js';
+import { URGENT_MS, createTune, isUnderWay, playDeal, playTelling, soundOf, tellingOrder } from './moments.js';
+import { createPlate } from './plate.js';
 import { TILES } from './sums.js';
-import { awayFrom, face, kindOf, sumLine } from './tiles.js';
+import { face, kindOf, sumLine } from './tiles.js';
 
 export function mount(root, { players, cast, play, tune }) {
   const timers = createTimers();
@@ -22,14 +23,7 @@ export function mount(root, { players, cast, play, tune }) {
   const cue = h('p', { class: 'fg-cue' });
   const tiles = Array.from({ length: TILES }, () => h('div', { class: 'fg-tile back' }));
   const ways = [0, 1].map((side) => h('div', { class: `card fg-way fg-way${side}`, hidden: true }));
-  const plates = players.map(({ seat, plushie }) => {
-    const number = h('b', { class: 'display' });
-    const away = h('small');
-    const gain = h('em');
-    const score = h('b', { class: 'fg-score display' }, '0');
-    const node = h('div', { class: `fg-plate seat${seat}` }, h('div', { class: 'fg-face', html: plushieHead(plushie) }), h('div', { class: 'fg-said' }, number, away), gain, score);
-    return { node, number, away, gain, score };
-  });
+  const plates = players.map(createPlate);
   const wide = players.length > 3 ? Math.ceil(players.length / 2) : players.length;
   root.classList.add(`fg-of${players.length === 2 ? 'two' : wide > 3 ? 'many' : 'few'}`);
   root.style.setProperty('--wide', wide);
@@ -74,17 +68,8 @@ export function mount(root, { players, cast, play, tune }) {
   const moods = (moodOf) => players.forEach((p, seat) => cast.mood(p.id, moodOf(seat)));
 
   function clearPlates() {
-    plates.forEach(({ node, number, away, gain }) => {
-      node.classList.remove('won');
-      number.textContent = away.textContent = gain.textContent = '';
-    });
+    plates.forEach((plate) => plate.clear());
     ways.forEach((card) => { card.hidden = true; });
-  }
-
-  function answer(seat) {
-    const { value, away } = state.show.answers[seat];
-    plates[seat].number.textContent = value ?? '';
-    plates[seat].away.textContent = awayFrom({ value, away });
   }
 
   function drawWay(card, sums, title, seat) {
@@ -100,8 +85,7 @@ export function mount(root, { players, cast, play, tune }) {
     const finish = () => {
       isTold = true;
       winners.forEach((seat) => {
-        plates[seat].node.classList.add('won');
-        plates[seat].gain.textContent = `+${answers[seat].gained}`;
+        plates[seat].win(answers[seat].gained);
         if (!isNow) cast.hop(players[seat].id);
       });
       moods((seat) => (winners.includes(seat) ? 'joy' : winners.length ? 'oops' : 'happy'));
@@ -114,14 +98,14 @@ export function mount(root, { players, cast, play, tune }) {
       if (!isNow) play(winners.length ? 'cheers' : 'no');
     };
     if (isNow) {
-      order.forEach(answer);
+      order.forEach((seat) => plates[seat].tell(answers[seat]));
       return finish();
     }
     playTelling(answers, {
       timers,
       play,
       answer(seat) {
-        answer(seat);
+        plates[seat].tell(answers[seat]);
         replay(plates[seat].number.parentNode, 'fg-land');
       },
     });
@@ -195,12 +179,11 @@ export function mount(root, { players, cast, play, tune }) {
       state = next;
       root.dataset.phase = next.phase;
       count.textContent = `Round ${next.round + 1} of ${next.rounds}`;
-      const isDealing = next.phase === 'deal' && next.ends !== null && next.ends - Date.now() < DEAL_MS - 1000;
       if (round !== next.round || shownPhase !== next.phase) {
         const isSame = next.phase === 'over' && shownPhase === 'show';
         round = next.round;
         shownPhase = next.phase;
-        if (!isSame) enter(next.phase, isFirst && (next.phase !== 'deal' || isDealing));
+        if (!isSame) enter(next.phase, isFirst && isUnderWay(next, Date.now()));
       }
       if (next.phase === 'count') drawCount();
       if (isTold) drawScores();
