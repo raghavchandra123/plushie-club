@@ -81,14 +81,14 @@ export function mountHand(root, { me, players, send, buzz, now, play, tune, live
   return {
     update(next) {
       state = next;
-      const { level, room, phase, paused, down } = state;
+      const { level, room, phase, paused, alone, down } = state;
       floor.update(state);
       root.dataset.phase = phase;
       const mood = moodOf(down[me.seat], state);
       if (head !== mood) face.innerHTML = plushieHead(me.plushie, mood);
       head = mood;
       night.textContent = `Night ${level + 1}`;
-      tip.hidden = level > 0 || room > 0 || phase !== 'ready' || paused;
+      tip.hidden = level > 0 || room > 0 || phase !== 'ready' || paused || alone;
       pause.innerHTML = paused ? ICONS.play : ICONS.pause;
       pause.setAttribute('aria-label', paused ? 'Go on' : 'Pause');
     },
